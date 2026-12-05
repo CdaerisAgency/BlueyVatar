@@ -163,12 +163,14 @@ describe('predictCalendar with holiday picks', () => {
     const holidays = hol(pick({ id: 'obs-diwali', image: 'lamp' }))
     expect(predictCalendar(xRow({ holidays, next_change_at: new Date('2026-11-08T00:00:00Z'), rkeys: ['main', 'lamp'] }))).toBe('lamp')
   })
-  it('skips a holiday whose image is gone or is a render, as the tick does', () => {
-    expect(predictCalendar(xRow({ rkeys: ['main', 'sat'] }))).toBeNull()
-    expect(predictCalendar(xRow({ away_image_rkey: 'xmas' }))).toBeNull()
+  it('skips a holiday whose image is gone or is a render, as the tick does (no fall-through to the weekly entry)', () => {
+    const schedule = { dates: [], weekly: [{ weekday: 5, image: 'fri' }] }
+    expect(predictCalendar(xRow({ schedule, rkeys: ['main', 'fri'] }))).toBeNull()
+    expect(predictCalendar(xRow({ schedule, away_image_rkey: 'xmas', rkeys: ['main', 'fri', 'xmas'] }))).toBeNull()
   })
   it('ignores picks without a country', () => {
-    expect(predictCalendar(xRow({ holidays: { country: '', region: '', picks: [pick()] } }))).toBeNull()
+    const schedule = { dates: [], weekly: [{ weekday: 5, image: 'fri' }] }
+    expect(predictCalendar(xRow({ schedule, holidays: { country: '', region: '', picks: [pick()] }, rkeys: ['main', 'fri', 'xmas'] }))).toBe('fri')
   })
   it('predicts the restore of the previous default when the holiday ends', () => {
     const restore = { applied_image: 'xmas', applied_default: 'xmas', default_rkey: 'xmas', prev_default: 'main', rkeys: ['main', 'xmas'] }
