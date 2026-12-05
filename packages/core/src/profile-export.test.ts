@@ -223,6 +223,31 @@ describe('XML export', () => {
     expect(xml).not.toMatch(/&(?!amp;|lt;|gt;|quot;|apos;|#\d+;)/)
   })
 
+  it('writes the same contact fields as the JSON export and never email or phone (issue #290)', () => {
+    const withContact: ExportProfile = {
+      ...full,
+      contact: { phone: '+15551230000', email: 'alice.private@mail.test', contactFormUrl: 'https://alice.test/contact?a=1&b=2', calendarUrl: 'https://cal.test/alice' },
+    }
+    const xml = buildXml(withContact)
+    expect(xml).toContain('  <contact>\n    <contactFormUrl>https://alice.test/contact?a=1&amp;b=2</contactFormUrl>\n    <calendarUrl>https://cal.test/alice</calendarUrl>\n  </contact>\n</profile>\n')
+    expect(xml).not.toContain('alice.private')
+    expect(xml).not.toContain('5551230000')
+    expect(xml).not.toMatch(/<(email|phone)\b/)
+    expect(JSON.parse(buildJsonExport(withContact)).contact).toEqual({ contactFormUrl: 'https://alice.test/contact?a=1&b=2', calendarUrl: 'https://cal.test/alice' })
+
+    const privateOnly: ExportProfile = { ...full, contact: { phone: '+15551230000', email: 'alice.private@mail.test', contactFormUrl: null, calendarUrl: null } }
+    const onlyPrivate = buildXml(privateOnly)
+    expect(onlyPrivate).not.toContain('<contact')
+    expect(onlyPrivate).not.toContain('alice.private')
+    expect(onlyPrivate).not.toContain('5551230000')
+    expect(JSON.parse(buildJsonExport(privateOnly)).contact).toBeUndefined()
+
+    const formOnly = buildXml({ ...full, contact: { phone: null, email: null, contactFormUrl: 'https://alice.test/contact', calendarUrl: null } })
+    expect(formOnly).toContain('  <contact>\n    <contactFormUrl>https://alice.test/contact</contactFormUrl>\n  </contact>\n')
+    expect(formOnly).not.toContain('<calendarUrl')
+    expect(buildXml(full)).not.toContain('<contact')
+  })
+
   it('leaves out hidden sections entirely and keeps empty visible ones as empty elements', () => {
     const none = buildXml({ ...base })
     for (const el of ['interests', 'languages', 'links', 'socialLinks', 'verifiedAccounts', 'wallets']) expect(none).toContain(`<${el}/>`)

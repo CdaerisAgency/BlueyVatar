@@ -427,6 +427,8 @@ export function xmlEscape(s: string, attribute = false): string {
  * The profile as XML, from the same ExportProfile as the other formats, so the hidden-section and
  * public-field rules are the same. A hidden section has no element, like the JSON export. A field
  * with no value has no element. A visible section with no entries is an empty element.
+ * Contact is the JSON's `contact` object: `<contact>` holds `<contactFormUrl>` and `<calendarUrl>`
+ * when shown, and is absent when neither is. Email and phone are never written (issue #290).
  * The root is `<profile>`, in no namespace, with no DTD, no processing instruction other than the
  * XML declaration, and no comments.
  */
@@ -460,6 +462,15 @@ export function buildXml(profile: ExportProfile): string {
   if (!h.includes('verifiedAccounts')) list('verifiedAccounts', p.verifiedAccounts, (a) => `<account ${attr('platform', a.platform)} ${attr('url', a.url)}/>`)
   if (!h.includes('wallets')) {
     list('wallets', p.wallets, (w) => `<wallet ${attr('chain', w.chain)} ${attr('address', w.address)}${w.label ? ` ${attr('label', w.label)}` : ''} verified="false"/>`)
+  }
+  // Contact (issue #290): the same fields as the JSON export, the form and calendar URLs only.
+  // Email and phone never appear in XML, even when the ExportProfile carries them.
+  const contactLinks = apiContact(p.contact)
+  if (contactLinks) {
+    out.push('  <contact>')
+    el('contactFormUrl', contactLinks.contactFormUrl ?? null, 2)
+    el('calendarUrl', contactLinks.calendarUrl ?? null, 2)
+    out.push('  </contact>')
   }
   out.push('</profile>')
   return out.join('\n') + '\n'
