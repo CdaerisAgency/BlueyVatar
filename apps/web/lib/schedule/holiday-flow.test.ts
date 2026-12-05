@@ -120,6 +120,31 @@ describe('holidays in the switch', () => {
     expect(await tickSchedule(s.deps, DID)).toBe('restored')
     expect(s.calls).toContain('default:home')
   })
+  it('an observance pick saves for any country, survives a country change, and goes with holidays off', async () => {
+    const s = setup({ now: new Date('2026-12-04T12:00:00Z') })
+    await ready(s, 'UTC', 'AU', '')
+    expect((await setHolidayPick(s.deps, DID, { id: 'obs-lunar-new-year', image: 'flag', daysBefore: 0, daysAfter: 2 })).ok).toBe(true)
+    expect((await setHolidayPick(s.deps, DID, { id: 'australia-day', image: 'turkey', daysBefore: 0, daysAfter: 0 })).ok).toBe(true)
+    expect((await setHolidayPick(s.deps, DID, { id: 'obs-unknown', image: 'flag', daysBefore: 0, daysAfter: 0 })).ok).toBe(false)
+    await setHolidayCountry(s.deps, DID, { country: 'GB', region: '' })
+    expect((await s.store.get(DID))!.holidays.picks.map((p) => p.id)).toEqual(['obs-lunar-new-year'])
+    await setHolidayCountry(s.deps, DID, { country: '', region: '' })
+    expect((await s.store.get(DID))!.holidays.picks).toEqual([])
+  })
+  it('an observance past the end of its table cannot be picked', async () => {
+    const s = setup({ now: new Date('2032-06-01T12:00:00Z') })
+    await ready(s, 'UTC', 'IN', '')
+    expect((await setHolidayPick(s.deps, DID, { id: 'obs-diwali', image: 'flag', daysBefore: 0, daysAfter: 0 })).ok).toBe(false)
+  })
+  it('Lunar New Year 2027 (Feb 6) applies through the calendar tick', async () => {
+    const s = setup({ now: new Date('2027-01-20T12:00:00Z') })
+    await ready(s, 'Australia/Sydney', 'AU', 'NSW')
+    await setHolidayPick(s.deps, DID, { id: 'obs-lunar-new-year', image: 'flag', daysBefore: 0, daysAfter: 0 })
+    // Feb 6 starts at 2027-02-05T13:00Z in Sydney (UTC+11 in summer).
+    s.setNow(new Date('2027-02-05T13:00:00Z'))
+    expect(await tickSchedule(s.deps, DID)).toBe('applied')
+    expect(s.calls).toContain('default:flag')
+  })
   it('Canada Victoria Day 2026 (May 18, Ontario) applies', async () => {
     const s = setup({ now: new Date('2026-05-01T12:00:00Z') })
     await ready(s, 'America/Toronto', 'CA', '')
