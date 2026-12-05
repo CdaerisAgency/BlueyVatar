@@ -9,7 +9,7 @@ The avatar routes accept the same query parameters as Gravatar, so most drop-in 
 | `d=blank` | Returns a fully transparent PNG. The response is always PNG, even when `fmt=jpeg` or `fmt=webp` is sent, because JPEG has no transparency. |
 | `name=` | On `/avatar/{hash}`, `d=initials` draws the first letters of the first two words of `name` (for `Ada Lovelace`, `AL`). Letters and digits only, uppercased. Names are cut at 100 characters. Without `name`, a hash lookup draws the silhouette. `/u/{id}` takes initials from the handle and ignores `name`. |
 | `robohash=` | With `d=robohash`, `robohash=set1`, `set2`, or `set3` picks the drawing, as on Libravatar. Without the parameter, or with `set1`, you get the original drawing. Any other value is ignored, and so is the parameter with any other `d`. |
-| `updatedDate` | Added to the JSON response. See [json-mode-v1.md](json-mode-v1.md). |
+| `updatedDate` | Added to the JSON response. See [json-mode-v2.md](json-mode-v2.md). |
 
 ## Deliberate departures
 
@@ -28,4 +28,4 @@ The avatar routes accept the same query parameters as Gravatar, so most drop-in 
 
 ## QR default size
 
-Gravatar's QR endpoint defaults to 80 pixels. `/qr/{id}.svg` and `/qr/{id}.png` default to 256 pixels, because a QR code at 80 pixels is hard to scan from a screen. This is a deliberate departure. Send `s=80` to match Gravatar. Tier size caps apply, and a PNG is never drawn below 4 pixels per module, so a very small `s` returns a slightly larger image. Gravatar's `type=user` and `type=gravatar` center images map to `center=avatar` and `center=logo`. See [exports-and-qr-v1.md](exports-and-qr-v1.md).
+Gravatar's QR endpoint defaults to 80 pixels. `/qr/{id}.svg` and `/qr/{id}.png` default to 256 pixels, because a QR code at 80 pixels is hard to scan from a screen. This is a deliberate departure. Send `s=80` to match Gravatar. Tier size caps apply, and a PNG is never drawn below 4 pixels per module, so a very small `s` returns a slightly larger image. Gravatar's `type=user` and `type=gravatar` center images map to `center=avatar` and `center=logo`. See [exports-and-qr-v4.md](exports-and-qr-v4.md).

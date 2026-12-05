@@ -1,0 +1,2 @@
+### Added
+- QR codes in a small-dots style. Add `style=dots` to `/qr/{id}.png` or `/qr/{id}.svg` for round dots with square corner and alignment patterns. `style=square` stays the default, and the Gravatar names `version=1` (square) and `version=3` (dots) work too. With a logo or avatar in the middle, the dots style keeps error correction level H and uses a slightly smaller center plate. Responses now include an `x-qr-style` header.
