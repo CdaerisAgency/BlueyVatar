@@ -1,0 +1,2 @@
+### Added
+- Contact details on public profiles: a phone number, an email address, a contact form address, and a calendar address. Each is hidden until you turn on its own Show switch on the Profile page. Email and phone appear only on your profile page and in the vCard download, never in the profile JSON or the Markdown download. The contact form and calendar links also appear in the JSON, Markdown, and vCard (`CONTACT-URI` and `CALURI`). The privacy page explains that other apps can still read values saved in your repository. See `docs/profile-header-and-contact-v1.md`.

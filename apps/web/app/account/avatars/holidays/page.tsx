@@ -13,6 +13,7 @@ import { occurrenceSource } from '../../../../lib/holidays/data'
 import { removeHolidayPickAction, saveHolidayCountry, saveHolidayPick } from './actions'
 import { HolidayCredit } from './HolidayCredit'
 import { longDate } from '../../../../components/longDate'
+import { SignedInAs } from '../../../../components/SignedInAs'
 
 
 const imageName = (i: StoredImage | undefined) => (i ? i.value.alt || `Image from ${i.value.createdAt.slice(0, 10)}` : 'Image missing')
@@ -68,6 +69,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
     <PageMain>
       <BackLink href="/account/avatars/schedule">Back to the avatar calendar</BackLink>
       <PageHeader title="Holiday avatars" intro="Pick your country, then choose an image for each holiday you care about. It shows from a few days before the holiday until a few days after." />
+      <SignedInAs did={did} />
       <Notices error={error} done={done} loadError={loadError} />
       <Note>
         <p>

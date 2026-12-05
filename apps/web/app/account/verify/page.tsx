@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation'
 import { verifyCode } from '../../actions'
 import { requireDid } from '../../../lib/auth'
 import { getStore } from '../../../lib/store'
+import { SignedInAs } from '../../../components/SignedInAs'
 
 
 export default async function VerifyPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -16,6 +17,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
   return (
     <PageMain>
       <PageHeader title="Verify" intro={`We sent a 6-digit code to ${pending.masked}. It expires in 15 minutes.`} />
+      <SignedInAs did={did} />
       {error && <p role="alert" id="verify-error">{error}</p>}
       <form action={verifyCode}>
         <Field prefix="verify" name="code" label="6-digit code" required>
