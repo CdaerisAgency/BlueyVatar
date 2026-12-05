@@ -4,7 +4,8 @@
  * Needs no WordPress. Exits 1 on the first failure.
  */
 
-define( 'BLUEYVATAR_TESTING', true );
+// includes/url.php exits unless ABSPATH is defined (the guard Plugin Check looks for), so define it here.
+define( 'ABSPATH', dirname( __DIR__ ) . '/' );
 require __DIR__ . '/../includes/url.php';
 
 $failures = 0;

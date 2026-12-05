@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // Next's own matcher, so the rewrite test uses the same path syntax as next.config.ts without a new dependency.
 // @ts-expect-error Next ships no types for its compiled copy of path-to-regexp
 import { pathToRegexp } from 'next/dist/compiled/path-to-regexp'
+import { buildCustomRoute } from 'next/dist/lib/build-custom-route'
 import config from '../next.config'
+import { FRAME_PROTECTED_SOURCE } from './chrome'
 import { GET as card } from '../app/p/[handle]/card/route'
 import { GET as oembed } from '../app/oembed/route'
 import { CARD_HEIGHT, CARD_WIDTH, cardHeaders, embedderOrigin, loadCardProfile, renderCard } from './profile-card'
@@ -128,22 +130,42 @@ describe('card and oEmbed routes', () => {
     expect((f.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toEqual({ origin: 'https://blog.example' })
   })
 
-  it('every other route stays unframeable by the app: nothing else grants framing and no config rule does', async () => {
+  it('no route handler other than the card grants framing; the oEmbed JSON gets the site-wide deny from next.config', async () => {
     stub(() => ok(profile))
     const others = [await oembed(new Request('https://blueyvatar.test/oembed?url=https%3A%2F%2Fblueyvatar.test%2Fp%2Falice.test'))]
     for (const r of others) {
-      expect(r.headers.get('content-security-policy') ?? '').not.toContain('frame-ancestors')
-      expect(r.headers.get('x-frame-options')).toBeNull()
-    }
-    const rules = await config.headers!()
-    for (const rule of rules) {
-      for (const hdr of rule.headers) {
-        expect(hdr.key.toLowerCase()).not.toBe('x-frame-options')
-        expect(`${hdr.key}:${hdr.value}`.toLowerCase()).not.toContain('frame-ancestors')
-      }
+      expect(r.headers.get('content-security-policy') ?? '').not.toContain('frame-ancestors *')
     }
     // Only the card sets a framing allowance, and cardHeaders is the single place that does.
     expect(Object.values(cardHeaders('https://i')).join(' ')).toContain('frame-ancestors *')
+  })
+
+  describe('clickjacking headers from next.config', () => {
+    // Compiled the way Next.js compiles header rules (strict, case-insensitive, matched before rewrites).
+    const matching = async (path: string) =>
+      (await config.headers!()).filter((r) => new RegExp(buildCustomRoute('header', r).regex).test(path)).flatMap((r) => r.headers.map((h) => ({ key: h.key.toLowerCase(), value: h.value })))
+    const framing = (hs: { key: string; value: string }[]) => hs.filter((h) => h.key === 'x-frame-options' || h.value.includes('frame-ancestors'))
+
+    it('deny cross-origin framing on every page, including admin, account, login, OAuth, profiles and oEmbed', async () => {
+      for (const path of ['/', '/pricing', '/docs', '/docs/errors', '/login', '/logout', '/account', '/account/keys', '/admin', '/admin/users/1', '/oauth/callback', '/report', '/integrations', '/p/alice.test', '/a/alice.test', '/embed/demo', '/oembed', '/api/health', '/p/a/cardx', '/p/a/card/x', '/p/foocard']) {
+        expect(framing(await matching(path)), path).toEqual([
+          { key: 'content-security-policy', value: "frame-ancestors 'self'" },
+          { key: 'x-frame-options', value: 'SAMEORIGIN' },
+        ])
+      }
+    })
+
+    it('leave both card URL forms to the card route, which allows any site to frame it', async () => {
+      for (const path of ['/p/alice.test/card', '/p/alice.test.card', '/p/Alice.Test/card']) {
+        expect(framing(await matching(path)), path).toEqual([])
+        expect((await matching(path)).some((h) => h.key === 'content-security-policy'), path).toBe(false)
+      }
+    })
+
+    it('send one frame-ancestors policy per page: no other rule sets a CSP or X-Frame-Options', async () => {
+      const rules = (await config.headers!()).filter((r) => r.headers.some((h) => /^(content-security-policy|x-frame-options)$/i.test(h.key)))
+      expect(rules.map((r) => r.source)).toEqual([FRAME_PROTECTED_SOURCE])
+    })
   })
 
   it('rewrites /p/{handle}.card to the card route and leaves other paths alone', async () => {

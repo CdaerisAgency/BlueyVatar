@@ -85,7 +85,7 @@ Windows: anonymous callers get a daily limit per IP. Free keys get a daily limit
 | --- | --- | --- |
 | `x-tier` | Successful responses | `free`, `plus`, `business`, or `enterprise`. |
 | `x-usage-cost` | Successful keyed requests | `1`, the metered units for the request. Absent for anonymous requests. |
-| `x-adjusted-params` | A tier clamped or ignored a parameter | Comma-separated names, for example `s,fmt,ttl`. Possible names: `s`, `d`, `fmt`, `q`, `ttl`. On `/qr`, only `s` is reported. `/qr` images also send `x-qr-style`, `x-qr-version`, `x-qr-modules`, and `x-qr-pixels`; see [exports-and-qr-v4.md](exports-and-qr-v4.md). |
+| `x-adjusted-params` | A tier clamped or ignored a parameter | Comma-separated names, for example `s,fmt,ttl`. Possible names: `s`, `d`, `fmt`, `q`, `ttl`. On `/qr`, only `s` is reported. `/qr` images also send `x-qr-style`, `x-qr-version`, `x-qr-modules`, and `x-qr-pixels`; see [exports-and-qr-v5.md](exports-and-qr-v5.md). |
 | `retry-after` | `429` responses with a counted window | Seconds to wait before retrying. |
 | `x-content-type-options` | Every response | `nosniff`. |
 | `cache-control` | Avatar, JSON, and QR responses | `private, max-age=<ttl>`. See [cache-ttl-v1.md](cache-ttl-v1.md). |
