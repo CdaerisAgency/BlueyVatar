@@ -44,6 +44,9 @@ export const CONTACT_SHOWN: Record<ContactTextField, keyof ContactValues> = {
 // Header image (issue #289). Mirrors packages/core/src/profile-header.ts (a test keeps them in step).
 export const HEADER_ALT_MAX = 300
 export const HEADER_MAX_BYTES = 1_000_000
+/** Header shape for the browser cropper (issue #289). Mirrors packages/core/src/profile-header.ts. */
+export const HEADER_ASPECT = 3
+export const HEADER_MIN_WIDTH = 600
 
 export type ProfileField = 'jobTitle' | 'company' | 'location' | 'pronouns' | 'pronunciation' | 'timezone' | 'interests' | 'backgroundColor' | RowList
 /** Row problems use keys like `wallets.2.address`. List-level problems use the list name. */
