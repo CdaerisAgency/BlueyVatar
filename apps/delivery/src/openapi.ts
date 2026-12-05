@@ -17,7 +17,7 @@ const rateHeaders = { 'x-rate-limit-limit': hdr('RateLimitLimit'), 'x-rate-limit
 const okHeaders = { ...rateHeaders, 'x-tier': hdr('Tier'), 'x-usage-cost': hdr('UsageCost'), 'x-adjusted-params': hdr('AdjustedParams'), 'cache-control': hdr('CacheControlPrivate') }
 
 const q = (name: string) => ref(`parameters/${name}`)
-const avatarQuery = ['s', 'd', 'f', 'r', 'fmt', 'q', 'ttl', 'json'].map(q)
+const avatarQuery = ['s', 'd', 'robohash', 'f', 'r', 'fmt', 'q', 'ttl', 'json'].map(q)
 
 const errors = {
   '400': errRef('Malformed identifier or parameter. Codes: invalid_identifier, invalid_size, invalid_default, default_url_not_allowed, invalid_rating, invalid_format, invalid_quality, invalid_ttl, invalid_platform.'),
@@ -198,6 +198,7 @@ export const openApiDocument = {
           { name: 'file', in: 'path', required: true, schema: { type: 'string', pattern: '^\\d{1,4}\\.(png|jpeg|webp)$' } },
           { name: 'seed', in: 'query', schema: { type: 'string' } },
           { name: 'initials', in: 'query', schema: { type: 'string' } },
+          { name: 'set', in: 'query', description: 'Robohash drawing: set2 or set3. Only read when style is robohash; anything else draws set1.', schema: { type: 'string', enum: ['set1', 'set2', 'set3'] } },
         ],
         responses: {
           '200': { description: 'Image bytes. Cache-Control public, max-age=86400.', content: { 'image/png': { schema: { type: 'string', format: 'binary' } } } },
@@ -224,6 +225,7 @@ export const openApiDocument = {
       ImgFile: { name: 'file', in: 'path', required: true, schema: { type: 'string', pattern: '^\\d{1,4}(-q\\d{1,3})?\\.(png|jpeg|webp)$' } },
       s: { name: 's', in: 'query', description: 'Square size in pixels, at least 1. Also accepted as size. Values above the maximum for the plan are clamped and reported in x-adjusted-params.', schema: { type: 'integer', minimum: 1 } },
       d: { name: 'd', in: 'query', description: 'Fallback when no avatar is visible: a style, or an HTTPS URL on the service allowlist (only on plans that allow it; other plans get the style default). Also accepted as default. Ignored when json=true, and ignored when the request is over its limit, except d=404, which stays a 404.', schema: { oneOf: [{ type: 'string', enum: [...DEFAULT_STYLES] }, { type: 'string', format: 'uri' }] } },
+      robohash: { name: 'robohash', in: 'query', description: 'Drawing for d=robohash: set1 (the default), set2, or set3. Ignored with any other d and for any other value.', schema: { type: 'string', enum: ['set1', 'set2', 'set3'] } },
       f: { name: 'f', in: 'query', description: 'y forces the default image. Also accepted as forcedefault.', schema: { type: 'string', enum: ['y'] } },
       r: { name: 'r', in: 'query', description: 'Maximum content rating. Also accepted as rating.', schema: { type: 'string', enum: ['g', 'pg', 'r', 'x'], default: 'g' } },
       fmt: { name: 'fmt', in: 'query', description: 'Output format. Formats the plan does not allow fall back to PNG and are reported in x-adjusted-params.', schema: { type: 'string', enum: ['png', 'jpeg', 'webp'], default: 'png' } },

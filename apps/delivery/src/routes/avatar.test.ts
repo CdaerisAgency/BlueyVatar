@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emailHash, emailMd5 } from '@blueyvatar/core'
+import { createApp } from '../app.js'
 import { PUBLIC_VISIBILITY } from '../store.js'
 import { CID, DID, img, setup } from '../test/harness.js'
 
@@ -126,6 +127,37 @@ describe('avatar routes', () => {
     expect(one.headers.get('location')).toContain('&initials=G')
     const none = await app.request(`/avatar/${h}?d=initials&name=%20%20`)
     expect(none.headers.get('location')).not.toContain('initials=')
+  })
+
+  it('passes robohash=set2|set3 to the default image only with d=robohash', async () => {
+    const { app } = setup()
+    const h = emailHash('nobody@example.com')
+    const loc = async (qs: string) => (await app.request(`/avatar/${h}?${qs}`)).headers.get('location')
+    expect(await loc('d=robohash')).toBe(`/default/robohash/80.png?seed=${h}`)
+    expect(await loc('d=robohash&robohash=set1')).toBe(`/default/robohash/80.png?seed=${h}`)
+    expect(await loc('d=robohash&robohash=set2')).toBe(`/default/robohash/80.png?seed=${h}&set=set2`)
+    expect(await loc('d=robohash&robohash=set3')).toBe(`/default/robohash/80.png?seed=${h}&set=set3`)
+    expect(await loc('d=robohash&robohash=set4')).toBe(`/default/robohash/80.png?seed=${h}`)
+    expect(await loc('d=robohash&robohash=SET2')).toBe(`/default/robohash/80.png?seed=${h}`)
+    expect(await loc('d=identicon&robohash=set2')).toBe(`/default/identicon/80.png?seed=${h}`)
+    expect(await loc('robohash=set2')).toBe(`/default/mp/80.png?seed=${h}`)
+    const byHandle = await app.request('/u/nobody.test?d=robohash&robohash=set3')
+    expect(byHandle.headers.get('location')).toContain('&set=set3')
+  })
+
+  it('draws each robohash set from its own URL', async () => {
+    const { deps } = setup()
+    const app = createApp({ ...deps, resize: async (job) => new TextEncoder().encode(new TextDecoder().decode(job.input)) })
+    const svg = async (path: string) => (await app.request(path)).text()
+    const [a, b, c] = await Promise.all([
+      svg('/default/robohash/64.png?seed=x'),
+      svg('/default/robohash/64.png?seed=x&set=set2'),
+      svg('/default/robohash/64.png?seed=x&set=set3'),
+    ])
+    expect(new Set([a, b, c]).size).toBe(3)
+    expect(await svg('/default/robohash/64.png?seed=x&set=set1')).toBe(a)
+    expect(await svg('/default/robohash/64.png?seed=x&set=bogus')).toBe(a)
+    expect(await svg('/default/identicon/64.png?seed=x&set=set2')).toBe(await svg('/default/identicon/64.png?seed=x'))
   })
 
   it('serves d=blank as a transparent PNG default, even when another format is asked', async () => {

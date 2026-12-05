@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { DefaultStyle } from '@blueyvatar/core'
+import type { DefaultStyle, RobohashSet } from '@blueyvatar/core'
 
 /**
  * Default images (spec section 7, `d` parameter). Every style is original
@@ -136,6 +136,56 @@ const robohash: Draw = (h) => {
   return wrap(`hsl(${(h.hue(0) + 160) % 360},40%,88%)`, s)
 }
 
+/** Set 2: a round robot with a dome head, a bulb or fin on top, twin lenses or a cyclops lens, a speaker mouth, and wheels. */
+const robohashSet2: Draw = (h) => {
+  const hue = h.hue(6)
+  const shell = `hsl(${hue},35%,${66 + h.pick(7, 3) * 5}%)`
+  const trim = `hsl(${hue},35%,30%)`
+  const lamp = `hsl(${h.hue(9)},85%,55%)`
+  let s = ''
+  s += h.bit(3) ? stroke('M50 14 L50 4', trim, 2.5) + circle(50, 4, 3.5, lamp) : poly('44,16 50,2 56,16', lamp)
+  s += circle(50, 38, 28, shell) + rect(22, 38, 56, 6, trim, ' opacity="0.25"')
+  const ev = h.pick(8, 3)
+  s += ev === 0 ? circle(50, 34, 11, '#fff') + circle(50, 34, 6, lamp) + circle(50, 34, 2.5, '#111')
+    : ev === 1 ? circle(39, 34, 7, '#fff') + circle(61, 34, 7, '#fff') + circle(39, 34, 3, '#111') + circle(61, 34, 3, '#111')
+    : rect(30, 30, 40, 8, '#1b1d28', ' rx="4"') + circle(38 + h.pick(10, 3) * 12, 34, 3, lamp)
+  const mv = h.pick(11, 3)
+  s += mv === 0 ? stroke('M40 50 Q50 58 60 50', trim, 3)
+    : mv === 1 ? [0, 1, 2, 3].map((i) => circle(41 + i * 6, 52, 2, trim)).join('')
+    : rect(42, 48, 16, 6, trim, ' rx="3"')
+  s += rect(30, 68, 40, 18, shell, ' rx="9"') + circle(50, 77, 4, lamp)
+  s += circle(32, 90, 7, trim) + circle(68, 90, 7, trim) + circle(32, 90, 2.5, shell) + circle(68, 90, 2.5, shell)
+  s += stroke(`M22 72 L12 ${60 + h.pick(12, 16)}`, trim, 4) + stroke(`M78 72 L88 ${60 + h.pick(13, 16)}`, trim, 4)
+  return wrap(`hsl(${(hue + 40) % 360},35%,90%)`, s)
+}
+
+/** Set 3: a cat-eared robot with a wide face plate, whiskers, a nose, and a bolted chest. */
+const robohashSet3: Draw = (h) => {
+  const hue = h.hue(14)
+  const plate = `hsl(${hue},30%,${58 + h.pick(15, 3) * 7}%)`
+  const dark = `hsl(${hue},30%,26%)`
+  const eye = `hsl(${h.hue(17)},90%,60%)`
+  let s = ''
+  s += poly('18,36 22,6 44,22', dark) + poly('82,36 78,6 56,22', dark)
+  s += poly('23,30 25,13 38,24', eye) + poly('77,30 75,13 62,24', eye)
+  s += rect(16, 20, 68, 50, plate, ' rx="10"')
+  const ev = h.pick(16, 3)
+  for (const x of [35, 65]) {
+    s += ev === 0 ? `<ellipse cx="${x}" cy="40" rx="7" ry="9" fill="#111"/>` + circle(x, 37, 3, eye)
+      : ev === 1 ? poly(`${x - 8},44 ${x},32 ${x + 8},44`, '#111') + circle(x, 41, 2.5, eye)
+      : rect(x - 8, 34, 16, 5, '#111', ' rx="2.5"') + rect(x - 8, 42, 16, 3, eye, ' rx="1.5"')
+  }
+  s += poly('46,50 54,50 50,56', dark)
+  s += stroke('M50 56 L50 60 M42 62 Q50 66 58 62', dark, 2)
+  const wh = h.pick(18, 2)
+  s += stroke(`M20 ${52 - wh * 4} L6 ${48 - wh * 4} M20 58 L6 60 M80 ${52 - wh * 4} L94 ${48 - wh * 4} M80 58 L94 60`, dark, 1.8)
+  s += rect(28, 72, 44, 22, plate, ' rx="5"') + circle(36, 80, 2, dark) + circle(64, 80, 2, dark) + circle(36, 88, 2, dark) + circle(64, 88, 2, dark)
+  s += rect(44, 78, 12, 10, h.bit(19) ? eye : '#1b1d28', ' rx="2"')
+  return wrap(`hsl(${(hue + 200) % 360},35%,88%)`, s)
+}
+
+const ROBOHASH_SETS: Record<RobohashSet, Draw> = { set1: robohash, set2: robohashSet2, set3: robohashSet3 }
+
 /** A 10 by 14 pixel adventurer with one of four headgear styles. */
 const pagan: Draw = (h) => {
   const u = 6, ox = 20, oy = 8
@@ -168,9 +218,9 @@ export function initialsFromName(raw: string | null | undefined): string {
 
 /**
  * `initials` is a handle's first letters. With none, or for a hash seed, it draws the silhouette.
- * `mp` and any unknown style also draw the silhouette.
+ * `mp` and any unknown style also draw the silhouette. `robohashSet` only matters for `robohash`; set1 is the original drawing.
  */
-export function defaultSvg(style: DefaultStyle | 'service', seed: string, initials?: string): string {
+export function defaultSvg(style: DefaultStyle | 'service', seed: string, initials?: string, robohashSet: RobohashSet = 'set1'): string {
   if (style === 'blank') return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"/>'
   if (style === 'initials') {
     const text = cleanInitials(initials)
@@ -178,6 +228,6 @@ export function defaultSvg(style: DefaultStyle | 'service', seed: string, initia
     const hue = [...seed].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7)
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="hsl(${hue},45%,45%)"/><text x="50" y="50" dy=".35em" text-anchor="middle" font-family="sans-serif" font-size="42" fill="#fff">${text}</text></svg>`
   }
-  const draw = DRAW[style as DefaultStyle]
+  const draw = style === 'robohash' ? ROBOHASH_SETS[robohashSet] : DRAW[style as DefaultStyle]
   return draw ? draw(hasher(seed)) : silhouette()
 }
