@@ -49,7 +49,10 @@ class url_builder
 			return false;
 		}
 		return strtolower($parts['scheme']) === 'https'
-			&& !isset($parts['query'], $parts['fragment'], $parts['user'], $parts['pass']);
+			&& !isset($parts['query'])
+			&& !isset($parts['fragment'])
+			&& !isset($parts['user'])
+			&& !isset($parts['pass']);
 	}
 
 	/**
