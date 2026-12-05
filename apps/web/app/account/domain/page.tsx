@@ -9,6 +9,7 @@ import { removeDomain } from './actions'
 import { DomainForm } from './DomainForm'
 
 import { PollRefresh } from './PollRefresh'
+import { SignedInAs } from '../../../components/SignedInAs'
 
 
 export default async function DomainPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -38,6 +39,7 @@ export default async function DomainPage({ searchParams }: { searchParams: Promi
   return (
     <PageMain>
       <PageHeader title="Custom profile domain" intro="Serve your profile from your own subdomain, such as me.example.com." />
+      <SignedInAs did={did} />
       <Notices error={error} />
 
       {!cfg || !target ? (
