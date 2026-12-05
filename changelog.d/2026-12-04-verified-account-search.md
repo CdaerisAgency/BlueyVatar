@@ -1,0 +1,2 @@
+### Added
+- Find a profile by a verified account. `GET /profiles/search/by-verified-account?username=&service=&page=` returns the profiles that own that exact account. It needs an API key on any plan, allows 30 searches per minute per key, and returns only verified accounts that are not hidden and that the profile JSON would show. `GET /verified-accounts/services` lists the services a verified account can be on.
