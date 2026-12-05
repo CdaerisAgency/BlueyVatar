@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type pg from 'pg'
+import { emailHash, imagePath } from '@blueyvatar/core'
 import { createApp } from './app.js'
 import {
   FIXTURE_PDS, FIXTURE_WARNING, FixtureResolver, assertFixtureResolverAllowed, isFixtureIdentifier, selectResolver, type FixtureRepoLookup,
@@ -186,5 +187,33 @@ describe('FixtureResolver', () => {
     expect(globalThis.fetch).not.toHaveBeenCalled()
     // An unseeded fixture handle is a 404, which is what the check sees when the flag is off.
     expect((await app.request('/u/lt999.loadtest.invalid?s=128&d=404')).status).toBe(404)
+  })
+
+  it('serves /avatar, /img, and /profile for a fixture account with no network', async () => {
+    const { resolver, index, fallback, original } = setup()
+    index.emails.set(emailHash('lt-0@loadtest.invalid'), FIX_DID)
+    const resize = vi.fn(async () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]))
+    const app = createApp(baseDeps({ index, resolver, resize, imgSigningSecret: 'lt-secret' }))
+    const avatar = await app.request(`/avatar/${emailHash('lt-0@loadtest.invalid')}?s=128&d=404`)
+    expect(avatar.status).toBeGreaterThanOrEqual(300)
+    expect(avatar.status).toBeLessThan(400)
+    const img = await app.request(imagePath('lt-secret', FIX_DID, FIX_CID, 128, 'png'))
+    expect(img.status).toBe(200)
+    expect(resize).toHaveBeenCalledWith(expect.objectContaining({ input: ORIGINAL, size: 128 }))
+    expect(original).toHaveBeenCalledTimes(1)
+    const profile = await app.request(`/profile/${FIX_HANDLE}`)
+    expect(profile.status).toBe(200)
+    expect((await profile.json()).did).toBe(FIX_DID)
+    expect(fallbackCalls(fallback)).toBe(0)
+    expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+
+  it('retries the synthetic image after a failed first attempt', async () => {
+    const { index, repos } = setup()
+    const original = vi.fn<() => Promise<Uint8Array>>().mockRejectedValueOnce(new Error('fork failed')).mockResolvedValue(ORIGINAL)
+    const resolver = new FixtureResolver({ index, repos, original })
+    const id = (await resolver.resolveIdentity({ kind: 'did', value: FIX_DID }))!
+    await expect(resolver.getBlob(id, FIX_CID)).rejects.toThrow('fork failed')
+    expect(await resolver.getBlob(id, FIX_CID)).toBe(ORIGINAL)
   })
 })

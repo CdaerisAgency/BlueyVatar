@@ -146,7 +146,8 @@ export class FixtureResolver implements AvatarResolver {
   async getBlob(identity: Identity, cid: string): Promise<Uint8Array> {
     if (!this.handlesIdentity(identity)) return this.opts.fallback!.getBlob(identity, cid)
     if (this.opts.blobMs) await this.sleep(this.opts.blobMs)
-    this.originalBytes ??= this.opts.original()
+    // A failed attempt is not kept, so one bad fork does not fail every later fetch.
+    this.originalBytes ??= this.opts.original().catch((err: unknown) => { this.originalBytes = null; throw err })
     return this.originalBytes
   }
 

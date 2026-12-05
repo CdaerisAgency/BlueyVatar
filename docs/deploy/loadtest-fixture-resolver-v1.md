@@ -29,8 +29,8 @@ Never put the variable in `fly/delivery.toml`. Production deploys from the same 
 fly deploy --config fly/delivery.toml --app blueyvatar-delivery-staging --dockerfile Dockerfile --remote-only \
   --env LOADTEST_FIXTURE_RESOLVER=1
 
-# Off: redeploy staging without the --env flag
+# Off: redeploy staging without the --env flag, then confirm with the pre-run check that it is off
 fly deploy --config fly/delivery.toml --app blueyvatar-delivery-staging --dockerfile Dockerfile --remote-only
 ```
 
-A CI deploy of staging (a merge to `main` while `FLY_DEPLOY_ENABLED` is `true`, see [CI deploys](ci-deploys-v1.md)) also redeploys without the flag. That turns it off in the middle of a run, so check it before each run with the request in the load-test steps (`docs/research/load-test-v2.md`, "Running it against staging after deploy").
+A CI deploy of staging (a merge to `main` while `FLY_DEPLOY_ENABLED` is `true`, see [CI deploys](ci-deploys-v1.md)) does not pass the flag, so it is expected to turn it off in the middle of a run (**unconfirmed**: Fly's documentation was not checked for whether a later deploy keeps a value set with `--env`). Either way, check it before each run with the request in the load-test steps (`docs/research/load-test-v2.md`, "Running it against staging after deploy").

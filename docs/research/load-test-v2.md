@@ -183,7 +183,7 @@ Staging is the Fly app `blueyvatar-delivery-staging` on the Neon `staging` branc
 
 Every command below that touches staging needs the owner's approval for that action in the conversation (AGENTS.md, "Deploying"). Run the commands from `tools/loadtest` after `pnpm install && pnpm build:libs && pnpm --filter @blueyvatar/delivery build` (`bench-rate.mjs` imports `apps/delivery/dist`).
 
-1. **Seed the staging branch.** Use the direct (unpooled) Neon connection string for the `staging` branch (`STAGING_DATABASE_URL` in Infisical, see docs/deploy.md "Infisical secrets"; use the direct form of it). The staging endpoint's host name has the form `ep-<words>-<id>.<region>.aws.neon.tech` and does not contain "staging", so the database guard refuses it and the seed needs `--i-know`. Before passing `--i-know`, confirm in the Neon console that the endpoint in the URL belongs to the `staging` branch and is not production's endpoint.
+1. **Seed the staging branch.** Use the direct (unpooled) Neon connection string for the `staging` branch (`STAGING_DATABASE_URL` in Infisical, see docs/deploy.md "Infisical secrets"; use the direct form of it). The staging endpoint's host name starts with `ep-` and does not contain "staging", so the database guard refuses it and the seed needs `--i-know`. Before passing `--i-know`, confirm in the Neon console that the endpoint in the URL belongs to the `staging` branch and is not production's endpoint.
    ```sh
    DATABASE_URL=<staging direct url> node src/seed.mjs --count 20000 --keys 200 --out targets.json --i-know
    ```
@@ -193,7 +193,7 @@ Every command below that touches staging needs the owner's approval for that act
    fly deploy --config fly/delivery.toml --app blueyvatar-delivery-staging --dockerfile Dockerfile --remote-only      --env LOADTEST_FIXTURE_RESOLVER=1
    ```
    `fly logs --app blueyvatar-delivery-staging` should show the startup warning that begins `LOADTEST_FIXTURE_RESOLVER=1: the load-test fixture resolver is ON`.
-3. **Check the flag before each run.** A CI deploy of staging (a merge to `main` with `FLY_DEPLOY_ENABLED` on) redeploys without the flag. One seeded handle with `d=404` answers with a redirect (302) when the fixture resolver is on and 404 when it is off:
+3. **Check the flag before each run.** A CI deploy of staging (a merge to `main` with `FLY_DEPLOY_ENABLED` on) does not pass the flag, so it is expected to turn it off (**unconfirmed**: Fly's documentation was not checked for whether a later deploy keeps a value set with `--env`). One seeded handle with `d=404` answers with a redirect (302) when the fixture resolver is on and 404 when it is off:
    ```sh
    curl -s -o /dev/null -w '%{http_code}
 ' -H "x-origin-auth: $ORIGIN_SECRET"      'https://blueyvatar-delivery-staging.fly.dev/u/lt0.loadtest.invalid?s=128&d=404'
