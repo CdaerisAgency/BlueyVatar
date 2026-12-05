@@ -96,13 +96,13 @@ export const openApiDocument = {
     '/qr/{file}': {
       get: {
         summary: 'Profile QR code',
-        description: 'Available on every plan. The file is {id}.svg or {id}.png. Default size is 256, capped by the tier like avatars. With to=github the QR points at /go/{handle}/github. center=logo or center=avatar puts an image on a white plate in the middle and switches to error correction level H; the plate covers at most 15 percent of the symbol. The PNG edge is a whole number of pixels per module (at least 4), so it can be smaller than s; the x-qr-version, x-qr-modules, and x-qr-pixels headers report the result. With center=avatar the image follows the avatar rules (rating g, blocked images skipped, default avatar fallback).',
+        description: 'Available on every plan. The file is {id}.svg or {id}.png. Default size is 256, capped by the tier like avatars. With to=github the QR points at /go/{handle}/github. center=logo or center=avatar puts an image on a white plate in the middle and switches to error correction level H; the plate covers at most 15 percent of the symbol (10 percent with style=dots). The PNG edge is a whole number of pixels per module (at least 4), so it can be smaller than s; style=dots (or the Gravatar alias version=3) draws round dots, keeping the finder and alignment patterns square; style=square (or version=1) is the default. The x-qr-style, x-qr-version, x-qr-modules, and x-qr-pixels headers report the result. With center=avatar the image follows the avatar rules (rating g, blocked images skipped, default avatar fallback).',
         tags: ['Profile'],
         security: [{}, { apiKeyHeader: [] }, { apiKeyQuery: [] }],
-        parameters: [ref('parameters/QrFile'), q('s'), ref('parameters/To'), q('Center'), q('Quiet'), q('ttl')],
+        parameters: [ref('parameters/QrFile'), q('s'), ref('parameters/To'), q('Center'), q('Quiet'), q('QrStyle'), q('QrVersion'), q('ttl')],
         responses: {
-          '200': { description: 'QR image.', headers: { ...okHeaders, 'x-qr-version': { schema: { type: 'integer' } }, 'x-qr-modules': { schema: { type: 'integer' } }, 'x-qr-pixels': { schema: { type: 'integer' } } }, content: { 'image/svg+xml': { schema: { type: 'string' } }, 'image/png': { schema: { type: 'string', format: 'binary' } } } },
-          '400': errRef('invalid_qr_option: center is not none, logo, or avatar, quiet is outside 4 to 16, or the text does not fit in a QR code. The other 400 codes are as for avatars.'), ...keyErrors, '404': errRef('not_found'), '502': errRef('upstream_error'),
+          '200': { description: 'QR image.', headers: { ...okHeaders, 'x-qr-style': { schema: { type: 'string', enum: ['square', 'dots'] } }, 'x-qr-version': { schema: { type: 'integer' } }, 'x-qr-modules': { schema: { type: 'integer' } }, 'x-qr-pixels': { schema: { type: 'integer' } } }, content: { 'image/svg+xml': { schema: { type: 'string' } }, 'image/png': { schema: { type: 'string', format: 'binary' } } } },
+          '400': errRef('invalid_qr_option: center is not none, logo, or avatar, quiet is outside 4 to 16, style is not square or dots, version is not 1 or 3, style and version disagree, or the text does not fit in a QR code. The other 400 codes are as for avatars.'), ...keyErrors, '404': errRef('not_found'), '502': errRef('upstream_error'),
         },
       },
     },
@@ -202,6 +202,8 @@ export const openApiDocument = {
       Format: { name: 'format', in: 'query', description: 'json, md, or vcf: the same file as the suffix. Any other value is ignored.', schema: { type: 'string', enum: ['json', 'md', 'vcf'] } },
       Center: { name: 'center', in: 'query', description: 'Image in the middle of the code. Default none.', schema: { type: 'string', enum: ['none', 'logo', 'avatar'] } },
       Quiet: { name: 'quiet', in: 'query', description: 'Quiet zone in modules, 4 to 16. Default 4.', schema: { type: 'integer', minimum: 4, maximum: 16 } },
+      QrStyle: { name: 'style', in: 'query', description: 'Module shape. Default square. dots draws round dots with square finder and alignment patterns.', schema: { type: 'string', enum: ['square', 'dots'] } },
+      QrVersion: { name: 'version', in: 'query', description: 'Gravatar alias for style: 1 is square, 3 is dots. Send only one of style and version.', schema: { type: 'string', enum: ['1', '3'] } },
       To: { name: 'to', in: 'query', description: 'Platform slug. The QR then points at /go/{handle}/{to}.', schema: { type: 'string', pattern: '^[a-z0-9-]+$' } },
     },
     headers: {

@@ -1,4 +1,4 @@
-# Profile exports and QR codes (v3)
+# Profile exports and QR codes (v4)
 
 Part of issue #242. Both features are available to every plan and every caller. They follow the same caching, rate limit, rating, and hidden-profile rules as the routes they extend.
 
@@ -83,13 +83,15 @@ A heading with the display name, the handle with links to the profile page and a
 | `center` | `none`, `logo` (the BlueyVatar circle logo), or `avatar` (your current default avatar) | `none` |
 | `quiet` | Quiet zone in modules, 4 to 16 | 4 |
 | `to` | A verified platform: the code points at `/go/{handle}/{platform}` | none |
+| `style` | `square` or `dots`. `dots` draws round dots and keeps the finder and alignment patterns square. | `square` |
+| `version` | Gravatar alias for `style`: `1` is `square`, `3` is `dots`. Send only one of `style` and `version`. | none |
 | `ttl` | As for avatars | 1d |
 
 How the size is chosen:
 
 1. The text decides the QR version, and the version decides the module count (17 + 4 × version per side).
 2. The edge is the module count plus both quiet zones, times a whole number of pixels per module. That number is the largest one that fits in `s`, and never below 4. So a PNG can be a little smaller than `s`, and a very small `s` returns a larger image.
-3. The `x-qr-version`, `x-qr-modules`, and `x-qr-pixels` headers report the result for PNG and for SVG with options.
+3. The `x-qr-style`, `x-qr-version`, `x-qr-modules`, and `x-qr-pixels` headers report the result for PNG and for SVG with options. `x-qr-version` is the QR symbol version (1 to 40), which is a different thing from the Gravatar `version` parameter above.
 
 A plain SVG with no options keeps its earlier shape (error correction level M, edge exactly `s`).
 
@@ -97,4 +99,10 @@ With `center=logo` or `center=avatar` the code uses error correction level H and
 
 `center=avatar` follows the avatar rules: rating `g`, the same blocked-image and label checks as `/img`, the image crop from the record, and the default avatar when there is no usable image. The bytes come from the owner's own server through the same resolver as the avatar routes, and no other URL is fetched.
 
-Errors: `400 invalid_qr_option` for a bad `center` or `quiet`, and the codes in [errors-v2.md](errors-v2.md) for the rest.
+### Dots style
+
+`style=dots` (or `version=3`) draws each data module as a round dot with a diameter of 0.8 module. The three finder patterns and the alignment patterns stay solid squares, because scanners lock onto them. Module count, quiet zone, and pixel size are the same as for `square`. A dot covers less of its module, so each sampled module has less ink and more white around it. With a center image the plate for `dots` is therefore smaller: at most 10 percent of the symbol area (a third of the level H budget) instead of 15 percent. Error correction stays at level H with a center image.
+
+Checks: the test suite decodes generated PNGs with a software decoder (jsQR) at 128, 256, 512, 777, and 1024 pixels, for short and long targets, with and without a center image, and after shrinking and blurring. A software decoder is not a phone camera. Scan tests with phone cameras are still to be done by the owner.
+
+Errors: `400 invalid_qr_option` for a bad `center`, `quiet`, `style`, or `version` (or a `style` and `version` that disagree), and the codes in [errors-v2.md](errors-v2.md) for the rest.
