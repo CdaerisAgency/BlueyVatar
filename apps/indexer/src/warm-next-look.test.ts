@@ -1,0 +1,275 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import pg from 'pg'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { imagePath, WARM_SIZES } from '@blueyvatar/core'
+import { CacheWarmer } from './warm.js'
+import {
+  AWAY_END_SQL, CALENDAR_SQL, CID_SQL, DEFAULT_NEXT_LOOK_CONFIG, JITTER_MAX_SECONDS, jitterMs, nextLookConfigFromEnv,
+  predictCalendar, runNextLookWarm, warmAt, warmNextLookJob, type CalendarRow,
+} from './warm-next-look.js'
+
+const NOW = new Date('2026-12-04T04:55:00Z')
+const MIN = 60_000
+const cfg = DEFAULT_NEXT_LOOK_CONFIG
+
+/** 2026-12-05 is a Saturday (weekday 6). */
+const calRow = (over: Partial<CalendarRow> = {}): CalendarRow => ({
+  did: 'did:plc:cal',
+  schedule: { dates: [], weekly: [{ weekday: 6, image: 'sat' }] },
+  holidays: { country: '', region: '', picks: [] },
+  timezone: 'UTC',
+  next_change_at: new Date('2026-12-05T00:00:00Z'),
+  applied_image: null,
+  applied_default: null,
+  prev_default: null,
+  prev_look_source: null,
+  frame_image_rkey: null,
+  away_image_rkey: null,
+  away_state: 'off',
+  away_end_at: null,
+  default_rkey: 'main',
+  rkeys: ['main', 'sat'],
+  ...over,
+})
+
+type Rows = { calendar?: CalendarRow[]; away?: { did: string; away_end_at: Date; away_prev_default_rkey: string }[]; cids?: Record<string, string> }
+
+/** Routes each query by its SQL text. `cids` maps `did|rkey` to a blob CID; missing means not found or blocked. */
+function fakePool(rows: Rows) {
+  const query = vi.fn(async (sql: string, params: unknown[]) => {
+    if (sql === CALENDAR_SQL) return { rows: rows.calendar ?? [] }
+    if (sql === AWAY_END_SQL) return { rows: rows.away ?? [] }
+    if (sql === CID_SQL) {
+      const cid = rows.cids?.[`${params[0]}|${params[1]}`]
+      return { rows: cid ? [{ cid }] : [] }
+    }
+    throw new Error('unexpected query')
+  })
+  return { pool: { query } as unknown as pg.Pool, query }
+}
+
+/** A time at which the warm for this did and flip is due. */
+const dueAt = (did: string, flipAt: Date) => new Date(warmAt(did, flipAt, cfg))
+
+describe('jitter', () => {
+  it('is deterministic per DID and within 0 to 300 seconds', () => {
+    expect(jitterMs('did:plc:abc')).toBe(jitterMs('did:plc:abc'))
+    const seen = new Set<number>()
+    for (let i = 0; i < 500; i++) {
+      const j = jitterMs(`did:plc:${i}`)
+      expect(j).toBeGreaterThanOrEqual(0)
+      expect(j).toBeLessThanOrEqual(JITTER_MAX_SECONDS * 1000)
+      expect(j % 1000).toBe(0)
+      seen.add(j)
+    }
+    expect(seen.size).toBeGreaterThan(100)
+  })
+  it('always lands the warm before the flip, at least one job interval early', () => {
+    const flip = new Date('2026-12-05T00:00:00Z')
+    for (let i = 0; i < 200; i++) {
+      const at = warmAt(`did:plc:${i}`, flip, cfg)
+      expect(at).toBeGreaterThanOrEqual(flip.getTime() - cfg.leadMs)
+      expect(at).toBeLessThanOrEqual(flip.getTime() - MIN)
+    }
+  })
+})
+
+describe('config', () => {
+  it('has safe defaults and holds lead between the jitter floor and the window', () => {
+    expect(nextLookConfigFromEnv({})).toEqual(cfg)
+    expect(nextLookConfigFromEnv({ WARM_NEXT_LOOK_LEAD_SECONDS: '10' }).leadMs).toBe(360_000)
+    expect(nextLookConfigFromEnv({ WARM_NEXT_LOOK_LEAD_SECONDS: '900', WARM_NEXT_LOOK_WINDOW_SECONDS: '600' })).toMatchObject({ leadMs: 900_000, windowMs: 900_000 })
+    expect(nextLookConfigFromEnv({ WARM_NEXT_LOOK_BATCH: 'x', WARM_NEXT_LOOK_WINDOW_SECONDS: '-5' })).toEqual(cfg)
+  })
+})
+
+describe('predictCalendar', () => {
+  it('picks the entry image for the local day at the flip', () => {
+    expect(predictCalendar(calRow())).toBe('sat')
+  })
+  it('uses the owner time zone, not UTC', () => {
+    // 2026-12-05T05:00Z is local midnight Saturday in New York; 2026-12-05T00:00Z is still Friday there.
+    expect(predictCalendar(calRow({ timezone: 'America/New_York', next_change_at: new Date('2026-12-05T05:00:00Z') }))).toBe('sat')
+    expect(predictCalendar(calRow({ timezone: 'America/New_York' }))).toBeNull()
+  })
+  it('skips a recheck that changes nothing', () => {
+    expect(predictCalendar(calRow({ applied_image: 'sat', applied_default: 'sat', default_rkey: 'sat' }))).toBeNull()
+  })
+  it('skips while a frame look is in force (the render is made at flip time)', () => {
+    expect(predictCalendar(calRow({ frame_image_rkey: 'framed', default_rkey: 'framed', rkeys: ['main', 'sat', 'framed'] }))).toBeNull()
+  })
+  it('skips when out-of-office is still on at the flip', () => {
+    expect(predictCalendar(calRow({ away_state: 'active', away_end_at: new Date('2026-12-06T00:00:00Z') }))).toBeNull()
+  })
+  it('skips days a picked holiday could decide, unless a date entry wins', () => {
+    const holidays = { country: 'US', region: '', picks: [{ id: 'christmas-day', image: 'sat', daysBefore: 0, daysAfter: 0 }] }
+    expect(predictCalendar(calRow({ holidays }))).toBeNull()
+    expect(predictCalendar(calRow({ holidays, schedule: { dates: [{ date: '2026-12-05', image: 'main2' }], weekly: [] }, rkeys: ['main', 'main2'] }))).toBe('main2')
+  })
+  it('skips an entry whose image is gone or is a render', () => {
+    expect(predictCalendar(calRow({ rkeys: ['main'] }))).toBeNull()
+    expect(predictCalendar(calRow({ away_image_rkey: 'sat' }))).toBeNull()
+  })
+  it('predicts the restore of the previous default when no entry applies', () => {
+    const restore = { schedule: { dates: [], weekly: [] }, applied_image: 'fri', applied_default: 'fri', default_rkey: 'fri', prev_default: 'main', rkeys: ['main', 'fri'] }
+    expect(predictCalendar(calRow(restore))).toBe('main')
+    expect(predictCalendar(calRow({ ...restore, default_rkey: 'other' }))).toBeNull()
+    expect(predictCalendar(calRow({ ...restore, prev_look_source: 'main', frame_image_rkey: 'framed' }))).toBeNull()
+  })
+  it('skips an invalid time zone', () => {
+    expect(predictCalendar(calRow({ timezone: 'Not/AZone' }))).toBeNull()
+  })
+})
+
+describe('runNextLookWarm', () => {
+  const flip = new Date('2026-12-05T00:00:00Z')
+
+  it('queries only the window ahead, with a bounded batch', async () => {
+    const { pool, query } = fakePool({})
+    await runNextLookWarm(pool, { warm: vi.fn() }, NOW)
+    const until = new Date(NOW.getTime() + cfg.windowMs)
+    expect(query).toHaveBeenCalledWith(CALENDAR_SQL, [NOW, until, cfg.batch])
+    expect(query).toHaveBeenCalledWith(AWAY_END_SQL, [NOW, until, cfg.batch])
+  })
+
+  it('warms calendar and away-end flips once their warm time comes, and only once', async () => {
+    const now = new Date(Math.max(dueAt('did:plc:cal', flip).getTime(), dueAt('did:plc:away', flip).getTime()))
+    const { pool } = fakePool({
+      calendar: [calRow()],
+      away: [{ did: 'did:plc:away', away_end_at: flip, away_prev_default_rkey: 'prev' }],
+      cids: { 'did:plc:cal|sat': 'bafysat', 'did:plc:away|prev': 'bafyprev' },
+    })
+    const warm = vi.fn(async () => {})
+    const done = new Map<string, number>()
+    expect(await runNextLookWarm(pool, { warm, done }, now)).toEqual({ upcoming: 2, due: 2, warmed: 2, skipped: 0, failed: 0 })
+    expect(warm.mock.calls.sort()).toEqual([['did:plc:away', 'bafyprev'], ['did:plc:cal', 'bafysat']])
+    const again = await runNextLookWarm(pool, { warm, done }, new Date(now.getTime() + MIN))
+    expect(again).toMatchObject({ due: 2, warmed: 0, skipped: 2 })
+    expect(warm).toHaveBeenCalledTimes(2)
+  })
+
+  it('waits until the per-DID warm time', async () => {
+    const { pool } = fakePool({ calendar: [calRow()], cids: { 'did:plc:cal|sat': 'bafysat' } })
+    const warm = vi.fn(async () => {})
+    const early = new Date(dueAt('did:plc:cal', flip).getTime() - 1)
+    expect(await runNextLookWarm(pool, { warm }, early)).toMatchObject({ upcoming: 1, due: 0, warmed: 0 })
+    expect(warm).not.toHaveBeenCalled()
+  })
+
+  it('skips an image that is blocked or gone (no CID row)', async () => {
+    const { pool } = fakePool({ calendar: [calRow()] })
+    const warm = vi.fn(async () => {})
+    expect(await runNextLookWarm(pool, { warm }, dueAt('did:plc:cal', flip))).toMatchObject({ due: 1, warmed: 0, skipped: 1 })
+    expect(warm).not.toHaveBeenCalled()
+  })
+
+  it('logs and counts a failure for one account, keeps going, and never throws', async () => {
+    const now = new Date(flip.getTime() - MIN)
+    const { pool } = fakePool({
+      away: [
+        { did: 'did:plc:a', away_end_at: flip, away_prev_default_rkey: 'p' },
+        { did: 'did:plc:b', away_end_at: flip, away_prev_default_rkey: 'p' },
+      ],
+      cids: { 'did:plc:a|p': 'bafya', 'did:plc:b|p': 'bafyb' },
+    })
+    const warm = vi.fn(async (did: string) => { if (did === 'did:plc:a') throw new Error('boom') })
+    expect(await runNextLookWarm(pool, { warm }, now)).toEqual({ upcoming: 2, due: 2, warmed: 1, skipped: 0, failed: 1 })
+  })
+
+  it('requests the signed /img URLs at WARM_SIZES, within the warmer concurrency cap', async () => {
+    const now = new Date(flip.getTime() - MIN)
+    const dids = ['did:plc:a', 'did:plc:b', 'did:plc:c']
+    const { pool } = fakePool({
+      away: dids.map((did) => ({ did, away_end_at: flip, away_prev_default_rkey: 'p' })),
+      cids: Object.fromEntries(dids.map((d) => [`${d}|p`, `bafy-${d.slice(-1)}`])),
+    })
+    let active = 0
+    let peak = 0
+    const urls: string[] = []
+    const fetch = vi.fn(async (url: string) => {
+      active++
+      peak = Math.max(peak, active)
+      urls.push(url)
+      await new Promise((r) => setTimeout(r, 5))
+      active--
+      return new Response('x', { status: 200 })
+    })
+    const warmer = new CacheWarmer({ publicUrl: 'https://cdn.test/', signingSecret: 'sig', fetch: fetch as unknown as typeof globalThis.fetch, config: { sizes: WARM_SIZES, formats: ['png'], concurrency: 2, maxPerMinute: 1000 }, log: () => {} })
+    const r = await runNextLookWarm(pool, { warm: (d, c) => warmer.warm(d, c) }, now)
+    expect(r.warmed).toBe(3)
+    expect(peak).toBeLessThanOrEqual(2)
+    const expected = dids.flatMap((d) => WARM_SIZES.map((s) => 'https://cdn.test' + imagePath('sig', d, `bafy-${d.slice(-1)}`, s, 'png')))
+    expect(urls.sort()).toEqual(expected.sort())
+  })
+})
+
+describe('warmNextLookJob', () => {
+  const pool = {} as pg.Pool
+  const warm = vi.fn(async () => {})
+  it('is off with the kill switch', () => {
+    expect(warmNextLookJob(pool, { WARM_NEXT_LOOK: 'off' }, warm)).toBeNull()
+    expect(warmNextLookJob(pool, { WARM_NEXT_LOOK: ' OFF ' }, warm)).toBeNull()
+  })
+  it('is off when cache warming is off', () => {
+    expect(warmNextLookJob(pool, {}, undefined)).toBeNull()
+  })
+  it('runs every minute by default when warming is on', () => {
+    expect(warmNextLookJob(pool, {}, warm)).toMatchObject({ name: 'warm_next_look', everyMs: 60_000 })
+  })
+})
+
+const url = process.env.TEST_DATABASE_URL
+const schema = `t_warmnext_${process.pid}_${Date.now()}`
+describe.skipIf(!url)('next look warm queries (database)', () => {
+  let pool: pg.Pool
+  beforeAll(async () => {
+    const admin = new pg.Client({ connectionString: url })
+    await admin.connect()
+    await admin.query(`CREATE SCHEMA ${schema}`)
+    await admin.end()
+    pool = new pg.Pool({ connectionString: url, options: `-c search_path=${schema}` })
+    const dir = new URL('../../../db/migrations/', import.meta.url)
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) await pool.query(readFileSync(new URL(f, dir), 'utf8'))
+  })
+  afterAll(async () => {
+    await pool?.query(`DROP SCHEMA ${schema} CASCADE`)
+    await pool?.end()
+  })
+
+  it('finds flips in the window and leaves out hidden, inactive, pushed, labeled and blocked accounts', async () => {
+    const flip = new Date('2026-12-05T00:00:00Z') // a Saturday in UTC
+    const now = new Date(flip.getTime() - MIN)
+    const img = (did: string, rkey: string, cid: string, isDefault: boolean) =>
+      pool.query(`INSERT INTO images (did, rkey, cid, mime_type, rating, is_default, created_at) VALUES ($1, $2, $3, 'image/png', 'g', $4, now())`, [did, rkey, cid, isDefault])
+    const cal = async (did: string, at: Date) => {
+      await img(did, 'main', `${did}-main`, true)
+      await img(did, 'sat', `${did}-sat`, false)
+      await pool.query(`INSERT INTO avatar_schedule (did, schedule, timezone, next_change_at) VALUES ($1, $2, 'UTC', $3)`,
+        [did, JSON.stringify({ dates: [], weekly: [{ weekday: 6, image: 'sat' }] }), at])
+    }
+    const away = async (did: string) => {
+      await img(did, 'main', `${did}-main`, false)
+      await img(did, 'away', `${did}-away`, true)
+      await pool.query(`INSERT INTO avatar_effects (did, away_state, away_start_at, away_end_at, away_image_rkey, away_prev_default_rkey)
+                        VALUES ($1, 'active', $2, $3, 'away', 'main')`, [did, new Date(flip.getTime() - 86_400_000), flip])
+    }
+    await cal('did:plc:cal', flip)
+    await cal('did:plc:later', new Date(flip.getTime() + 20 * MIN))
+    await cal('did:plc:hidden', flip)
+    await pool.query(`INSERT INTO visibility_rules (did, hidden_profile) VALUES ('did:plc:hidden', true)`)
+    await cal('did:plc:inactive', flip)
+    await pool.query(`INSERT INTO repos (did, active, status) VALUES ('did:plc:inactive', false, 'takendown')`)
+    await away('did:plc:away')
+    await away('did:plc:pushed')
+    await pool.query(`INSERT INTO bsky_avatar_sync (did, app, enabled) VALUES ('did:plc:pushed', 'bluesky', true)`)
+    await away('did:plc:labeled')
+    await pool.query(`INSERT INTO moderation_labels (src, subject, subject_did, val, cts) VALUES ('did:plc:labeler', 'did:plc:labeled', 'did:plc:labeled', '!hide', now())`)
+    await away('did:plc:blocked')
+    await pool.query(`INSERT INTO blocked_images (did, cid) VALUES ('did:plc:blocked', 'did:plc:blocked-main')`)
+
+    const warm = vi.fn(async () => {})
+    const r = await runNextLookWarm(pool, { warm }, now)
+    expect(r).toEqual({ upcoming: 3, due: 3, warmed: 2, skipped: 1, failed: 0 })
+    expect(warm.mock.calls.sort()).toEqual([['did:plc:away', 'did:plc:away-main'], ['did:plc:cal', 'did:plc:cal-sat']])
+  })
+})
