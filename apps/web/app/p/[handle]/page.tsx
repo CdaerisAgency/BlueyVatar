@@ -11,7 +11,8 @@ import { recordProfileView } from '../../../lib/profile-views'
 import { getPool } from '../../../lib/store'
 import { getDomainStore } from '../../../lib/domain-store'
 import { jsonLdString, personJsonLd, profileCanonical } from '../../../lib/seo'
-import { AVATAR_SIZES, avatarWebpSrcSet, pageAtprotoApps, pageColors, pageAllLinks, pageGallery, pageInterests, pageLanguages, pageWallets, profileMetadata, type PublicProfile } from '../../../lib/profile-page'
+import { loadPrivateContact } from '../../../lib/public-contact'
+import { AVATAR_SIZES, avatarWebpSrcSet, pageAtprotoApps, pageColors, pageAllLinks, pageContactLinks, pageGallery, pageHeader, pageInterests, pageLanguages, pageWallets, profileMetadata, type PublicProfile } from '../../../lib/profile-page'
 import { ReportForm } from '../../report/ReportForm'
 import { ProfileShare } from '../../../components/ProfileShare'
 
@@ -60,7 +61,14 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
   const interests = pageInterests(p)
   const colors = pageColors(p)
   const webpSrcSet = avatarWebpSrcSet(p, DELIVERY_URL)
-  const gallery = pageGallery(p, (await resolvePlan(p.did)) === 'plus')
+  const plus = (await resolvePlan(p.did)) === 'plus'
+  const gallery = pageGallery(p, plus)
+  const header = pageHeader(p, plus)
+  // Email and phone are not in the delivery JSON. They are read from the owner's record and shown only here (issue #290).
+  const contactLinks = pageContactLinks(p)
+  const priv = await loadPrivateContact(p.did)
+  const hasContact = Boolean(priv?.phone || priv?.email || contactLinks.contactFormUrl || contactLinks.calendarUrl)
+  const name = p.displayName ?? p.handle
   const jsonLd = jsonLdString(personJsonLd(p, await canonicalFor(p, handle), PUBLIC_DELIVERY_URL))
   const list = 'mt-3 mb-0 flex list-none flex-wrap justify-center gap-x-5 gap-y-2 p-0'
   return (
@@ -70,8 +78,16 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
         className={`flex flex-col items-center text-center [&_p]:mb-2${colors ? ' rounded-bv-card border-[1.5px] border-solid border-bv-line px-4 py-8 [&_a]:text-inherit [&_a:hover]:text-inherit [&_p]:text-inherit' : ''}`}
         {...(colors ? { style: { backgroundColor: colors.background, color: colors.text } } : {})}
       >
+        {header && (
+          <div className="relative mb-5 aspect-[3/1] w-full overflow-hidden rounded-bv-card bg-bv-white">
+            {/* Signed delivery path, never a raw PDS URL. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`${DELIVERY_URL}${header.url}`} alt={header.alt} className="size-full object-cover" referrerPolicy="no-referrer" />
+            {header.textColor && <h1 className="absolute inset-x-0 bottom-0 m-0 px-4 py-3 text-left" style={{ color: header.textColor }}>{name}</h1>}
+          </div>
+        )}
         {p.avatar && <AvatarRing src={`${DELIVERY_URL}${p.avatar.url}`} alt="" size={380} referrerPolicy="no-referrer" priority {...(webpSrcSet ? { webpSrcSet, sizes: AVATAR_SIZES } : {})} />}
-        <h1 className="mt-5 mb-2">{p.displayName ?? p.handle}</h1>
+        {!(header && header.textColor) && <h1 className="mt-5 mb-2">{name}</h1>}
         {p.pronouns && <p>{p.pronouns}</p>}
         {(p.jobTitle || p.company) && <p>{[p.jobTitle, p.company].filter(Boolean).join(', ')}</p>}
         {p.location && <p>{p.location}</p>}
@@ -98,6 +114,17 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
               </li>
             ))}
           </ul>
+        )}
+        {hasContact && (
+          <section aria-labelledby="contact-heading">
+            <h2 id="contact-heading" className="mt-4 mb-1 text-base">Contact</h2>
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {priv?.phone && <li>Phone: <a href={`tel:${priv.phone}`}>{priv.phone}</a></li>}
+              {priv?.email && <li>Email: <a href={`mailto:${priv.email}`}>{priv.email}</a></li>}
+              {contactLinks.contactFormUrl && <li><a href={contactLinks.contactFormUrl} rel="nofollow noopener noreferrer ugc">Contact form</a></li>}
+              {contactLinks.calendarUrl && <li><a href={contactLinks.calendarUrl} rel="nofollow noopener noreferrer ugc">Book a time</a></li>}
+            </ul>
+          </section>
         )}
         {wallets.length > 0 && (
           <section aria-labelledby="wallets-heading">
