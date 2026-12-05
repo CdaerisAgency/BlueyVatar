@@ -1,10 +1,10 @@
 # Mirroring the repo on Tangled (v1)
 
-Checked: December 4, 2026. Scope: issue #214. Sources are Tangled's published docs at https://tangled.org/docs/ and their markdown source in the Tangled monorepo (https://tangled.org/tangled.org/core), read at commit `1c137ac8e4a8897d09ec3e6f241c567bc5c038bc` (committed December 4, 2026, UTC). Paths below such as `docs/.../quick-start.md` are inside that repo, under `docs/src/content/docs/`. Where the docs say nothing, this file says "Unknown" or "no published answer".
+Checked: December 4, 2026. Scope: issue #214. Sources are Tangled's published docs at https://tangled.org/docs/ and their markdown source in the Tangled monorepo (https://tangled.org/tangled.org/core), read at commit `1c137ac8e4a8897d09ec3e6f241c567bc5c038bc` (committed December 4, 2026, UTC). Paths below such as `docs/.../quick-start.md` are inside that repo, under `docs/src/content/docs/`. Also checked: the Tangled blog index at https://tangled.org/blog/ (19 posts through December 1, 2026; none is about mirroring, importing, object format, hosted limits or host keys, judged by titles and summaries, plus the full text of "The federated code forge", October 30, 2026). `tangled.sh` redirects to `tangled.org`. Where the docs say nothing, this file says "Unknown" or "no published answer".
 
 ## Decision
 
-- Tangled documents no pull mirror from GitHub. Its importer makes a one-time copy. So GitHub pushes to Tangled: `.github/workflows/tangled-mirror.yml` pushes `main` and all tags on every push to `main`, every tag push, and on manual runs.
+- Tangled documents no pull mirror from GitHub. Its importer is documented as a copy, and whether it keeps syncing afterward is Unknown. So GitHub pushes to Tangled: `.github/workflows/tangled-mirror.yml` pushes `main` and all tags on every push to `main`, every tag push, and on manual runs.
 - GitHub stays canonical. The Tangled repo is a read-only mirror: nobody pushes to it directly, and pull requests and issues stay on GitHub.
 - The workflow does nothing until the owner sets the secret and variable in [Mirror setup](#mirror-setup), so it is safe to merge first.
 
@@ -15,7 +15,7 @@ Checked: December 4, 2026. Scope: issue #214. Sources are Tangled's published do
 - The importer "copies a repository's Git history, branches, and tags from another host into a new repository". It takes a public Git URL or a GitHub authorization. Issues, pull requests, and other forge data are not imported. Source: [Importing repositories](https://tangled.org/docs/guides/importing/) (`guides/importing.md`).
 - Neither the importer page nor [Migrating from GitHub](https://tangled.org/docs/migrating-from-github/) says the importer keeps syncing after the copy. The GitHub guide says you can revoke the importer's GitHub access once repositories are imported. Whether an import keeps following its source: Unknown, no published answer.
 - For keeping two hosts in step, Tangled's own guide shows one local remote with two push URLs (GitHub first, then `git@tangled.org:<handle>/<repo>`), so every `git push` goes to both. Source: [Migrating from GitHub, "Pushing to GitHub and Tangled"](https://tangled.org/docs/migrating-from-github/). That depends on each person's local setup, so this repo uses a CI push instead.
-- The monorepo contains a `knotmirror` service. The docs describe it as a Tangled component that fetches packs from knots and syncs from each repo's `org.tangled.git.refs` record. It is internal to Tangled and does not pull from GitHub. Sources: `knots/index.md` (peer table) and `reference/records.md`.
+- The monorepo contains a `knotmirror` service. The docs describe it as a Tangled component that fetches packs from knots and syncs from each repo's `org.tangled.git.refs` record. It is part of Tangled's own infrastructure, and the docs describe no use of it for external hosts such as GitHub. Sources: `knots/index.md` (peer table) and `reference/records.md`.
 
 ### Push over SSH
 
@@ -37,7 +37,7 @@ Checked: December 4, 2026. Scope: issue #214. Sources are Tangled's published do
 - GitHub repos, including this one, are SHA-1. A mirror on a SHA-256 repo will not work.
 - Which format the knot hosted by Tangled uses for new repos: Unknown, no published answer.
 - The knot's import code records the source repo's object format (`knot2/crates/knot-xrpc/src/imports.rs`). This suggests an import from GitHub produces a SHA-1 repo, but the docs do not say so and this was not tested. Treat it as unverified.
-- Step 3 of the owner steps checks the format before the first run.
+- Step 3 of the owner steps checks the format before the first run. The check was tried on December 4, 2026 against `https://tangled.org/tangled.org/core` (a repo migrated from the Go knot) and printed `object-format=sha1`.
 
 ### Size and rate limits
 
@@ -54,7 +54,7 @@ A push over the size limit fails with `knot: push exceeds configured size limit`
 
 ### Host key
 
-- Tangled publishes no SSH host key or fingerprint for `tangled.org`. The docs only tell knot operators to compare `ssh-keyscan -t ed25519 <knot>` against the fingerprint their users already have. Sources: searched all pages under `docs/src/content/docs/` for "host key", "fingerprint" and "known_hosts"; [Golang to Rust knot migration guide, "Checking that it worked"](https://tangled.org/docs/upgrading/knot-2/).
+- Tangled publishes no SSH host key or fingerprint for `tangled.org`. The docs only tell knot operators to compare `ssh-keyscan -t ed25519 <knot>` against the fingerprint their users already have. Sources: searched all pages under `docs/src/content/docs/` for "host key", "fingerprint" and "known_hosts" (the only fingerprint mentions are about commit signing and knot migration); [Golang to Rust knot migration guide, "Checking that it worked"](https://tangled.org/docs/upgrading/knot-2/).
 - Observed, not published: on December 4, 2026, `ssh-keyscan -t ed25519 tangled.org` returned the server banner `SSH-2.0-russh_0.61.2` on port 22 and an ed25519 key with fingerprint `SHA256:fLyp6ivr5HqmGI8yJiPYstTiJa2AXF/RAa9kF/ur1xo`. This is one observation from one network. Confirm it through a Tangled channel before pinning it.
 
 ## Workflow behavior
@@ -78,7 +78,9 @@ Owner steps, in order. Nothing here has been done yet. This depends on making th
 
 1. **Choose the account and knot.** Options: the BlueyVatar service account, the owner's own handle, or a new account used only for the mirror. Because Tangled has no deploy keys, the CI key can push to every repo its account can push to. A dedicated account that owns only the mirror, or that is added as a collaborator on it, keeps that exposure small. For the knot, the default hosted by Tangled needs no server. A self-hosted knot gives control over the object format and limits but means running a server ([Run a knot](https://tangled.org/docs/self-hosting/knot/)).
 2. **Create the repo on Tangled.** Sign in with the chosen account. Either use the [importer](https://tangled.org/repo/migrate) from the public GitHub URL (`https://github.com/CdaerisAgency/BlueyVatar.git`), or create an empty repo at https://tangled.org/repo/new with default branch `main`. Set the description to say it is a read-only mirror and that issues and pull requests go to GitHub, with the GitHub URL.
-3. **Check the object format.** From any machine with git, run `GIT_TRACE_PACKET=1 git ls-remote https://<knot-host>/<handle>/<repo> 2>&1 | grep -o 'object-format=[a-z0-9]*'` (for the hosted knot, use the HTTPS clone URL the repo page shows). `sha1` is required. If it shows `sha256`, delete the repo and try the other creation method in step 2, or a knot set to `sha1`. If the command prints nothing, the server advertised no format; git treats that as SHA-1.
+Steps 3 and 4 use bash syntax: run them in Git Bash on Windows.
+
+3. **Check the object format.** From any machine with git, run `GIT_TRACE_PACKET=1 git ls-remote https://<knot-host>/<handle>/<repo> 2>&1 | grep -o 'object-format=[a-z0-9]*'` (for the hosted knot, use the HTTPS clone URL the repo page shows). `sha1` is required. If it shows `sha256`, delete the repo and try the other creation method in step 2, or a knot set to `sha1`. If it prints nothing, first run `git ls-remote <same URL>` on its own: if that succeeds, the server advertised no format, which git treats as SHA-1. If it fails, fix access first, because a failed connection also prints nothing.
 4. **Generate a key for the mirror** on a trusted machine, with no passphrase so CI can use it: `ssh-keygen -t ed25519 -N "" -C "blueyvatar-tangled-mirror" -f tangled-mirror`. Use it for nothing else.
 5. **Add the public key on Tangled.** As the pushing account, paste `tangled-mirror.pub` into **Settings → Keys → Add SSH key**. If the pushing account is not the repo owner, add it under the repo's **Settings → Access** as a collaborator.
 6. **Store the private key.** Save the contents of `tangled-mirror` in Infisical `prod` (for example as `TANGLED_SSH_KEY`), then add it as the GitHub repository secret `TANGLED_SSH_KEY` (Settings → Secrets and variables → Actions → Secrets). Delete the local key files afterward.
