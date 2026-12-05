@@ -1,0 +1,2 @@
+### Added
+- A phpBB extension in `integrations/phpbb/` that serves Gravatar avatars from BlueyVatar. It listens to phpBB's `core.get_gravatar_url_after` event, hashes each member's email with SHA-256 on the forum server, and builds the same `/avatar/{hash}` URL as the WordPress plugin. The Administration Control Panel has settings for the delivery base URL and the default image. It is distributed from GitHub only for now and is not in the phpBB extensions directory.
