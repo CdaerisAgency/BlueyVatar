@@ -1,15 +1,18 @@
 import Holidays from 'date-holidays'
-import type { HolidayOccurrence, OccurrenceSource } from '@blueyvatar/core/holidays'
-import { OBSERVANCES, isObservanceId, observanceOccurrences } from '@blueyvatar/core/observances'
+import type { HolidayOccurrence, OccurrenceSource } from './holidays.js'
+import { OBSERVANCES, isObservanceId, observanceOccurrences } from './observances.js'
 
 /**
  * Holiday data (issue #220) from the `date-holidays` library, pinned in package.json. Its data is CC BY-SA 4.0
- * (see docs/holidays-v2.md and the credit on the holidays page). We do not change or copy the data. Cultural and
+ * (see docs/holidays-v3.md and the credit on the holidays page). We do not change or copy the data. Cultural and
  * religious observances (Lunar New Year, Diwali, the two Eids) come from our own checked tables in
  * packages/core/src/observances.ts instead, and every country's source includes them.
  *
  * Time zones: the library dates a holiday in its own country's zone. We only read the calendar date it prints,
  * and the owner's zone decides when that date starts (packages/core/src/schedule.ts), never the country's.
+ *
+ * Server side only: the web app and the indexer import it by subpath (`@blueyvatar/core/holiday-data`). It stays out
+ * of the core barrel so client bundles, which import the barrel, never carry the library's data.
  */
 
 export type HolidayType = 'public' | 'bank' | 'observance' | 'optional'

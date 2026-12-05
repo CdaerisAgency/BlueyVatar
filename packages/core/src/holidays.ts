@@ -1,6 +1,6 @@
 /**
- * Holiday avatar rules (#220). Pure: the holiday data itself comes from the caller (apps/web reads it from the
- * date-holidays library), so this file only validates a user's picks and decides which pick wins on a local date.
+ * Holiday avatar rules (#220). Pure: the holiday data itself comes from the caller (holiday-data.ts reads it from
+ * the date-holidays library), so this file only validates a user's picks and decides which pick wins on a local date.
  * Dates are `YYYY-MM-DD` strings in the owner's time zone. The holiday's country zone is never used.
  */
 import { addDays, type HolidayLookup } from './schedule.js'

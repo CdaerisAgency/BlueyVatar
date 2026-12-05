@@ -1,7 +1,7 @@
 /**
  * The credit and license line the holiday data requires (issue #220). The data in the date-holidays library is
  * CC BY-SA 4.0 (its LICENSE) and relies on Wikipedia articles, which its country files credit one by one.
- * Keep this text in step with docs/holidays-v2.md.
+ * Keep this text in step with docs/holidays-v3.md.
  */
 export function HolidayCredit() {
   return (

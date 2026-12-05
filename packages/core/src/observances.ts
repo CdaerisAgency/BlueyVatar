@@ -9,7 +9,7 @@
  * - Dates are calendar dates. The owner's time zone decides when the day starts, as for every holiday.
  * - Each entry is one day (the main day). Owners widen it with "days before" and "days after".
  * - Ids carry the `obs-` prefix so they never collide with a country holiday id from the date-holidays library, which
- *   derives ids from English names (see apps/web/lib/holidays/data.ts).
+ *   derives ids from English names (see packages/core/src/holiday-data.ts).
  *
  * The dates are facts we looked up ourselves. Nothing here is copied from the date-holidays data.
  */
