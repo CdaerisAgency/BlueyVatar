@@ -20,6 +20,8 @@ describe('limits and lexicon stay in step', () => {
     expect(limits.CONTACT_TEXT_FIELDS).toEqual(contactCore.CONTACT_FIELDS)
     expect(limits.HEADER_ALT_MAX).toBe(headerCore.HEADER_ALT_MAX)
     expect(limits.HEADER_MAX_BYTES).toBe(headerCore.HEADER_MAX_BYTES)
+    expect(limits.HEADER_ASPECT).toBe(headerCore.HEADER_ASPECT)
+    expect(limits.HEADER_MIN_WIDTH).toBe(headerCore.HEADER_MIN_WIDTH)
     for (const f of limits.CONTACT_TEXT_FIELDS) expect(limits.CONTACT_SHOWN[f]).toBe(contactCore.CONTACT_SHOWN_KEY[f])
     const lex = JSON.parse(readFileSync(new URL('../../../lexicons/com/blueyvatar/profile.json', import.meta.url), 'utf8'))
     const info = lex.defs.contactInfo.properties

@@ -24,6 +24,7 @@ This code follows the product spec at [docs/spec/blueyvatar-product-spec-v15.md]
 - [docs/self-hosting-v1.md](docs/self-hosting-v1.md): components, environment variables, migrations, and a Docker Compose example for running your own instance.
 - [CONTRIBUTING.md](CONTRIBUTING.md): setup, commands, tests, and pull request conventions.
 - [SECURITY.md](SECURITY.md): how to report a vulnerability.
+- [docs/research/tangled-mirror-v1.md](docs/research/tangled-mirror-v1.md#mirror-setup): read-only mirror on Tangled, the atproto git forge (GitHub stays canonical; setup pending).
 
 ## Local development
 

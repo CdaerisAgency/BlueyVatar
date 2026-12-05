@@ -1,0 +1,27 @@
+{
+    "name": "cdaeris/blueyvatar",
+    "type": "phpbb-extension",
+    "description": "Serves phpBB Gravatar avatars from a BlueyVatar delivery host. The email is hashed with SHA-256 on your server and never appears in a URL.",
+    "homepage": "https://github.com/CdaerisAgency/BlueyVatar",
+    "version": "0.1.0",
+    "time": "2026-12-04",
+    "license": "Apache-2.0",
+    "authors": [
+        {
+            "name": "Cdaeris Agency",
+            "homepage": "https://github.com/CdaerisAgency"
+        }
+    ],
+    "require": {
+        "php": ">=7.4"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^9.6"
+    },
+    "extra": {
+        "display-name": "BlueyVatar Avatars",
+        "soft-require": {
+            "phpbb/phpbb": ">=3.3.0,<4.0.0@dev"
+        }
+    }
+}

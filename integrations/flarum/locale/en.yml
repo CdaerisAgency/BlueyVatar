@@ -1,0 +1,8 @@
+cdaeris-blueyvatar:
+  admin:
+    base_url_label: Delivery base URL
+    base_url_help: HTTPS only. Leave empty for https://img.blueyvatar.com. Self-hosters enter their own origin.
+    default_style_label: Default image
+    default_style_help: Shown when a member has no BlueyVatar profile.
+    keep_uploaded_label: Keep pictures members uploaded to this forum
+    keep_uploaded_help: When off, BlueyVatar replaces uploaded pictures too. Also set Avatar driver to blueyvatar in Basics.
