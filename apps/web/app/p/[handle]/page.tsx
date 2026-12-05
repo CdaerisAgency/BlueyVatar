@@ -10,6 +10,7 @@ import { resolvePlan } from '../../../lib/plan'
 import { recordProfileView } from '../../../lib/profile-views'
 import { getPool } from '../../../lib/store'
 import { getDomainStore } from '../../../lib/domain-store'
+import { oembedDiscoveryUrl } from '../../../lib/oembed'
 import { jsonLdString, personJsonLd, profileCanonical } from '../../../lib/seo'
 import { loadPrivateContact } from '../../../lib/public-contact'
 import { AVATAR_SIZES, avatarWebpSrcSet, pageAtprotoApps, pageColors, pageAllLinks, pageContactLinks, pageGallery, pageHeader, pageInterests, pageLanguages, pageWallets, profileMetadata, type PublicProfile } from '../../../lib/profile-page'
@@ -42,7 +43,9 @@ export async function generateMetadata({ params }: { params: Promise<{ handle: s
   const { handle } = await params
   const p = await load(handle)
   if (!p) return { title: 'Profile not found', robots: { index: false } }
-  return profileMetadata(p, handle, PUBLIC_DELIVERY_URL, await canonicalFor(p, handle), siteUrl())
+  const meta = profileMetadata(p, handle, PUBLIC_DELIVERY_URL, await canonicalFor(p, handle), siteUrl())
+  // oEmbed discovery (issue #288). The URL is always on this site, even when the canonical is a custom domain.
+  return { ...meta, alternates: { ...meta.alternates, types: { 'application/json+oembed': oembedDiscoveryUrl(p.handle ?? handle, siteUrl()) } } }
 }
 
 export default async function ProfilePage({ params, searchParams }: { params: Promise<{ handle: string }>; searchParams: Promise<{ report?: string }> }) {
