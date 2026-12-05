@@ -35,7 +35,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const color = normalizeBackgroundColor(p.backgroundColor)
   return (
     <PageMain>
-      <PageHeader title="Profile" intro="Add public details such as your job title and location. Wallets stay hidden unless you choose to show them." />
+      <PageHeader title="Profile" intro="Add public details such as your job title and location. Everything on this page is saved in your atproto repository, which any app can read. Wallets and contact details appear on BlueyVatar only when you choose to show them." />
       <SignedInAs did={did} />
       <p>These fields are saved in your repository as com.blueyvatar.profile and are public. Display name and bio stay in your atproto profile.</p>
       <p><Link href="/account#share">{COPY.share.pointer}</Link></p>
