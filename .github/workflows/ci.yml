@@ -21,6 +21,10 @@ concurrency:
 # Shared setup (per-job pnpm home and store, Node, install, lexicon types, library builds) lives in
 # .github/actions/setup so a version bump or a new library package is one edit.
 
+# Steps that install system packages (apt-get, playwright install --with-deps) run through
+# .github/scripts/with-apt-lock.sh. Several runner processes share one self-hosted machine, and two apt-get
+# runs at once fail on the apt lock, so the script makes them take turns on a host-wide lock.
+
 # Runners: jobs run on the runners named by the repository variable CI_RUNNER, or on GitHub-hosted runners
 # when it is unset. A pull request from a fork runs on GitHub-hosted runners. This only holds while the fork
 # leaves this file unchanged: a pull_request run uses the workflow file from the pull request, so a fork can
@@ -68,7 +72,7 @@ jobs:
         run: pnpm --filter @blueyvatar/web build
 
       - name: Install Chromium for accessibility checks
-        run: pnpm --filter @blueyvatar/web exec playwright install --with-deps chromium
+        run: bash .github/scripts/with-apt-lock.sh pnpm --filter @blueyvatar/web exec playwright install --with-deps chromium
 
       - name: Pick free ports
         run: node .github/scripts/free-port.mjs A11Y_PORT A11Y_DELIVERY_PORT
@@ -80,12 +84,15 @@ jobs:
   wordpress-plugin:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
       - name: Ensure PHP is installed
-        run: command -v php >/dev/null || (sudo apt-get update && sudo apt-get install -y php-cli)
+        run: |
+          if ! command -v php >/dev/null; then
+            bash .github/scripts/with-apt-lock.sh sh -c 'sudo apt-get -o DPkg::Lock::Timeout=300 update && sudo apt-get -o DPkg::Lock::Timeout=300 install -y php-cli'
+          fi
 
       - name: Lint
         run: find integrations/wordpress -name '*.php' -print0 | xargs -0 -n1 php -l
@@ -156,7 +163,7 @@ jobs:
         run: pnpm --filter @blueyvatar/web build
 
       - name: Install Chromium
-        run: pnpm --filter @blueyvatar/web exec playwright install --with-deps chromium
+        run: bash .github/scripts/with-apt-lock.sh pnpm --filter @blueyvatar/web exec playwright install --with-deps chromium
 
       - name: Pick free ports
         run: node .github/scripts/free-port.mjs E2E_PORT E2E_STUB_PORT
