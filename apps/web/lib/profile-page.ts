@@ -1,5 +1,7 @@
 /** Pure helpers for /p/[handle]: link-preview metadata and the fields the page shows. */
 import { GALLERY_MAX, cleanWallet, profileColors, sanitizeLanguages, sanitizeProfileLinks, sanitizeSocialLinks, type ProfileLink, type ProfileLanguage, type ProfileWallet } from '@blueyvatar/core'
+import { apiContact, type PublicContact } from '@blueyvatar/core/profile-contact'
+import { HEADER_TEXT_COLORS } from '@blueyvatar/core/profile-header'
 import { defaultOgImage } from './site'
 import { trimSlash } from './trim-slash'
 
@@ -23,6 +25,8 @@ export interface PublicProfile {
   /** `#rrggbb` or null. Checked again by `pageColors` before it reaches a style attribute. */
   backgroundColor?: string | null
   gallery?: unknown
+  header?: unknown
+  contact?: unknown
   verifiedAccounts?: { platform: string; uri: string; hidden: boolean }[]
   atprotoApps?: unknown
 }
@@ -145,6 +149,31 @@ export function pageGallery(p: PublicProfile, plus: boolean): GalleryImage[] {
   }
   return out
 }
+
+export interface PageHeader {
+  /** Signed /img path, 1500 by 500. */
+  url: string
+  alt: string
+  /** `#1a1a1a` or `#ffffff` when the name is drawn over the image, else null. */
+  textColor: string | null
+}
+
+/**
+ * The header image the page renders (issue #289). Plus users only (the profile JSON already leaves it out for
+ * others, and this checks again). Only a signed /img path counts, so a raw PDS URL never renders, and the text
+ * color must be one of the two the contrast check can store.
+ */
+export function pageHeader(p: PublicProfile, plus: boolean): PageHeader | null {
+  const h = p.header
+  if (!plus || !h || typeof h !== 'object') return null
+  const { url, alt, textColor } = h as { url?: unknown; alt?: unknown; textColor?: unknown }
+  if (typeof url !== 'string' || !url.startsWith('/img/')) return null
+  const color = typeof textColor === 'string' && (HEADER_TEXT_COLORS as readonly string[]).includes(textColor) ? textColor : null
+  return { url, alt: typeof alt === 'string' ? alt : '', textColor: color }
+}
+
+/** Contact form and calendar links from the profile JSON. Email and phone come from lib/public-contact.ts. Only https counts. */
+export const pageContactLinks = (p: PublicProfile): { contactFormUrl?: string; calendarUrl?: string } => apiContact(p.contact as Partial<PublicContact> | null) ?? {}
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}...` : s)
 

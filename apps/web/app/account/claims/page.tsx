@@ -12,6 +12,7 @@ import { PUBLIC_URL } from '../../../lib/oauth'
 import { detectAtprotoApps, type AtprotoApp } from '@blueyvatar/core'
 import { RepoError, repoSession, xrpc } from '../../../lib/repo'
 import { addClaim, deleteClaimAction, setHidden, verifyClaim } from './actions'
+import { SignedInAs } from '../../../components/SignedInAs'
 
 
 const HELP: Record<string, string> = {
@@ -113,6 +114,7 @@ export default async function ClaimsPage({ searchParams }: { searchParams: Promi
   return (
     <PageMain>
       <PageHeader title="Linked accounts" intro="Link your GitHub, Mastodon, website, or other accounts to your profile. BlueyVatar checks each one, and only checked accounts appear on your profile." />
+      <SignedInAs did={did} />
       <Notices error={error} done={done} loadError={loadError} />
       <p>Accounts you hide stay verified but are left off your profile page and hover cards.</p>
       <details className="mb-5">

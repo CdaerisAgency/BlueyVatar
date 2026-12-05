@@ -18,6 +18,7 @@ import { getPushStore, type PushState } from '../../../lib/push-store'
 import { consentOpen } from '../../../lib/push-status'
 import LinkedEmail from '../LinkedEmail'
 import { makeDefault, removeImage, uploadImage } from './actions'
+import { SignedInAs } from '../../../components/SignedInAs'
 
 
 export default async function AvatarsPage({ searchParams }: { searchParams: Promise<{ error?: string; done?: string }> }) {
@@ -47,6 +48,7 @@ export default async function AvatarsPage({ searchParams }: { searchParams: Prom
   return (
     <PageMain>
       <PageHeader title="Avatars" intro="Upload, import, and choose the images apps show for you." />
+      <SignedInAs did={did} />
       <Notices error={error} done={done} loadError={loadError} />
 
       <PushNotices items={pushApps} from="avatars" />
