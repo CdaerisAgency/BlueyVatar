@@ -10,6 +10,7 @@ import { effectOffersJob } from './effect-offers.js'
 import { startJobs, type JobFactory } from './jobs/schedule.js'
 import { purgerFromEnv } from './cloudflare.js'
 import { warmerFromEnv } from './warm.js'
+import { warmNextLookJob } from './warm-next-look.js'
 import type { IndexWrites } from './handlers.js'
 import { PgIndexWrites } from './pg-writes.js'
 import { reverifyJob } from './reverify-wiring.js'
@@ -28,6 +29,9 @@ import { wsLabelSource } from './label-stream.js'
 const tapUrl = process.env.TAP_URL ?? 'http://localhost:2480'
 const tap = new Tap(tapUrl, { adminPassword: process.env.TAP_ADMIN_PASSWORD })
 
+// One warm hook (or undefined when warming is off), shared by upload warming and the next-look job so their caps add up.
+const warm = warmerFromEnv()
+
 /** Scheduled jobs, started in this order when Postgres is on. A new job is one new file and one line here. */
 const jobs: JobFactory[] = [
   reverifyJob,
@@ -38,6 +42,7 @@ const jobs: JobFactory[] = [
   effectsSwitch.job,
   scheduleSwitch.job,
   effectOffersJob,
+  (pool, env) => warmNextLookJob(pool, env, warm),
 ]
 
 // Postgres when DATABASE_URL is set (schema in db/migrations); console logging for local dev.
@@ -51,7 +56,6 @@ function writes(): IndexWrites {
       errors.captureException(err, { tags: { task: 'postgres_pool' } })
     })
     startJobs(pool, jobs)
-    const warm = warmerFromEnv()
     const purge = purgerFromEnv()
     // Moderation labels (issue #207): one subscription per DID in LABELER_DIDS. Off when the list is empty.
     const labelers = labelerDidsFromEnv()

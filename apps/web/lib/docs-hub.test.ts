@@ -55,4 +55,10 @@ describe('guide hub', () => {
     expect(main.split("href=\"/docs/integrations-").length - 1).toBe(GUIDE_HUB.length)
     expect(main.match(/aria-labelledby="guide-hub"/g)).toHaveLength(1)
   })
+
+  it('the docs sidebar links to the profile card guide', () => {
+    const out = renderToStaticMarkup(createElement(DocsView, { page: docPage('examples')! }))
+    const nav = out.slice(out.indexOf('aria-label="Docs"'), out.indexOf('</nav>'))
+    expect(nav).toContain('href="/docs/profile-card-embed"')
+  })
 })
