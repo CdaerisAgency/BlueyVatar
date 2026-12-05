@@ -1,6 +1,6 @@
-# Load test results, version 1
+# Load test results, version 2
 
-Issue: #149 (part of #9). Revision 2 (issue #198) adds the section "Re-run after the resize cap and counter batching (LOCAL)" below; the sections before it are the original run and are kept for comparison. Status: **local numbers only. No staging deployment exists yet, so nothing below describes Fly or Neon.** Every figure in this file is labeled LOCAL and must not be used to size production until the staging run in the last section replaces it.
+Issue: #149 (part of #9). Version 2 rewrites the staging steps at the end around the opt-in fixture resolver (`LOADTEST_FIXTURE_RESOLVER`); the measurements are unchanged. Revision 2 (issue #198) adds the section "Re-run after the resize cap and counter batching (LOCAL)" below; the sections before it are the original run and are kept for comparison. Status: **local numbers only. Staging has not been load tested yet, so nothing below describes Fly or Neon.** Every figure in this file is labeled LOCAL and must not be used to size production until the staging run in the last section replaces it.
 
 ## What was measured
 
@@ -47,7 +47,7 @@ Notes on the columns. Shed is requests the generator did not send because 100 we
 ### What the numbers say
 
 1. **Redirect and JSON routes are cheap at the origin.** `/avatar`, `/u`, and `/profile` held 200 rps with no errors while the delivery process used about 0.1 to 0.3 cores and Postgres about 0.1 to 0.5 cores (LOCAL). That is roughly 1 to 1.5 ms of delivery CPU per resolution.
-2. **A warm resolver cache is worth about 25 ms.** `u-cold` p50 sits at 26 to 29 ms against 2 to 3 ms for `u-warm`, which is the simulated cache-miss delay. On staging this will be the real PLC and PDS cost, so expect it to be larger.
+2. **A warm resolver cache is worth about 25 ms.** `u-cold` p50 sits at 26 to 29 ms against 2 to 3 ms for `u-warm`, which is the simulated cache-miss delay. On staging the fixture resolver answers a miss with a `repos` read and no added delay, so staging `u-cold` measures the database lookup only. The real PLC and PDS cost is still unmeasured.
 3. **A single hot key costs more than many keys at 200 rps.** `avatar-keyed-hot` p95 was 91 ms against 14 ms for `avatar-keyed-spread` at 200 rps in the final run. Earlier runs on a busier machine showed the same direction (p95 above one second once). It is the rate-window row plus the usage-counter row for one license being updated by every request, and it matches the micro-benchmark below.
 4. **`/img` with a cold variant cache is where capacity ends, and memory is the first limit.** At 10 rps it was fine (p50 157 ms, p99 198 ms, 1.6 cores, one child at a time). At 50 rps the machine was out of CPU (3.6 to 3.8 of 4 cores) and latency went to seconds. The server forks one sharp child per request with no concurrency cap, so children piled up: 37 children and 2.5 GB at 50 rps, 88 children and 6.3 GB at 200 rps. Production delivery runs `shared-cpu-1x` with 1 GB (`fly/delivery.toml`), so on that size roughly a dozen concurrent resizes would be enough to run it out of memory. Each child here is about 65 to 70 MB. CPU per transform was about 150 to 160 ms at 10 rps. In production the CDN absorbs repeats, so the origin only sees variant misses, but a burst of distinct variants (a new user's ladder being warmed, or a crawler) has no brake today.
 
@@ -181,15 +181,39 @@ Truncate `rate_windows`, `usage_counters`, and `service_usage_counters` and rest
 
 Staging is the Fly app `blueyvatar-delivery-staging` on the Neon `staging` branch (docs/deploy.md). The generator refuses any host that is not loopback or a staging name (a host label of `staging`), and the seed script refuses a database host that does not name staging. `--i-know` overrides both and must not be used for production.
 
-1. Seed the staging branch. Use the direct (unpooled) Neon connection string:
-   `DATABASE_URL=<staging direct url> node src/seed.mjs --count 20000 --keys 200 --out targets.json`
-   The rows are synthetic (DIDs `did:plc:zzlt...`, emails `@loadtest.invalid`, keys `bvk_lt_...`). Remove them afterward with `--clean`. The seeded API keys are real keys on staging, so keep `targets.json` private and clean up.
-2. Synthetic DIDs do not exist on plc.directory, so the real resolver cannot resolve them. Pick one of: (a) run the staging app with a fixture resolver for the load-test window, (b) point a few seeded rows at one or two real test accounts the owner controls (replace `did` and `cid` in `targets.json` and the `repos` and `images` rows), or (c) accept that the cold-resolution scenarios measure the miss path. Record which one was used.
-3. Run from a machine near `iad`, not from a laptop, and write down its size. The generator does not need Postgres or `/proc` access for a remote target:
-   `IMG_SIGNING_SECRET=<staging secret> ORIGIN_SECRET=<staging origin secret> node src/run.mjs --base https://blueyvatar-delivery-staging.fly.dev --targets targets.json --scenario all --rps 10,50,200 --duration 60 --spoof-ip`
-   `IMG_SIGNING_SECRET` signs the `/img` paths. `ORIGIN_SECRET` is sent as `x-origin-auth` when the origin lock is on. `--spoof-ip` sends a random `cf-connecting-ip` per request so anonymous traffic spreads over rate buckets, which only works when staging has `TRUST_CLOUDFLARE=true` (it is set in `fly/delivery.toml`). Without it all anonymous requests share one bucket and hit the 100 per day limit.
-4. Collect what the harness cannot see from the Fly and Neon dashboards for the same window: Fly machine CPU and memory (and OOM kills, which matter for `/img`), Neon compute CU, connections, and CPU, and `pg_stat_statements` for the rate-window and usage upserts if enabled. Re-run `bench-rate.mjs` with the staging direct URL for the real hot-license ceiling.
-5. Replace the LOCAL tables above with a staging section, keep the local section for comparison, and close #149 once the cost note has staging prices and the knee is known. Do not run against production.
+Every command below that touches staging needs the owner's approval for that action in the conversation (AGENTS.md, "Deploying"). Run the commands from `tools/loadtest` after `pnpm install && pnpm build:libs && pnpm --filter @blueyvatar/delivery build` (`bench-rate.mjs` imports `apps/delivery/dist`).
+
+1. **Seed the staging branch.** Use the direct (unpooled) Neon connection string for the `staging` branch (`STAGING_DATABASE_URL` in Infisical, see docs/deploy.md "Infisical secrets"; use the direct form of it). The staging endpoint's host name has the form `ep-<words>-<id>.<region>.aws.neon.tech` and does not contain "staging", so the database guard refuses it and the seed needs `--i-know`. Before passing `--i-know`, confirm in the Neon console that the endpoint in the URL belongs to the `staging` branch and is not production's endpoint.
+   ```sh
+   DATABASE_URL=<staging direct url> node src/seed.mjs --count 20000 --keys 200 --out targets.json --i-know
+   ```
+   The rows are synthetic (DIDs `did:plc:zzlt...`, handles `*.loadtest.invalid`, emails `@loadtest.invalid`, keys `bvk_lt_...`). The seeded API keys are real keys on staging, so keep `targets.json` private and remove the rows afterward (step 6).
+2. **Deploy staging with the fixture resolver on.** Synthetic DIDs do not exist on plc.directory, so the normal resolver would send a failed lookup there for each one. `LOADTEST_FIXTURE_RESOLVER=1` serves the `did:plc:zzlt` accounts from the seeded rows with a synthetic 1024 by 1024 JPEG and sends nothing to plc.directory, DNS, or a PDS for them. Other accounts still use the normal resolver. Details and the startup guard are in docs/deploy/loadtest-fixture-resolver-v1.md. Pass the flag on the deploy command only, never in `fly/delivery.toml`:
+   ```sh
+   fly deploy --config fly/delivery.toml --app blueyvatar-delivery-staging --dockerfile Dockerfile --remote-only      --env LOADTEST_FIXTURE_RESOLVER=1
+   ```
+   `fly logs --app blueyvatar-delivery-staging` should show the startup warning that begins `LOADTEST_FIXTURE_RESOLVER=1: the load-test fixture resolver is ON`.
+3. **Check the flag before each run.** A CI deploy of staging (a merge to `main` with `FLY_DEPLOY_ENABLED` on) redeploys without the flag. One seeded handle with `d=404` answers with a redirect (302) when the fixture resolver is on and 404 when it is off:
+   ```sh
+   curl -s -o /dev/null -w '%{http_code}
+' -H "x-origin-auth: $ORIGIN_SECRET"      'https://blueyvatar-delivery-staging.fly.dev/u/lt0.loadtest.invalid?s=128&d=404'
+   ```
+   Stop if it prints anything other than a 3xx code. Drop the header when the staging origin lock is off.
+4. **Run the generator** from a machine near `iad`, not from a laptop, and write down its size. The generator does not need Postgres or `/proc` access for a remote target:
+   ```sh
+   IMG_SIGNING_SECRET=<staging secret> ORIGIN_SECRET=<staging origin secret> node src/run.mjs      --base https://blueyvatar-delivery-staging.fly.dev --targets targets.json      --scenario all --rps 10,50,200 --duration 60 --spoof-ip --out results-staging.json
+   ```
+   `IMG_SIGNING_SECRET` signs the `/img` paths. `ORIGIN_SECRET` is sent as `x-origin-auth` when the origin lock is on. `--spoof-ip` sends a random `cf-connecting-ip` per request so anonymous traffic spreads over rate buckets, which only works when staging has `TRUST_CLOUDFLARE=true` (it is set in `fly/delivery.toml`). Without it all anonymous requests share one bucket and hit the 100 per day limit. The fixture resolver adds no simulated delay, so `u-cold` and `img-cold` on staging measure the database read and the resize, without PLC or PDS latency.
+5. **Collect what the harness cannot see** from the Fly and Neon dashboards for the same window: Fly machine CPU and memory (and OOM kills, which matter for `/img`), Neon compute CU, connections, and CPU, and `pg_stat_statements` for the rate-window and usage upserts if enabled. For the real hot-license ceiling, re-run the micro-benchmark against the same branch (it needs `--i-know` for the same reason as the seed):
+   ```sh
+   DATABASE_URL=<staging direct url> node src/bench-rate.mjs --concurrency 1,10,50 --ops 20000 --i-know
+   ```
+6. **Turn the flag off and clean up.** Redeploy staging without `--env` (the plain staging deploy command in docs/deploy/staging-v1.md), check that the step 3 request now prints `404`, then remove the synthetic rows:
+   ```sh
+   fly deploy --config fly/delivery.toml --app blueyvatar-delivery-staging --dockerfile Dockerfile --remote-only
+   DATABASE_URL=<staging direct url> node src/seed.mjs --clean --i-know
+   ```
+7. Replace the LOCAL tables above with a staging section, keep the local section for comparison, record that the fixture resolver was used, and close #149 once the cost note has staging prices and the knee is known. Do not run against production.
 
 ## Limits of this run
 
