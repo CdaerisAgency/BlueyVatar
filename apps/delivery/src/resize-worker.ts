@@ -13,6 +13,8 @@ interface Job {
   quality: number
   /** Square region of the original, as fractions of it (spec section 5). Absent means the center crop. */
   crop?: CropParams
+  /** Output height of a header image (issue #289). Absent means a square. */
+  height?: number
 }
 
 /** Smallest accepted source edge in pixels (spec section 5). Vector sources (SVG) are exempt. */
@@ -35,14 +37,14 @@ process.once('message', async (job: Job) => {
     // The record's crop (spec section 5) is in displayed orientation, so rotate first and measure the rotated
     // image. Without one, a deterministic center crop to a square, not content-aware.
     let img = src.rotate()
-    if (job.crop) {
+    if (job.crop && !job.height) {
       const swap = (meta.orientation ?? 1) >= 5
       const w = (swap ? meta.height : meta.width) ?? 0
       const h = (swap ? meta.width : meta.height) ?? 0
       const r = pixelCrop(job.crop, w, h)
       img = img.extract({ left: r.left, top: r.top, width: r.size, height: r.size })
     }
-    img = img.resize(job.size, job.size, { fit: 'cover', position: 'centre' })
+    img = img.resize(job.size, job.height ?? job.size, { fit: 'cover', position: 'centre' })
     const out =
       job.format === 'png' ? img.png({ compressionLevel: 9 })
         : job.format === 'jpeg' ? img.jpeg({ quality: job.quality, mozjpeg: true })

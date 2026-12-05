@@ -1,0 +1,3 @@
+### Added
+- Embeddable profile card at `/p/{handle}/card` (also `/p/{handle}.card`): a 415 by 228 px page with avatar, name, short bio, and up to three links, made for iframes. It follows the profile's background color, never shows wallets, and applies the same hidden, restricted, visibility, and rating rules as the profile JSON. Embedding on another site follows the same plan setting as hovercards. See `docs/profile-card-embed-v2.md`.
+- oEmbed endpoint `/oembed?url=<profile URL>&format=json` returns a `rich` result with the card iframe. Profile pages now advertise it with an oEmbed discovery link.

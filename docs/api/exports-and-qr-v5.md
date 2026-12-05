@@ -1,4 +1,4 @@
-# Profile exports and QR codes (v4)
+# Profile exports and QR codes (v5)
 
 Part of issue #242. Both features are available to every plan and every caller. They follow the same caching, rate limit, rating, and hidden-profile rules as the routes they extend.
 
@@ -82,6 +82,7 @@ The same public fields as the other exports, written as XML 1.0 with the media t
 - Simple fields are child elements: `handle`, `profileUrl`, `displayName`, `description`, `avatarUrl`, `location`, `jobTitle`, `company`, and `pronouns`. A field with no value has no element.
 - Lists are wrapper elements with one child per entry: `interests` (`<interest>`), `languages` (`<language primary="true">en</language>`), `links` and `socialLinks` (`<link label="" url=""/>`), `verifiedAccounts` (`<account platform="" url=""/>`), and `wallets` (`<wallet chain="" address="" label="" verified="false"/>`). A visible section with no entries is an empty element such as `<wallets/>`.
 - A section the owner hid has no element, like the JSON export. Hiding `links` removes both `links` and `socialLinks`.
+- Contact (issue #290) carries the same fields as the JSON `contact` object: a `<contact>` element with `<contactFormUrl>` and `<calendarUrl>` children, each present only when the owner shows it. When neither is shown, there is no `<contact>` element. Email and phone are never in the XML file, the same as the JSON and Markdown files; they appear only on the profile page and in the vCard. See `docs/profile-header-and-contact-v2.md` in the repository.
 - Text is escaped (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`), and characters XML 1.0 does not allow (control characters, lone surrogates, U+FFFE, U+FFFF) are removed. Tab and line breaks inside attribute values are written as character references.
 - Download name `{handle}.xml`. As for `.json` and `.vcf`, the suffix is always read as an export, so use `?format=` for a handle that itself ends in `.xml`.
 

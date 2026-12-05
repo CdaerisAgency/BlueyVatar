@@ -2,6 +2,9 @@ import {
   normalizeBackgroundColor, EXPORT_CONTENT_TYPES, EXPORT_FORMATS, buildExport, exportFileName, toExportProfile, type ExportFormat, GALLERY_MAX, isPlusDid, ratingAllowed, entitlementsFor, profileExtras, resolveProfileLinks, parseIdentifier, pickCandidate,
 } from '@blueyvatar/core'
 import { applyHiddenSections, HIDDEN_SECTIONS, parseHiddenSections } from '@blueyvatar/core/profile-sections'
+import { apiContact, privateContactOf } from '@blueyvatar/core/profile-contact'
+import { profileHeader } from '@blueyvatar/core/profile-header'
+import { labelBlocksBlob } from '../label-block.js'
 import type { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { gateProfile, type Ctx } from '../context.js'
@@ -82,12 +85,19 @@ export function mountProfile(app: Hono, ctx: Ctx): void {
     // Gallery images are a Plus user feature (spec section 11.2). They follow the avatar rules:
     // the rating filter is the avatar default (g), blocked images never come back, and URLs
     // are signed /img paths. The page shows at most GALLERY_MAX.
-    const gallery = isPlusDid(identity.did, deps.plusDids) || (await deps.index.hasPlusSubscription(identity.did, new Date(deps.now?.() ?? Date.now())))
+    const plus = isPlusDid(identity.did, deps.plusDids) || (await deps.index.hasPlusSubscription(identity.did, new Date(deps.now?.() ?? Date.now())))
+    const gallery = plus
       ? (await deps.resolver.galleryItems(identity))
           .filter((g) => ratingAllowed(g.rating, 'g'))
           .slice(0, GALLERY_MAX)
           .map((g) => ({ url: signedPath(c, e, vis, identity.did, g.cid, 512, 'png'), caption: g.caption }))
       : []
+    // Header image (issue #289): same Plus gate and rating rule as the gallery. It lives in the profile record, so a failed
+    // record read (own is null) means no header. Blocked and label-removed images never come back.
+    const hdr = profileHeader(own)
+    const header = plus && hdr && ratingAllowed(hdr.rating, 'g') && !(await deps.index.isBlocked(identity.did, hdr.cid)) && !(await labelBlocksBlob(deps.index, identity.did, hdr.cid))
+      ? { url: signedPath(c, e, vis, identity.did, hdr.cid, 1500, 'webp', 85, true), width: 1500, height: 500, alt: hdr.alt, textColor: hdr.textColor }
+      : null
     // Fail closed: without the record the hidden list is unknown, so nothing hideable goes out and the response is never cached.
     c.header('cache-control', ownReadFailed ? 'no-store' : 'private, max-age=300')
     const full = {
@@ -118,6 +128,9 @@ export function mountProfile(app: Hono, ctx: Ctx): void {
       // #rrggbb or null. A stored value that is not exactly that shape is treated as unset.
       backgroundColor: normalizeBackgroundColor(own?.backgroundColor),
       gallery,
+      header,
+      // Only the contact form and calendar URLs the owner shows. Email and phone never go in JSON (issue #290).
+      contact: apiContact(privateContactOf(own)),
       verifiedAccounts: cap === null ? verified : verified.slice(0, cap),
       atprotoApps,
       profileUrl: identity.handle ? `/p/${identity.handle}` : null,
@@ -132,6 +145,8 @@ export function mountProfile(app: Hono, ctx: Ctx): void {
       deliveryOrigin: (deps.publicUrl ?? new URL(c.req.url).origin).replace(/\/+$/, ''),
       profileBaseUrl: profileBase,
       hiddenSections: hidden,
+      // Shown phone and email go into the vCard only, never into JSON or Markdown (issue #290).
+      ...(format === 'vcf' ? { privateContact: privateContactOf(own) } : {}),
     })
     c.header('content-type', EXPORT_CONTENT_TYPES[format])
     c.header('content-disposition', `attachment; filename="${exportFileName(identity.handle, format)}"`)
