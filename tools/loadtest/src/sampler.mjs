@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 /**
  * Linux-only process sampler. Reads /proc, so it works for the server tree and a local
  * Postgres on the same machine. It does nothing useful against a remote staging host; use
- * the Fly and Neon dashboards for those (see docs/research/load-test-v1.md).
+ * the Fly and Neon dashboards for those (see docs/research/load-test-v2.md).
  */
 
 const CLK_TCK = 100 // sysconf(_SC_CLK_TCK) on Linux is 100 on every common build.

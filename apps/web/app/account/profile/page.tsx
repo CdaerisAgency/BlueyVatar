@@ -6,6 +6,7 @@ import { requireDid } from '../../../lib/auth'
 import { loginPath } from '../../../lib/next-path'
 import { RepoError, SessionExpiredError, getProfile, repoSession, type ProfileRecord } from '../../../lib/repo'
 import { ProfileForm } from './ProfileForm'
+import HeaderSection from './HeaderSection'
 import { SECTION_IDS } from '../../../lib/profile-limits'
 import { ProfileShare } from '../../../components/ProfileShare'
 import { repoHandle } from '../../../lib/claims-repo'
@@ -16,7 +17,8 @@ const DELIVERY_URL = process.env.DELIVERY_URL ?? 'http://localhost:3001'
 const PUBLIC_DELIVERY_URL = process.env.PUBLIC_DELIVERY_URL || DELIVERY_URL
 
 
-export default async function ProfilePage() {
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ headerError?: string; headerDone?: string }> }) {
+  const { headerError, headerDone } = await searchParams
   const did = await requireDid('/account/profile')
   let p: Partial<ProfileRecord> = {}
   let loadError: string | null = null
@@ -55,10 +57,17 @@ export default async function ProfilePage() {
             languages: (p.languages ?? []).map((l) => ({ tag: l.tag, primary: l.primary === true })),
             socialLinks: (p.socialLinks ?? []).map((l) => ({ label: l.label ?? '', url: l.url })),
             wallets: (p.wallets ?? []).map((w) => ({ chain: w.chain, address: w.address, label: w.label ?? '', visible: w.visible === true })),
+            contact: {
+              phone: p.contact?.phone ?? '', phoneShown: p.contact?.phoneShown === true,
+              email: p.contact?.email ?? '', emailShown: p.contact?.emailShown === true,
+              contactFormUrl: p.contact?.contactFormUrl ?? '', contactFormShown: p.contact?.contactFormShown === true,
+              calendarUrl: p.contact?.calendarUrl ?? '', calendarShown: p.contact?.calendarShown === true,
+            },
             hiddenSections: SECTION_IDS.filter((s) => (p.hiddenSections ?? []).includes(s)),
           }}
         />
       )}
+      {loadError === null && <HeaderSection did={did} header={p.headerImage} error={headerError} done={headerDone} />}
     </PageMain>
   )
 }
