@@ -18,3 +18,17 @@ export function heroTarget(signedIn: boolean): string {
 
 /** Routes whose HTML depends on the session cookie. They are never stored in a shared cache. */
 export const SESSION_ROUTES = ['/login', '/account/:path*', '/report', '/integrations', '/p/:handle*'] as const
+
+/**
+ * Every path except the embeddable profile card, in both URL forms: /p/{handle}/card and /p/{handle}.card.
+ * next.config.ts headers() match the request path before rewrites, so the .card alias needs its own branch.
+ * The dot is written [.] because path-to-regexp drops a backslash escape inside a group.
+ * The card sends its own CSP with frame-ancestors * (lib/profile-card.ts); excluding it here keeps it to that one policy.
+ */
+export const FRAME_PROTECTED_SOURCE = '/((?!p/[^/]+/card/?$|p/[^/]+[.]card/?$).*)'
+
+/** Clickjacking protection for every page except the card: only this site may frame them. */
+export const FRAME_PROTECTION_HEADERS = [
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+] as const

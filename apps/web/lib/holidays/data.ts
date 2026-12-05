@@ -1,9 +1,12 @@
 import Holidays from 'date-holidays'
 import type { HolidayOccurrence, OccurrenceSource } from '@blueyvatar/core/holidays'
+import { OBSERVANCES, isObservanceId, observanceOccurrences } from '@blueyvatar/core/observances'
 
 /**
  * Holiday data (issue #220) from the `date-holidays` library, pinned in package.json. Its data is CC BY-SA 4.0
- * (see docs/holidays-v1.md and the credit on the holidays page). We do not change or copy the data.
+ * (see docs/holidays-v2.md and the credit on the holidays page). We do not change or copy the data. Cultural and
+ * religious observances (Lunar New Year, Diwali, the two Eids) come from our own checked tables in
+ * packages/core/src/observances.ts instead, and every country's source includes them.
  *
  * Time zones: the library dates a holiday in its own country's zone. We only read the calendar date it prints,
  * and the owner's zone decides when that date starts (packages/core/src/schedule.ts), never the country's.
@@ -105,10 +108,24 @@ export function holidaysOf(country: string, region: string, year: number): Holid
   return out
 }
 
-/** The source the resolver in packages/core reads. */
+/** The observances (not tied to a country) that start in `year`. Marked popular: widely marked, no day off by law. */
+export function observancesOf(year: number): HolidayInfo[] {
+  const out: HolidayInfo[] = []
+  for (const o of OBSERVANCES) {
+    for (const occ of observanceOccurrences(o.id, year)) {
+      out.push({ id: o.id, name: o.name, type: 'observance', popular: true, start: occ.start, days: occ.days })
+    }
+  }
+  return out
+}
+
+export { isObservanceId }
+
+/** The source the resolver in packages/core reads: the country's holidays plus the observance tables. */
 export function occurrenceSource(country: string, region: string): OccurrenceSource {
   const years = new Map<number, Map<string, HolidayOccurrence[]>>()
   return (id, year) => {
+    if (isObservanceId(id)) return observanceOccurrences(id, year)
     let byId = years.get(year)
     if (!byId) {
       byId = new Map()
