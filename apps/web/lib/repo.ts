@@ -40,6 +40,10 @@ export type ProfileRecord = {
   socialLinks?: { label?: string; url: string }[]
   wallets?: { chain: string; address: string; label?: string; visible?: boolean }[]
   hiddenSections?: string[]
+  /** Header image (issue #289). The blob is already 3:1 and at most 1500 by 500 pixels. */
+  headerImage?: { image: BlobRef; alt: string; labels?: unknown; textColor?: string }
+  /** Contact info (issue #290). Each value shows only when its Shown flag is true. */
+  contact?: { phone?: string; phoneShown?: boolean; email?: string; emailShown?: boolean; contactFormUrl?: string; contactFormShown?: boolean; calendarUrl?: string; calendarShown?: boolean }
   createdAt: string
   [k: string]: unknown
 }

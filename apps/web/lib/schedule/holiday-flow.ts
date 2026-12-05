@@ -1,6 +1,7 @@
 import { MAX_HOLIDAY_PICKS, MAX_WINDOW_DAYS, emptyHolidaySettings, isValidTimeZone, localDate, type HolidaySettings } from '@blueyvatar/core'
 import type { Result } from '../effects/flow'
 import { originals, requirePlus, type ScheduleDeps } from './flow'
+import { isObservanceId } from '@blueyvatar/core/observances'
 
 /**
  * Editing the holiday avatars (issue #220). The settings sit in the calendar row (migration 0045) next to the date and
@@ -13,7 +14,10 @@ const NO_ZONE = 'Choose your time zone first.'
 const NO_COUNTRY = 'Choose your country first.'
 export const NO_DEFAULT = 'Set a default avatar first. It shows whenever no holiday is active.'
 
-/** Choose the country (and region) whose holidays are listed. A new country clears the holiday picks. */
+/**
+ * Choose the country (and region) whose holidays are listed. A new country clears the country's holiday picks and keeps
+ * the observance picks (Lunar New Year, Diwali, the Eids), which belong to no country. No country turns everything off.
+ */
 export async function setHolidayCountry(deps: ScheduleDeps, did: string, input: { country: string; region: string }): Promise<Result> {
   const gate = await requirePlus(deps)
   if (gate) return gate
@@ -29,7 +33,7 @@ export async function setHolidayCountry(deps: ScheduleDeps, did: string, input: 
   // The region list belongs to the saved country, so a new country starts with no region.
   const region = same ? input.region.trim().toUpperCase() : ''
   if (!deps.holidays.hasRegion(country, region)) return fail('Choose a region from the list.')
-  const holidays: HolidaySettings = { country, region, picks: same ? row.holidays.picks : [] }
+  const holidays: HolidaySettings = { country, region, picks: same ? row.holidays.picks : row.holidays.picks.filter((p) => isObservanceId(p.id)) }
   await deps.store.patch(did, { holidays, nextChangeAt: deps.now() })
   return done(same ? 'Country saved.' : 'Country saved. Pick the holidays you want an avatar for.')
 }

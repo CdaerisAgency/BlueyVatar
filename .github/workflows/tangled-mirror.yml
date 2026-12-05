@@ -1,0 +1,119 @@
+name: Tangled mirror
+
+# Pushes main and every tag to a read-only mirror on Tangled (https://tangled.org), the atproto
+# git forge. GitHub stays canonical. Tangled has no published pull-mirror feature, so this
+# workflow pushes. See docs/research/tangled-mirror-v1.md, "Mirror setup", for the owner steps.
+#
+# Configuration (nothing is hard-coded, so merging this before setup is safe):
+#   secret   TANGLED_SSH_KEY      private SSH key whose public half is published on the Tangled
+#                                 account that may push to the mirror (value kept in Infisical prod)
+#   variable TANGLED_REMOTE       SSH push URL, for example git@tangled.org:<handle>/<repo>
+#                                 or ssh://git@knot.example.com:2222/<handle>/<repo>
+#   variable TANGLED_KNOWN_HOSTS  optional, one or more known_hosts lines for the knot. When set,
+#                                 the host key is pinned. When unset, the job runs ssh-keyscan.
+# If TANGLED_SSH_KEY or TANGLED_REMOTE is unset, the job prints a notice and stops with success.
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One mirror push at a time across all refs. A queued run waits instead of cancelling a push in
+# flight. Each run pushes the current main and all tags, so a later run covers an earlier one.
+concurrency:
+  group: tangled-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    # GitHub-hosted, as in publish-npm.yml: the job holds a private key, and a fresh VM leaves
+    # nothing behind on the owner's runner.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TANGLED_SSH_KEY: ${{ secrets.TANGLED_SSH_KEY }}
+      TANGLED_REMOTE: ${{ vars.TANGLED_REMOTE }}
+      TANGLED_KNOWN_HOSTS: ${{ vars.TANGLED_KNOWN_HOSTS }}
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          if [ -z "$TANGLED_SSH_KEY" ] || [ -z "$TANGLED_REMOTE" ]; then
+            echo "::notice title=Tangled mirror skipped::Set the TANGLED_SSH_KEY secret and the TANGLED_REMOTE variable to turn on the mirror. See docs/research/tangled-mirror-v1.md."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # fetch-depth 0 brings all history, branches and tags, so origin/main and every tag exist
+      # locally even when the run was started by a tag (detached HEAD).
+      - uses: actions/checkout@v7
+        if: steps.config.outputs.enabled == 'true'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up SSH
+        if: steps.config.outputs.enabled == 'true'
+        run: |
+          umask 077
+          ssh_dir="$RUNNER_TEMP/tangled-ssh"
+          mkdir -p "$ssh_dir"
+          printf '%s\n' "$TANGLED_SSH_KEY" > "$ssh_dir/key"
+
+          # Host and port from either git@host:path or ssh://[user@]host[:port]/path.
+          case "$TANGLED_REMOTE" in
+            ssh://*)
+              authority="${TANGLED_REMOTE#ssh://}"
+              authority="${authority%%/*}"
+              authority="${authority#*@}"
+              host="${authority%%:*}"
+              port=22
+              if [ "$authority" != "$host" ]; then port="${authority#*:}"; fi
+              ;;
+            *@*:*)
+              host="${TANGLED_REMOTE#*@}"
+              host="${host%%:*}"
+              port=22
+              ;;
+            *)
+              echo "::error title=Tangled mirror::TANGLED_REMOTE must be an SSH URL (git@host:owner/repo or ssh://git@host:port/owner/repo)."
+              exit 1
+              ;;
+          esac
+
+          if [ -n "$TANGLED_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$TANGLED_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          else
+            # Tangled publishes no SSH host key fingerprint (checked 2026-12-04). Without the
+            # TANGLED_KNOWN_HOSTS variable this trusts whatever key answers on first use (TOFU)
+            # in every run, so it detects nothing across runs. Set TANGLED_KNOWN_HOSTS to pin.
+            echo "::warning title=Tangled mirror::Host key not pinned. Set the TANGLED_KNOWN_HOSTS variable to pin it."
+            ssh-keyscan -T 15 -p "$port" -t ed25519 "$host" > "$ssh_dir/known_hosts"
+          fi
+          ssh-keygen -lf "$ssh_dir/known_hosts"
+
+          echo "GIT_SSH_COMMAND=ssh -i $ssh_dir/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$ssh_dir/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes" >> "$GITHUB_ENV"
+
+      # No --force and no --force-with-lease. GitHub is canonical and main only moves forward, so
+      # a normal push always fast-forwards. A rejection means the mirror diverged (someone pushed
+      # to Tangled directly, or history on GitHub was rewritten) and should fail loudly for a person
+      # to look at. --force-with-lease would give no protection here: this fresh clone has no
+      # remote-tracking ref for the Tangled remote, so there is no expected value to compare.
+      # Tags are pushed without "+" as well, so a moved tag fails and a deleted tag stays on
+      # Tangled until removed by hand.
+      - name: Push main and tags
+        if: steps.config.outputs.enabled == 'true'
+        run: |
+          git push "$TANGLED_REMOTE" \
+            "refs/remotes/origin/main:refs/heads/main" \
+            "refs/tags/*:refs/tags/*"
+
+      - name: Remove the key
+        if: always() && steps.config.outputs.enabled == 'true'
+        run: rm -rf "$RUNNER_TEMP/tangled-ssh"
