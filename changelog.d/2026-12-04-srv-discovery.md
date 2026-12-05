@@ -1,0 +1,2 @@
+### Added
+- `@blueyvatar/avatar/srv`: a Node helper that finds a domain's self-hosted avatar server from its `_avatars-sec._tcp` and `_avatars._tcp` DNS SRV records, the same way Libravatar clients do. It follows the highest-priority record set, picks by weight, caches for at least one day, rejects non-public targets, and falls back to the BlueyVatar origin when no record exists. The hosted service does not follow these records yet. See `docs/avatar-srv-discovery-v1.md`.

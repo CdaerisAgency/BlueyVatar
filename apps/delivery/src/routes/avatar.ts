@@ -18,7 +18,7 @@ export function mountAvatar(app: Hono, ctx: Ctx): void {
     const style = p.default.kind === 'style' ? p.default.style : 'mp'
     // blank is a transparent image, so it is always PNG (JPEG has no alpha channel).
     const format = style === 'blank' ? 'png' : p.format
-    return c.redirect(`/default/${style}/${p.size}.${format}?seed=${encodeURIComponent(seed)}${initials ? `&initials=${initials}` : ''}`, 302)
+    return c.redirect(`/default/${style}/${p.size}.${format}?seed=${encodeURIComponent(seed)}${initials ? `&initials=${initials}` : ''}${style === 'robohash' && p.robohashSet !== 'set1' ? `&set=${p.robohashSet}` : ''}`, 302)
   }
 
   function respondJsonMiss(c: Context, p: AvatarParams) {
