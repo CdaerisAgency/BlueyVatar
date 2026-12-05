@@ -161,30 +161,48 @@ async function decode(png: Uint8Array): Promise<string | null> {
   return jsQR(new Uint8ClampedArray(data), info.width, info.height)?.data ?? null
 }
 
+/**
+ * Decode with jsQR at no more than 1024 px a side. jsQR's cost grows with the pixel count, and a
+ * 2048 px code takes about four times as long as a 1024 px one while its modules are still about
+ * 50 px wide. Nearest-neighbour halving keeps every module a solid block of about 25 px.
+ */
+const DECODE_MAX_PX = 1024
+async function decodeCapped(png: Uint8Array, width: number): Promise<string | null> {
+  if (width <= DECODE_MAX_PX) return decode(png)
+  return decode(new Uint8Array(await sharp(Buffer.from(png)).resize(DECODE_MAX_PX, DECODE_MAX_PX, { kernel: 'nearest' }).png().toBuffer()))
+}
+
+/** One busy avatar for every QR case; it is the same image each time. */
+let avatarOnce: Promise<Uint8Array> | undefined
+const sharedAvatar = () => (avatarOnce ??= avatarPng())
+
 describe('QR codes decode to the profile URL', () => {
   const sizes = [200, 256, 333, 400, 512, 777, 1024, 2048]
-  for (const center of ['none', 'logo', 'avatar'] as const) {
-    it(`center=${center} at several sizes and quiet zones`, async () => {
-      const avatar = await avatarPng()
-      const { app } = setup({ avatar })
-      for (const size of sizes) {
-        for (const quiet of [undefined, '4', '10']) {
-          const res = await app.request(`/qr/alice.test.png?s=${size}&center=${center}${quiet ? `&quiet=${quiet}` : ''}`, { headers: biz })
-          expect(res.status).toBe(200)
-          expect(res.headers.get('content-type')).toBe('image/png')
-          const png = new Uint8Array(await res.arrayBuffer())
-          const meta = await sharp(Buffer.from(png)).metadata()
-          const layout = qrLayout(URL_OF_PROFILE, { size, quiet: quiet ? Number(quiet) : 4, center: center !== 'none' })
-          expect(meta.width).toBe(layout.pixels)
-          expect(meta.height).toBe(layout.pixels)
-          expect(Number(res.headers.get('x-qr-pixels'))).toBe(layout.pixels)
-          expect(Number(res.headers.get('x-qr-modules'))).toBe(layout.modules)
-          expect(layout.pixels).toBeLessThanOrEqual(Math.max(size, layout.totalModules * 4))
-          expect(await decode(png)).toBe(URL_OF_PROFILE)
-        }
+  // One case per center and size, so each has its own timeout budget on a busy CI runner.
+  describe.each(['none', 'logo', 'avatar'] as const)('center=%s', (center) => {
+    it.each(sizes)('s=%i at several quiet zones', async (size) => {
+      const { app } = setup({ avatar: await sharedAvatar() })
+      // No quiet value means the minimum, 4 modules, so the default and quiet=4 must give the same image.
+      const bodies = new Map<string | undefined, Uint8Array>()
+      for (const quiet of [undefined, '4', '10']) {
+        const res = await app.request(`/qr/alice.test.png?s=${size}&center=${center}${quiet ? `&quiet=${quiet}` : ''}`, { headers: biz })
+        expect(res.status).toBe(200)
+        expect(res.headers.get('content-type')).toBe('image/png')
+        const png = new Uint8Array(await res.arrayBuffer())
+        bodies.set(quiet, png)
+        const meta = await sharp(Buffer.from(png)).metadata()
+        const layout = qrLayout(URL_OF_PROFILE, { size, quiet: quiet ? Number(quiet) : 4, center: center !== 'none' })
+        expect(meta.width).toBe(layout.pixels)
+        expect(meta.height).toBe(layout.pixels)
+        expect(Number(res.headers.get('x-qr-pixels'))).toBe(layout.pixels)
+        expect(Number(res.headers.get('x-qr-modules'))).toBe(layout.modules)
+        expect(layout.pixels).toBeLessThanOrEqual(Math.max(size, layout.totalModules * 4))
+        // The quiet=4 image is checked byte for byte against the default below instead of decoded again.
+        if (quiet !== '4') expect(await decodeCapped(png, layout.pixels), `quiet=${quiet ?? 'default'}`).toBe(URL_OF_PROFILE)
       }
+      expect(Buffer.from(bodies.get('4')!).equals(Buffer.from(bodies.get(undefined)!))).toBe(true)
     })
-  }
+  })
 
   it('still decodes after the image is shrunk and blurred, the way a camera sees it', async () => {
     const { app } = setup({ avatar: await avatarPng() })
