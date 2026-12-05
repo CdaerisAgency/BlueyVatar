@@ -2,6 +2,10 @@
 
 Part of issue #218 ("Flip burst"). When a scheduled change makes another image the default (an avatar calendar entry starts or ends, or out-of-office ends), the indexer warms that image's signed `/img` URLs a few minutes before the change, so the first viewers after the flip do not each pay a resize. It uses the same warmer, sizes, formats, and caps as [CDN cache warming](cdn-warming-v1.md).
 
+## How much it adds
+
+The flip itself writes the new default image record, and the indexer already warms an image when it sees that write (see [CDN cache warming](cdn-warming-v1.md)). Delivery starts serving the new image at that same moment, so without this job the first viewers race that warm. This job only closes that gap by warming earlier. Whether that matters enough to keep is unmeasured: compare the `cache warm` lines of this job (a `miss` means it did useful work, a `hit` means the image was still cached) over a week.
+
 ## What it warms
 
 - **Avatar calendar** (`avatar_schedule.next_change_at`): the image the calendar tick will make the default, worked out with the same rules as `tickSchedule` in `apps/web/lib/schedule/flow.ts` (date entry, then weekly entry, or the previous default when no entry applies).
@@ -24,7 +28,7 @@ The job runs every minute and looks at flips in the next `WARM_NEXT_LOOK_WINDOW_
 | `WARM_NEXT_LOOK` | on | `off` turns the job off. It is also off when cache warming is off (`PUBLIC_DELIVERY_URL` or `IMG_SIGNING_SECRET` unset). |
 | `WARM_NEXT_LOOK_WINDOW_SECONDS` | 600 | How far ahead each run looks. Raised to the lead when smaller. |
 | `WARM_NEXT_LOOK_LEAD_SECONDS` | 420 | How long before the flip the warm starts, before jitter. At least 360. |
-| `WARM_NEXT_LOOK_BATCH` | 50 | Most accounts read per run for each kind of flip. |
+| `WARM_NEXT_LOOK_BATCH` | 50 | Rows per database page. Each run pages through the whole window, at most 20 pages (1,000 accounts at the default) for each kind of flip. |
 
 Concurrency, the per-minute cap, the timeout, and the sizes and formats are the shared `WARM_CONCURRENCY`, `WARM_MAX_PER_MINUTE`, `WARM_SIZES`, and `WARM_FORMATS` from [CDN cache warming](cdn-warming-v1.md). Requests over the per-minute cap are dropped, never retried.
 

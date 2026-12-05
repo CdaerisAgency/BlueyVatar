@@ -23,7 +23,8 @@ import { job as defineJob, type JobDef } from './jobs/schedule.js'
  * WARM_MAX_PER_MINUTE with upload warming (work over the cap is dropped), times out, and does not retry.
  *
  * Env: WARM_NEXT_LOOK (`off` turns it off), WARM_NEXT_LOOK_WINDOW_SECONDS (default 600),
- * WARM_NEXT_LOOK_LEAD_SECONDS (default 420, at least 360), WARM_NEXT_LOOK_BATCH (default 50 accounts per query).
+ * WARM_NEXT_LOOK_LEAD_SECONDS (default 420, at least 360), WARM_NEXT_LOOK_BATCH (default 50 rows per page, at most
+ * MAX_PAGES pages per kind of flip per run).
  * Also off when warming is off (PUBLIC_DELIVERY_URL or IMG_SIGNING_SECRET unset).
  */
 
@@ -39,8 +40,12 @@ const EVERY_MS = 60_000
 export interface NextLookConfig {
   windowMs: number
   leadMs: number
+  /** Rows per page. Each run pages through the whole window, up to MAX_PAGES pages per kind of flip. */
   batch: number
 }
+
+/** Page cap per kind of flip per run, so one huge midnight cannot make a run unbounded. */
+export const MAX_PAGES = 20
 
 export const DEFAULT_NEXT_LOOK_CONFIG: NextLookConfig = { windowMs: 600_000, leadMs: 420_000, batch: 50 }
 
@@ -87,17 +92,17 @@ export const CALENDAR_SQL = `
          (SELECT i.rkey FROM images i WHERE i.did = s.did AND i.is_default ORDER BY i.indexed_at DESC LIMIT 1) AS default_rkey,
          (SELECT array_agg(i.rkey) FROM images i WHERE i.did = s.did) AS rkeys
     FROM avatar_schedule s LEFT JOIN avatar_effects e ON e.did = s.did
-   WHERE s.next_change_at > $1 AND s.next_change_at <= $2 AND ${GATES('s')}
-   ORDER BY s.next_change_at LIMIT $3`
+   WHERE s.next_change_at > $1 AND s.next_change_at <= $2 AND (s.next_change_at, s.did) > ($4, $5) AND ${GATES('s')}
+   ORDER BY s.next_change_at, s.did LIMIT $3`
 
 export const AWAY_END_SQL = `
   SELECT e.did, e.away_end_at, e.away_prev_default_rkey
     FROM avatar_effects e
-   WHERE e.away_state = 'active' AND e.away_end_at > $1 AND e.away_end_at <= $2
+   WHERE e.away_state = 'active' AND e.away_end_at > $1 AND e.away_end_at <= $2 AND (e.away_end_at, e.did) > ($4, $5)
      AND e.away_prev_default_rkey IS NOT NULL
      AND EXISTS (SELECT 1 FROM images i WHERE i.did = e.did AND i.rkey = e.away_image_rkey AND i.is_default)
      AND ${GATES('e')}
-   ORDER BY e.away_end_at LIMIT $3`
+   ORDER BY e.away_end_at, e.did LIMIT $3`
 
 /** Resolves (did, rkey) to the blob CID, leaving out blocked images. */
 export const CID_SQL = `
@@ -154,19 +159,37 @@ export function predictCalendar(row: CalendarRow): string | null {
   return back && rkeys.has(back) && back !== row.default_rkey ? back : null
 }
 
+/**
+ * Reads every row of one query in the window, a page at a time, keyed on (time, did). Rows stay in the window until
+ * their flip, so without paging the same first page would come back on every run and later accounts never warm.
+ */
+async function pages<R extends { did: string }>(pool: pg.Pool, sql: string, now: Date, until: Date, cfg: NextLookConfig, time: (r: R) => Date): Promise<R[]> {
+  const out: R[] = []
+  let cursor: [Date, string] = [now, '']
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const { rows } = await pool.query<R>(sql, [now, until, cfg.batch, cursor[0], cursor[1]])
+    out.push(...rows)
+    if (rows.length < cfg.batch) break
+    const last = rows[rows.length - 1]!
+    cursor = [time(last), last.did]
+  }
+  return out
+}
+
 /** Every upcoming flip in (now, now + window] whose new default is an existing image. */
 export async function findFlips(pool: pg.Pool, now: Date, cfg: NextLookConfig): Promise<Flip[]> {
   const until = new Date(now.getTime() + cfg.windowMs)
+  type AwayRow = { did: string; away_end_at: Date; away_prev_default_rkey: string }
   const [cal, away] = await Promise.all([
-    pool.query<CalendarRow>(CALENDAR_SQL, [now, until, cfg.batch]),
-    pool.query<{ did: string; away_end_at: Date; away_prev_default_rkey: string }>(AWAY_END_SQL, [now, until, cfg.batch]),
+    pages<CalendarRow>(pool, CALENDAR_SQL, now, until, cfg, (r) => r.next_change_at),
+    pages<AwayRow>(pool, AWAY_END_SQL, now, until, cfg, (r) => r.away_end_at),
   ])
   const flips: Flip[] = []
-  for (const row of cal.rows) {
+  for (const row of cal) {
     const rkey = predictCalendar(row)
     if (rkey) flips.push({ did: row.did, flipAt: row.next_change_at, rkey, source: 'calendar' })
   }
-  for (const row of away.rows) flips.push({ did: row.did, flipAt: row.away_end_at, rkey: row.away_prev_default_rkey, source: 'away-end' })
+  for (const row of away) flips.push({ did: row.did, flipAt: row.away_end_at, rkey: row.away_prev_default_rkey, source: 'away-end' })
   return flips
 }
 
