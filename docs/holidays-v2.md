@@ -28,6 +28,8 @@ Lunar New Year, Diwali, Eid al-Fitr and Eid al-Adha follow lunar or lunisolar ca
 
 Left out, and why: Diwali 2032 to 2035 (no source serves those years); Eid al-Fitr 2027 to 2031 (timeanddate's tentative Saudi dates are one day after the Umm al-Qura calendar every year); Eid al-Fitr and Eid al-Adha 2032 to 2035 (only the calculated calendar). Node `Intl` gives Lunar New Year 2027-02-07 and 2030-02-02; the Observatory says 2027-02-06 and 2030-02-03, and the Observatory is used.
 
+Some countries list these festivals themselves (Singapore and Malaysia have Chinese New Year, Deepavali and both Eids under their own names). Their entries and the observance entries can both show, sometimes a day apart (Singapore's Deepavali 2027 is 2027-10-28, the New Delhi date is 2027-10-29).
+
 Yearly update: when a source publishes a new year, read it, add the date, update `checked`, and move the boundary tests in `observances.test.ts`. Owner: open each source once before relying on the tables (the plan on #218 asks a person to confirm each source).
 
 The tables are dates we looked up, not copied from the date-holidays data, so the CC BY-SA terms below do not cover them.
@@ -37,7 +39,8 @@ Australia comes from date-holidays like every other country, with all eight stat
 - Local days are missing: Northern Territory show days and the Brisbane-only Royal Queensland Show.
 - With no region chosen, the library lists Easter Saturday and Easter Sunday as national, but they are not public holidays in every state (Tasmania has neither, Western Australia has only Easter Sunday). Pick a state for exact days.
 - Tasmania's Easter Tuesday (public service only) is typed optional, so it shows as popular.
-- Victoria's AFL Grand Final Friday is set each year by the government; the library computes it.
+- Victoria's AFL Grand Final Friday is set each year by the government; the library computes it (2026-09-25). Not checked: the Victorian page refused scripted reads.
+- Tasmania 2026: the library puts Boxing Day on Monday 2026-12-28 and lists nothing on Saturday 2026-12-26. Not checked: the Tasmanian page refused scripted reads.
 
 ## Overlap rules
 When more than one pick applies on a local date: a holiday whose own span contains the date wins, then the closest span, then an upcoming holiday over one just past, then the pick that comes first in the list. Occurrences are read for the year before, the year of, and the year after, so a window can cross New Year. Code: `resolveHoliday`.

@@ -79,6 +79,13 @@ describe('Australia, checked against official lists', () => {
     expect(dates('NSW', 2025)).toEqual(['2025-01-01', '2025-01-27', '2025-04-18', '2025-04-19', '2025-04-20', '2025-04-21', '2025-04-25', '2025-06-09', '2025-08-04', '2025-10-06', '2025-12-25', '2025-12-26'])
     expect(dates('QLD', 2025)).toEqual(['2025-01-01', '2025-01-27', '2025-04-18', '2025-04-19', '2025-04-20', '2025-04-21', '2025-04-25', '2025-05-05', '2025-10-06', '2025-12-24', '2025-12-25', '2025-12-26'])
     expect(dates('WA', 2025)).toEqual(['2025-01-01', '2025-01-27', '2025-03-03', '2025-04-18', '2025-04-20', '2025-04-21', '2025-04-25', '2025-06-02', '2025-09-29', '2025-12-25', '2025-12-26'])
+    // The official NT rows also hold four local show days, which the library does not list.
+    expect(dates('NT', 2025)).toEqual(['2025-01-01', '2025-01-27', '2025-04-18', '2025-04-19', '2025-04-20', '2025-04-21', '2025-04-25', '2025-05-05', '2025-06-09', '2025-08-04', '2025-12-24', '2025-12-25', '2025-12-26', '2025-12-31'])
+    expect(dates('SA', 2025)).toEqual(['2025-01-01', '2025-01-27', '2025-03-10', '2025-04-18', '2025-04-19', '2025-04-20', '2025-04-21', '2025-04-25', '2025-06-09', '2025-10-06', '2025-12-24', '2025-12-25', '2025-12-26', '2025-12-31'])
+    // Easter Tuesday (2025-04-22) is in the official rows too; the library types it optional (see below).
+    expect(dates('TAS', 2025)).toEqual(['2025-01-01', '2025-01-27', '2025-03-10', '2025-04-18', '2025-04-21', '2025-04-25', '2025-06-09', '2025-12-25', '2025-12-26'])
+    // The official row for the Friday before the AFL Grand Final has no date (set each year); the library gives 2025-09-26.
+    expect(dates('VIC', 2025)).toEqual(['2025-01-01', '2025-01-27', '2025-03-10', '2025-04-18', '2025-04-19', '2025-04-20', '2025-04-21', '2025-04-25', '2025-06-09', '2025-09-26', '2025-11-04', '2025-12-25', '2025-12-26'])
   })
 
   it('2025 state-only days match data.gov.au', () => {
@@ -123,9 +130,13 @@ describe('cultural and religious observances', () => {
   it('never share an id with a library holiday', () => {
     const obs = new Set(observancesOf(2027).map((h) => h.id))
     expect(obs.size).toBe(3)
-    for (const c of ['AU', 'US', 'CA', 'GB', 'IN', 'FR', 'DE', 'NZ']) {
-      for (const h of holidaysOf(c, '', 2027)) expect(obs.has(h.id)).toBe(false)
+    // Singapore and Malaysia list these festivals themselves, under their own ids, so both entries can show.
+    for (const c of ['AU', 'US', 'CA', 'GB', 'IN', 'FR', 'DE', 'NZ', 'SG', 'MY']) {
+      const list = holidaysOf(c, '', 2027)
+      expect(list.length).toBeGreaterThan(0)
+      for (const h of list) expect(obs.has(h.id)).toBe(false)
     }
+    expect(holidaysOf('SG', '', 2027).find((h) => h.id === 'deepavali')?.start).toBe('2027-10-28')
   })
   it('list as observances with a name and one day', () => {
     expect(observancesOf(2027).map((h) => [h.id, h.name, h.start, h.days, h.type])).toEqual([

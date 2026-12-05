@@ -134,7 +134,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
               <Section title="Right now">
                 <p>{showingToday ? `Today (${today}) shows ${imageName(byRkey.get(showingToday.image))} for a holiday. A day entry on the calendar can still beat it.` : `No holiday applies today (${today}).`}</p>
               </Section>
-              <Section title={`Holidays in ${names[country] ?? country}`} intro="Public holidays are listed first. Popular days are observances and optional days that are widely marked without a day off. Cultural and religious observances (Lunar New Year, Diwali, Eid al-Fitr, Eid al-Adha) are the same in every country, and their dates can differ by a day where you live.">
+              <Section title={`Holidays in ${names[country] ?? country}`} intro="Public holidays are listed first. Popular days are observances and optional days that are widely marked without a day off. Cultural and religious observances (Lunar New Year, Diwali, Eid al-Adha) are the same in every country, and their dates can differ by a day where you live. Eid al-Fitr is added when a source confirms its next date.">
                 <form method="get">
                   <label>
                     <input type="checkbox" name="popular" value="1" defaultChecked={showPopular} /> Also show popular days
