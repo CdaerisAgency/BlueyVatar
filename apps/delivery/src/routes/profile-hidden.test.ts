@@ -48,7 +48,7 @@ function build(hidden: unknown, failRead = false) {
 }
 
 const get = async (app: ReturnType<typeof build>, suffix: string) => (await app.request(`/profile/alice.test${suffix}`)).text()
-const FORMATS = ['', '.json', '.md', '.vcf']
+const FORMATS = ['', '.json', '.md', '.vcf', '.xml']
 
 describe('hidden sections', () => {
   it('shows every section in the JSON when hiddenSections is absent', async () => {
@@ -104,7 +104,7 @@ describe('hidden sections', () => {
 
   it('applies to ?format= exports like the suffix form', async () => {
     const app = build(SECTIONS)
-    for (const f of ['json', 'md', 'vcf']) {
+    for (const f of ['json', 'md', 'vcf', 'xml']) {
       const out = (await get(app, `?format=${f}`)).replace(/\\/g, '')
       for (const s of SECTIONS) for (const m of MARK[s]) expect(out, `${s} in ?format=${f}`).not.toContain(m)
     }
@@ -112,7 +112,7 @@ describe('hidden sections', () => {
 
   it('fails closed with no-store when the profile record cannot be read', async () => {
     const app = build(undefined, true)
-    for (const suffix of ['', '.json', '.md', '.vcf', '?format=md']) {
+    for (const suffix of ['', '.json', '.md', '.vcf', '.xml', '?format=md', '?format=xml']) {
       const res = await app.request(`/profile/alice.test${suffix}`)
       expect(res.status).toBe(200)
       expect(res.headers.get('cache-control')).toBe('no-store')

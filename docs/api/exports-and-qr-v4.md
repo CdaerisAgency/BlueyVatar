@@ -11,10 +11,11 @@ Part of issue #242. Both features are available to every plan and every caller. 
 | `/profile/{id}.json` or `?format=json` | `application/json; charset=utf-8` | `{handle}.json` |
 | `/profile/{id}.md` or `?format=md` | `text/markdown; charset=utf-8` | `{handle}.md` |
 | `/profile/{id}.vcf` or `?format=vcf` | `text/vcard; charset=utf-8` | `{handle}.vcf` |
+| `/profile/{id}.xml` or `?format=xml` | `application/xml; charset=utf-8` | `{handle}.xml` |
 
 `{id}` is a handle, DID, or SHA-256 hash, as for the profile JSON. Every export sends `Content-Disposition: attachment`, `x-content-type-options: nosniff`, and `cache-control: private, max-age=300`. Unknown, hidden, and inactive profiles answer `404 not_found`. A restricted profile answers `403 access_denied` to callers it does not allow, exactly like `/profile/{id}`. Each request counts once toward the `profile_json` meter.
 
-The existing `/profile/{id}` URL is unchanged. A handle can end in `.md`, because `.md` is a real top-level domain, so `/profile/{handle}.md` is read as that handle first. Only when no such handle exists does it become the Markdown export of the shorter handle. For a handle that ends in `.json`, `.md`, or `.vcf`, use `?format=` to get an export without any doubt. An unknown `format` value is ignored.
+The existing `/profile/{id}` URL is unchanged. A handle can end in `.md`, because `.md` is a real top-level domain, so `/profile/{handle}.md` is read as that handle first. Only when no such handle exists does it become the Markdown export of the shorter handle. For a handle that ends in `.json`, `.md`, `.vcf`, or `.xml`, use `?format=` to get an export without any doubt. An unknown `format` value is ignored.
 
 ### What an export contains
 
@@ -33,7 +34,7 @@ The owner can hide whole sections of the profile on the Profile page of their ac
 | `gallery` | `gallery` |
 | `verifiedAccounts` | `verifiedAccounts` |
 
-A hidden section is absent from the profile JSON. The key is not present, and it is not an empty list. The same section is absent from the profile page and from the JSON, Markdown, and vCard exports. It stays hidden when the owner views their own public page. The `hiddenSections` field itself is never part of the response. When the field is absent from the record, every section shows. Values that are not in the table are ignored. A client that reads the profile JSON should treat a missing key as "not shown" and not as an error.
+A hidden section is absent from the profile JSON. The key is not present, and it is not an empty list. The same section is absent from the profile page and from the JSON, Markdown, vCard, and XML exports. It stays hidden when the owner views their own public page. The `hiddenSections` field itself is never part of the response. When the field is absent from the record, every section shows. Values that are not in the table are ignored. A client that reads the profile JSON should treat a missing key as "not shown" and not as an error.
 
 Each wallet keeps its own `visible` setting. A wallet shows only when its `visible` is true and `wallets` is not in `hiddenSections`.
 
@@ -72,6 +73,26 @@ Wallets have no standard vCard property. The `X-BLUEYVATAR-WALLET` name is ours 
 ### Markdown
 
 A heading with the display name, the handle with links to the profile page and avatar, the description, then Details, Languages, Links, Linked accounts, and Wallets (not verified) lists. All user text is backslash-escaped (CommonMark 2.4), so it cannot make a link, image, heading, list, or HTML tag. Link addresses are https only, with parentheses and angle brackets percent-encoded.
+
+### XML
+
+The same public fields as the other exports, written as XML 1.0 with the media type `application/xml` ([RFC 7303](https://www.rfc-editor.org/rfc/rfc7303), section 9.1). It is built from the public profile JSON, so it follows the same hidden-section, hidden-wallet, and hidden-profile rules as the JSON, Markdown, and vCard files.
+
+- The root element is `<profile>`. There is no namespace, no DTD, no comments, and no processing instruction other than the XML declaration.
+- Simple fields are child elements: `handle`, `profileUrl`, `displayName`, `description`, `avatarUrl`, `location`, `jobTitle`, `company`, and `pronouns`. A field with no value has no element.
+- Lists are wrapper elements with one child per entry: `interests` (`<interest>`), `languages` (`<language primary="true">en</language>`), `links` and `socialLinks` (`<link label="" url=""/>`), `verifiedAccounts` (`<account platform="" url=""/>`), and `wallets` (`<wallet chain="" address="" label="" verified="false"/>`). A visible section with no entries is an empty element such as `<wallets/>`.
+- A section the owner hid has no element, like the JSON export. Hiding `links` removes both `links` and `socialLinks`.
+- Text is escaped (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`), and characters XML 1.0 does not allow (control characters, lone surrogates, U+FFFE, U+FFFF) are removed. Tab and line breaks inside attribute values are written as character references.
+- Download name `{handle}.xml`. As for `.json` and `.vcf`, the suffix is always read as an export, so use `?format=` for a handle that itself ends in `.xml`.
+
+### Formats not built
+
+| Gravatar format | Decision | Reason |
+| --- | --- | --- |
+| `.php` (serialized PHP) | Skipped | The format exists to be passed to PHP's `unserialize()`, and the [PHP manual](https://www.php.net/manual/en/function.unserialize.php) warns against calling it on untrusted data (object injection, CWE-502). A site that reads our file would be trusting a third party's bytes with it. PHP has `json_decode` and now `.xml` for the same job, and the WordPress plugin in `docs/integrations/wordpress-v1.md` does not read profile data from this API. |
+| JSONP (`callback=` on `.json`) | Skipped | It is a legacy way to get around the same-origin rule. `/profile/*` already sends `access-control-allow-origin: *` for GET, so a browser can fetch the JSON directly. A callback parameter is reflected into executable script, so it needs a strict name allowlist and `nosniff` to be safe, and it still lets any page run our response as script. Skipping it removes that risk. A `callback` parameter is ignored. |
+
+Both can be reconsidered if the owner finds real demand.
 
 ## QR codes
 

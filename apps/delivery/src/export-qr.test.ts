@@ -2,7 +2,7 @@ import { DEFAULT_SETTINGS } from '@blueyvatar/core/settings'
 import { describe, expect, it } from 'vitest'
 import jsQRImport from 'jsqr'
 import sharp from 'sharp'
-import { buildMarkdown, buildVcard, emailHash, qrLayout, qrSvgForLayout, toExportProfile, type Candidate } from '@blueyvatar/core'
+import { buildMarkdown, buildVcard, buildXml, emailHash, qrLayout, qrSvgForLayout, toExportProfile, type Candidate } from '@blueyvatar/core'
 import { readFileSync } from 'node:fs'
 import { createApp, type AppDeps } from './app.js'
 import { MemoryLicenseStore, MemoryRateLimiter } from './licenses.js'
@@ -68,9 +68,9 @@ function setup(opts: { candidates?: Candidate[]; own?: Record<string, unknown>; 
 describe('profile exports', () => {
   const walletOwn = { wallets: [{ chain: 'Bitcoin', address: 'bc1qshown', visible: true }, { chain: 'Ethereum', address: '0xhidden', visible: false }], languages: [{ tag: 'en', primary: true }], socialLinks: [{ label: 'Blog', url: 'https://blog.example/' }] }
 
-  it('serves JSON, Markdown, and vCard with the right headers', async () => {
+  it('serves JSON, Markdown, vCard, and XML with the right headers', async () => {
     const { app } = setup({ own: walletOwn })
-    const want = { json: ['application/json; charset=utf-8', 'alice.test.json'], md: ['text/markdown; charset=utf-8', 'alice.test.md'], vcf: ['text/vcard; charset=utf-8', 'alice.test.vcf'] } as const
+    const want = { json: ['application/json; charset=utf-8', 'alice.test.json'], md: ['text/markdown; charset=utf-8', 'alice.test.md'], vcf: ['text/vcard; charset=utf-8', 'alice.test.vcf'], xml: ['application/xml; charset=utf-8', 'alice.test.xml'] } as const
     for (const [ext, [type, name]] of Object.entries(want)) {
       const res = await app.request(`/profile/alice.test.${ext}`)
       expect(res.status).toBe(200)
@@ -94,7 +94,7 @@ describe('profile exports', () => {
 
   it('never exports hidden wallets, the DID, or owner-only data', async () => {
     const { app } = setup({ own: walletOwn })
-    for (const ext of ['json', 'md', 'vcf']) {
+    for (const ext of ['json', 'md', 'vcf', 'xml']) {
       const body = await (await app.request(`/profile/alice.test.${ext}`)).text()
       for (const secret of ['0xhidden', DID, 'did:plc', emailHash('alice@example.com'), 'plan']) expect(body).not.toContain(secret)
     }
@@ -126,10 +126,10 @@ describe('profile exports', () => {
 
   it('answers 404 for unknown, hidden, and inactive profiles and applies the rating-free rules of the profile route', async () => {
     const { app, index } = setup()
-    for (const ext of ['json', 'md', 'vcf']) expect((await app.request(`/profile/nobody.test.${ext}`)).status).toBe(404)
+    for (const ext of ['json', 'md', 'vcf', 'xml']) expect((await app.request(`/profile/nobody.test.${ext}`)).status).toBe(404)
     expect((await app.request('/profile/nobody.test?format=md')).status).toBe(404)
     index.rules.set(DID, { ...PUBLIC_VISIBILITY, hiddenProfile: true })
-    for (const ext of ['json', 'md', 'vcf']) expect((await app.request(`/profile/alice.test.${ext}`)).status).toBe(404)
+    for (const ext of ['json', 'md', 'vcf', 'xml']) expect((await app.request(`/profile/alice.test.${ext}`)).status).toBe(404)
     index.rules.set(DID, PUBLIC_VISIBILITY)
     index.inactive.add(DID)
     expect((await app.request('/profile/alice.test.vcf')).status).toBe(404)
@@ -365,5 +365,44 @@ describe('QR style dots across symbol versions', () => {
       }
     }
     expect(seen.size).toBeGreaterThanOrEqual(5)
+  })
+})
+
+describe('XML export (issue #296)', () => {
+  const own = { wallets: [{ chain: 'Bitcoin', address: 'bc1qshown', visible: true }, { chain: 'Ethereum', address: '0xhidden', visible: false }], languages: [{ tag: 'en', primary: true }], socialLinks: [{ label: 'Blog', url: 'https://blog.example/' }] }
+
+  it('is built from the same public profile JSON, by suffix and by ?format=', async () => {
+    const { app } = setup({ own })
+    const xml = await (await app.request('/profile/alice.test.xml')).text()
+    const json = await (await app.request('/profile/alice.test')).json()
+    expect(xml).toBe(buildXml(toExportProfile({ profile: json, deliveryOrigin: 'https://img.bv.test', profileBaseUrl: BASE })))
+    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<profile>\n')).toBe(true)
+    expect(xml).toContain('<handle>alice.test</handle>')
+    expect(xml).toContain('<wallet chain="Bitcoin" address="bc1qshown" verified="false"/>')
+    expect(xml).not.toContain('0xhidden')
+    expect(xml).not.toContain(DID)
+    const q = await app.request('/profile/alice.test?format=xml')
+    expect(q.headers.get('content-type')).toBe('application/xml; charset=utf-8')
+    expect(await q.text()).toBe(xml)
+  })
+
+  it('escapes the display name, which holds markup characters', async () => {
+    const { app } = setup({ own })
+    const xml = await (await app.request('/profile/alice.test.xml')).text()
+    expect(xml).toContain('<displayName>Alice; &quot;Al&quot;, ')
+    expect(xml).not.toMatch(/<displayName>[^<]*[<>][^<]*<\/displayName>/)
+  })
+
+  it('answers 404 for unknown, hidden, and inactive profiles and 403 for restricted ones, like the other exports', async () => {
+    const { app, index } = setup()
+    expect((await app.request('/profile/nobody.test.xml')).status).toBe(404)
+    expect((await app.request('/profile/nobody.test?format=xml')).status).toBe(404)
+    index.rules.set(DID, { ...PUBLIC_VISIBILITY, keyedOnly: true })
+    expect((await app.request('/profile/alice.test.xml')).status).toBe(403)
+    index.rules.set(DID, { ...PUBLIC_VISIBILITY, hiddenProfile: true })
+    expect((await app.request('/profile/alice.test.xml')).status).toBe(404)
+    index.rules.set(DID, PUBLIC_VISIBILITY)
+    index.inactive.add(DID)
+    expect((await app.request('/profile/alice.test.xml')).status).toBe(404)
   })
 })

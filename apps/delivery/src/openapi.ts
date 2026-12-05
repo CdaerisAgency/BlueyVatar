@@ -82,13 +82,13 @@ export const openApiDocument = {
     '/u/{id}': { get: avatarOp('Avatar by handle or DID', 'Id') },
     '/profile/{id}': {
       get: {
-        summary: 'Profile JSON, or a JSON, Markdown, or vCard export',
-        description: 'Cross-origin browser callers (hovercards) need a key on a plan that allows cross-origin profile access. Any origin may read the response, and the rate-limit and tier headers are exposed to scripts. Hidden profiles answer not_found, the same as unknown ones. Add .json, .md, or .vcf to the id (or send format=json, md, or vcf) to download the public fields as a file with a Content-Disposition filename. The export routes share the caching, rate limit, rating, and hidden-profile rules of the profile JSON. A handle that itself ends in .md is read as that handle first; use format=md for the Markdown export of a handle that ends in .json, .md, or .vcf. Exports list only wallets the owner chose to show, marked not verified. Available on every plan.',
+        summary: 'Profile JSON, or a JSON, Markdown, vCard, or XML export',
+        description: 'Cross-origin browser callers (hovercards) need a key on a plan that allows cross-origin profile access. Any origin may read the response, and the rate-limit and tier headers are exposed to scripts. Hidden profiles answer not_found, the same as unknown ones. Add .json, .md, .vcf, or .xml to the id (or send format=json, md, vcf, or xml) to download the public fields as a file with a Content-Disposition filename. The export routes share the caching, rate limit, rating, and hidden-profile rules of the profile JSON. A handle that itself ends in .md is read as that handle first; use format=md for the Markdown export of a handle that ends in .json, .md, .vcf, or .xml. Exports list only wallets the owner chose to show, marked not verified. Available on every plan.',
         tags: ['Profile'],
         security: [{}, { apiKeyHeader: [] }, { apiKeyQuery: [] }],
         parameters: [ref('parameters/ProfileId'), q('Format')],
         responses: {
-          '200': { description: 'Profile document.', headers: { ...okHeaders, 'access-control-allow-origin': { schema: { type: 'string', const: '*' } } }, content: { 'application/json': { schema: ref('schemas/Profile') }, 'text/markdown': { schema: { type: 'string' } }, 'text/vcard': { schema: { type: 'string' } } } },
+          '200': { description: 'Profile document.', headers: { ...okHeaders, 'access-control-allow-origin': { schema: { type: 'string', const: '*' } } }, content: { 'application/json': { schema: ref('schemas/Profile') }, 'text/markdown': { schema: { type: 'string' } }, 'text/vcard': { schema: { type: 'string' } }, 'application/xml': { schema: { type: 'string' } } } },
           '400': errors['400'], ...keyErrors, '404': errRef('not_found'),
         },
       },
@@ -199,7 +199,7 @@ export const openApiDocument = {
       ttl: { name: 'ttl', in: 'query', description: 'Browser cache lifetime, 1h to 28d. Only on plans that allow it; other plans get 24h.', schema: { type: 'string', pattern: '^[0-9]+[hd]$', default: '24h' } },
       json: { name: 'json', in: 'query', description: 'The exact value true returns JSON metadata instead of a redirect.', schema: { type: 'string', enum: ['true'] } },
       name: { name: 'name', in: 'query', description: 'With d=initials on /avatar/{hash}, the name to draw initials from.', schema: { type: 'string', maxLength: 100 } },
-      Format: { name: 'format', in: 'query', description: 'json, md, or vcf: the same file as the suffix. Any other value is ignored.', schema: { type: 'string', enum: ['json', 'md', 'vcf'] } },
+      Format: { name: 'format', in: 'query', description: 'json, md, vcf, or xml: the same file as the suffix. Any other value is ignored.', schema: { type: 'string', enum: ['json', 'md', 'vcf', 'xml'] } },
       Center: { name: 'center', in: 'query', description: 'Image in the middle of the code. Default none.', schema: { type: 'string', enum: ['none', 'logo', 'avatar'] } },
       Quiet: { name: 'quiet', in: 'query', description: 'Quiet zone in modules, 4 to 16. Default 4.', schema: { type: 'integer', minimum: 4, maximum: 16 } },
       QrStyle: { name: 'style', in: 'query', description: 'Module shape. Default square. dots draws round dots with square finder and alignment patterns.', schema: { type: 'string', enum: ['square', 'dots'] } },

@@ -50,11 +50,11 @@ Gravatar source for all Gravatar cells in this section: [OpenAPI spec](https://a
 
 | Format | Gravatar | Libravatar | BlueyVatar today |
 | --- | --- | --- | --- |
-| JSON | `.json` suffix, PoCo format, JSONP `callback` ([JSON docs](https://docs.gravatar.com/profiles/json/)) | None published | `/profile/{id}.json` and `?format=json` download the public fields; `GET /profile/:id` still returns the full JSON (`apps/delivery/src/app.ts`, `docs/api/exports-and-qr-v4.md`) |
+| JSON | `.json` suffix, PoCo format, JSONP `callback` ([JSON docs](https://docs.gravatar.com/profiles/json/)) | None published | JSONP skipped on purpose (CORS is open on `/profile/*`). `/profile/{id}.json` and `?format=json` download the public fields; `GET /profile/:id` still returns the full JSON (`apps/delivery/src/app.ts`, `docs/api/exports-and-qr-v4.md`) |
 | Markdown | `.md` suffix ([LLMs guide](https://docs.gravatar.com/guides/llms-txt/)) | None published | `/profile/{id}.md` (`docs/api/exports-and-qr-v4.md`) |
 | vCard | `.vcf` suffix; not all fields included, field list not published ([vCard docs](https://docs.gravatar.com/profiles/vcf-vcard/)) | None published | `/profile/{id}.vcf`, vCard 4.0 (`docs/api/exports-and-qr-v4.md`) |
-| XML | `.xml` ([LLMs guide](https://docs.gravatar.com/guides/llms-txt/)) | None published | None |
-| PHP serialized | `.php` ([LLMs guide](https://docs.gravatar.com/guides/llms-txt/)) | None published | None |
+| XML | `.xml` ([LLMs guide](https://docs.gravatar.com/guides/llms-txt/)) | None published | `/profile/{id}.xml` and `?format=xml`, built from the same public profile JSON (`docs/api/exports-and-qr-v4.md`) |
+| PHP serialized | `.php` ([LLMs guide](https://docs.gravatar.com/guides/llms-txt/)) | None published | Skipped on purpose: `unserialize()` on third-party data is a known risk (`docs/api/exports-and-qr-v4.md`) |
 | Account data export (owner) | Unknown | Unknown | JSON download at `/account/data/export` (`apps/web/app/account/data/export/route.ts`) |
 
 Note: the OpenAPI spec defines no export endpoints ([OpenAPI](https://api.gravatar.com/v3/openapi)). The suffix formats above are documented on the docs pages cited.
