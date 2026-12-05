@@ -38,6 +38,44 @@ describe('default styles', () => {
   })
 })
 
+describe('robohash sets', () => {
+  const SETS = ['set1', 'set2', 'set3'] as const
+
+  it('set1 and an absent set draw the original robohash', () => {
+    for (const seed of SEEDS) expect(defaultSvg('robohash', seed, '', 'set1')).toBe(defaultSvg('robohash', seed))
+  })
+
+  it('the set only changes robohash', () => {
+    for (const style of ['identicon', 'monsterid', 'wavatar', 'retro', 'pagan', 'mp'] as const) {
+      expect(defaultSvg(style, 'alice.test', '', 'set3')).toBe(defaultSvg(style, 'alice.test'))
+    }
+  })
+
+  for (const set of SETS) {
+    it(`${set} is deterministic, seed-dependent, and valid SVG`, async () => {
+      const svg = defaultSvg('robohash', SEEDS[0]!, '', set)
+      expect(defaultSvg('robohash', SEEDS[0]!, '', set)).toBe(svg)
+      expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 100 100">/)
+      expect(svg.endsWith('</svg>')).toBe(true)
+      expect(new Set(SEEDS.map((s) => defaultSvg('robohash', s, '', set))).size).toBe(SEEDS.length)
+      const png = await sharp(Buffer.from(svg)).resize(64).png().toBuffer()
+      expect(png.length).toBeGreaterThan(100)
+    })
+  }
+
+  for (const set of ['set2', 'set3'] as const) {
+    it(`${set} output matches its snapshot`, () => {
+      expect(defaultSvg('robohash', 'alice.test', '', set)).toMatchSnapshot()
+      expect(defaultSvg('robohash', 'did:plc:abc123', '', set)).toMatchSnapshot()
+    })
+  }
+
+  it('the three sets differ for the same seed', () => {
+    const all = SETS.map((s) => defaultSvg('robohash', 'alice.test', '', s))
+    expect(new Set(all).size).toBe(3)
+  })
+})
+
 describe('blank and name initials', () => {
   it('blank renders a fully transparent PNG', async () => {
     const { data, info } = await sharp(Buffer.from(defaultSvg('blank', 'x'))).resize(16).png().ensureAlpha().raw().toBuffer({ resolveWithObject: true })
