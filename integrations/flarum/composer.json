@@ -1,0 +1,30 @@
+{
+  "name": "cdaeris/flarum-blueyvatar",
+  "description": "Serves Flarum avatars from a BlueyVatar delivery host. The email is hashed on your server with SHA-256 and never appears in a URL.",
+  "keywords": ["flarum", "avatar", "blueyvatar"],
+  "type": "flarum-extension",
+  "license": "Apache-2.0",
+  "require": {
+    "flarum/core": "^2.0",
+    "php": "^8.3"
+  },
+  "autoload": {
+    "psr-4": {
+      "Cdaeris\\Blueyvatar\\": "src/"
+    }
+  },
+  "extra": {
+    "flarum-extension": {
+      "title": "BlueyVatar Avatars",
+      "category": "feature",
+      "icon": {
+        "name": "fas fa-user-circle",
+        "color": "#ffffff",
+        "backgroundColor": "#3b6ea8"
+      }
+    }
+  },
+  "scripts": {
+    "test": "php tests/test-url.php"
+  }
+}

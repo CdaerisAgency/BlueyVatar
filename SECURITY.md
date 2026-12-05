@@ -15,8 +15,8 @@ Third-party services we use (for example Cloudflare, Stripe, Fly.io, and atproto
 
 Use either of these:
 
-1. Email **security@blueyvatar.com**.
-2. Open a private report with GitHub: https://github.com/CdaerisAgency/BlueyVatar/security/advisories/new. This works only after the repository owner turns on private vulnerability reporting in the repository settings. If the link shows an error, use email.
+1. Open a private report with GitHub: go to the repository's **Security** tab and choose **Report a vulnerability**, or use https://github.com/CdaerisAgency/BlueyVatar/security/advisories/new. Private vulnerability reporting is turned on for this repository.
+2. Email **security@blueyvatar.com**.
 
 Include what you found, the steps to reproduce it, and the affected component (web, delivery, indexer, or database migrations). Do not include real user data.
 

@@ -1,10 +1,13 @@
 <?php
 /**
  * Plugin Name:       BlueyVatar Avatars
+ * Plugin URI:        https://github.com/CdaerisAgency/BlueyVatar/tree/main/integrations/wordpress
  * Description:       Serves WordPress avatars from a BlueyVatar delivery host instead of Gravatar. The email is hashed on your server with SHA-256 and never appears in a URL.
  * Version:           0.1.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
+ * Author:            BlueyVatar
+ * Author URI:        https://blueyvatar.com
  * License:           Apache-2.0
  * License URI:       https://www.apache.org/licenses/LICENSE-2.0
  * Text Domain:       blueyvatar-avatars

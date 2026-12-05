@@ -5,7 +5,8 @@ import { redirect } from 'next/navigation'
 import { repoHandle } from '../../../lib/claims-repo'
 import { currentDid } from '../../../lib/auth'
 import { HEADER_PLUS_MESSAGE, buildHeaderRecord, headerAltCheck, isPlus } from '../../../lib/header'
-import { isHeaderFocus, prepareHeader } from '../../../lib/header-image'
+import { prepareHeader } from '../../../lib/header-image'
+import { headerCropChoice } from '../../../lib/header-crop'
 import { RepoError, getProfile, putProfile, repoSession, uploadBlob, type ProfileRecord } from '../../../lib/repo'
 import { limited } from '../../../lib/rate-guard'
 import { checkUploadForm } from '../../../lib/upload-caps'
@@ -42,8 +43,7 @@ export async function uploadHeaderImage(form: FormData): Promise<void> {
   if (!rating.ok) return back('headerError', rating.error)
   const picked = checkUploadForm(form)
   if (!picked.ok) return back('headerError', picked.error)
-  const focus = form.get('focus')
-  const prepared = await prepareHeader(new Uint8Array(await picked.value.arrayBuffer()), isHeaderFocus(focus) ? focus : 'center')
+  const prepared = await prepareHeader(new Uint8Array(await picked.value.arrayBuffer()), headerCropChoice(form))
   if (!prepared.ok) return back('headerError', prepared.error)
   const screened = await screenUpload(did, prepared.value.bytes, prepared.value.mime) // after processing, before the PDS write
   if (!screened.ok) return back('headerError', screened.error)

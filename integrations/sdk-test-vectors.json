@@ -1,0 +1,544 @@
+{
+  "description": "Shared test vectors for the BlueyVatar Swift and Kotlin SDKs. Generated from packages/avatar by integrations/generate-sdk-test-vectors.mjs. Do not edit by hand.",
+  "version": 1,
+  "emailHash": [
+    {
+      "input": "ada@example.com",
+      "expected": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72"
+    },
+    {
+      "input": "",
+      "expected": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "input": "  Ada@Example.COM \n",
+      "expected": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72"
+    },
+    {
+      "input": "a@b.co",
+      "expected": "80305c9bb1bb2480e03894350e0a8a366dcbdeb302e69e0817aa0743abd77054"
+    },
+    {
+      "input": "MiXeD@Case.Org",
+      "expected": "f724d45ce01ddcbbc41582b2e0d00a9cff5e7787f4995d9d73d83253fc749eb1"
+    },
+    {
+      "input": "ünï@example.com",
+      "expected": "f576716fd860bdeed7886e5cb871d31c9e265de4e7bb998a924cd787ed8f443c"
+    },
+    {
+      "input": " ada@example.com　",
+      "expected": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72"
+    },
+    {
+      "input": "İstanbul@example.com",
+      "expected": "21b3d4ad954ffe193659bcdcff92053ab646244b3898969a09265d00b2af7ba4"
+    },
+    {
+      "input": "ada+tag@example.com",
+      "expected": "7a07263981e21759da08aedfc0d60471edede08764de3855de271a6611556a05"
+    }
+  ],
+  "avatarUrl": [
+    {
+      "name": "hash only",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72"
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72"
+    },
+    {
+      "name": "uppercase hash is lowercased",
+      "options": {
+        "hash": "B5FC85E55755F9E0D030A10AB4429B6B2944855F9A0D60077FE832BECBC41D72"
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72"
+    },
+    {
+      "name": "md5 hash",
+      "options": {
+        "hash": "5e2dd0c0a37cbf0e1f0fcb3a8c6b9a11"
+      },
+      "expected": "https://img.blueyvatar.com/avatar/5e2dd0c0a37cbf0e1f0fcb3a8c6b9a11"
+    },
+    {
+      "name": "every option on a hash",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "size": 128,
+        "default": "identicon",
+        "rating": "pg",
+        "format": "webp",
+        "quality": 70,
+        "forceDefault": true,
+        "key": "pk_x",
+        "name": "Ada Lovelace"
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72?s=128&d=identicon&f=y&r=pg&fmt=webp&q=70&name=Ada+Lovelace&token=pk_x"
+    },
+    {
+      "name": "forceDefault false is omitted",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "forceDefault": false
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72"
+    },
+    {
+      "name": "size upper bound",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "size": 2048
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72?s=2048"
+    },
+    {
+      "name": "size one",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "size": 1
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72?s=1"
+    },
+    {
+      "name": "style 404",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "default": "404"
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72?d=404"
+    },
+    {
+      "name": "style mp",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "default": "mp"
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72?d=mp"
+    },
+    {
+      "name": "style robohash",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "default": "robohash"
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72?d=robohash"
+    },
+    {
+      "name": "style initials with name",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "default": "initials",
+        "name": "Ada"
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72?d=initials&name=Ada"
+    },
+    {
+      "name": "empty default is ignored",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "default": ""
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72"
+    },
+    {
+      "name": "https default url is form-encoded",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "default": "https://cdn.example.com/a b.png?x=1&y=2"
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72?d=https%3A%2F%2Fcdn.example.com%2Fa+b.png%3Fx%3D1%26y%3D2"
+    },
+    {
+      "name": "https default is case insensitive",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "default": "HTTPS://cdn.example.com/a.png"
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72?d=HTTPS%3A%2F%2Fcdn.example.com%2Fa.png"
+    },
+    {
+      "name": "name with unicode and specials",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "name": "Zoë ~*()!"
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72?name=Zo%C3%AB+%7E*%28%29%21"
+    },
+    {
+      "name": "key with specials",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "key": "pk_a b+c"
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72?token=pk_a+b%2Bc"
+    },
+    {
+      "name": "quality upper bound",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "quality": 100,
+        "format": "jpeg"
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72?fmt=jpeg&q=100"
+    },
+    {
+      "name": "rating r",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "rating": "r"
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72?r=r"
+    },
+    {
+      "name": "rating x and png",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "rating": "x",
+        "format": "png"
+      },
+      "expected": "https://img.blueyvatar.com/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72?r=x&fmt=png"
+    },
+    {
+      "name": "custom base url strips trailing slashes",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "baseUrl": "http://localhost:8787///"
+      },
+      "expected": "http://localhost:8787/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72"
+    },
+    {
+      "name": "empty base url stays empty",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "baseUrl": ""
+      },
+      "expected": "/avatar/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72"
+    },
+    {
+      "name": "handle",
+      "options": {
+        "handle": "alice.example.com",
+        "size": 64
+      },
+      "expected": "https://img.blueyvatar.com/u/alice.example.com?s=64"
+    },
+    {
+      "name": "handle with @ and uppercase",
+      "options": {
+        "handle": "@Alice.Example.com"
+      },
+      "expected": "https://img.blueyvatar.com/u/alice.example.com"
+    },
+    {
+      "name": "handle with surrounding whitespace",
+      "options": {
+        "handle": "  alice.example.com "
+      },
+      "expected": "https://img.blueyvatar.com/u/alice.example.com"
+    },
+    {
+      "name": "did",
+      "options": {
+        "did": "did:plc:abc123"
+      },
+      "expected": "https://img.blueyvatar.com/u/did%3Aplc%3Aabc123"
+    },
+    {
+      "name": "did keeps case",
+      "options": {
+        "did": "did:plc:AbC123",
+        "baseUrl": "http://localhost:8787/"
+      },
+      "expected": "http://localhost:8787/u/did%3Aplc%3AAbC123"
+    },
+    {
+      "name": "did web",
+      "options": {
+        "did": "did:web:example.com"
+      },
+      "expected": "https://img.blueyvatar.com/u/did%3Aweb%3Aexample.com"
+    },
+    {
+      "name": "did with @ and whitespace",
+      "options": {
+        "did": " @did:plc:abc123 "
+      },
+      "expected": "https://img.blueyvatar.com/u/did%3Aplc%3Aabc123"
+    },
+    {
+      "name": "empty hash with handle uses the handle",
+      "options": {
+        "hash": "",
+        "handle": "alice.example.com"
+      },
+      "expected": "https://img.blueyvatar.com/u/alice.example.com"
+    },
+    {
+      "name": "no identity",
+      "options": {},
+      "error": "avatarUrl needs exactly one of hash, handle, or did"
+    },
+    {
+      "name": "empty identity",
+      "options": {
+        "hash": ""
+      },
+      "error": "avatarUrl needs exactly one of hash, handle, or did"
+    },
+    {
+      "name": "two identities",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "handle": "a.example.com"
+      },
+      "error": "avatarUrl needs exactly one of hash, handle, or did"
+    },
+    {
+      "name": "handle and did",
+      "options": {
+        "handle": "a.example.com",
+        "did": "did:plc:abc"
+      },
+      "error": "avatarUrl needs exactly one of hash, handle, or did"
+    },
+    {
+      "name": "raw email as hash",
+      "options": {
+        "hash": "ada@example.com"
+      },
+      "error": "hash must be 64 (SHA-256) or 32 (MD5) hex characters; use emailHash(email)"
+    },
+    {
+      "name": "short hash",
+      "options": {
+        "hash": "abcd"
+      },
+      "error": "hash must be 64 (SHA-256) or 32 (MD5) hex characters; use emailHash(email)"
+    },
+    {
+      "name": "hash of wrong length",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d720"
+      },
+      "error": "hash must be 64 (SHA-256) or 32 (MD5) hex characters; use emailHash(email)"
+    },
+    {
+      "name": "size zero",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "size": 0
+      },
+      "error": "size must be an integer from 1 to 2048"
+    },
+    {
+      "name": "size too large",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "size": 4096
+      },
+      "error": "size must be an integer from 1 to 2048"
+    },
+    {
+      "name": "size just over",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "size": 2049
+      },
+      "error": "size must be an integer from 1 to 2048"
+    },
+    {
+      "name": "size negative",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "size": -5
+      },
+      "error": "size must be an integer from 1 to 2048"
+    },
+    {
+      "name": "quality zero",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "quality": 0
+      },
+      "error": "quality must be an integer from 1 to 100"
+    },
+    {
+      "name": "quality too large",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "quality": 101
+      },
+      "error": "quality must be an integer from 1 to 100"
+    },
+    {
+      "name": "http default",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "default": "http://x.example/a.png"
+      },
+      "error": "default must be a known style or an HTTPS URL"
+    },
+    {
+      "name": "unknown default",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "default": "color"
+      },
+      "error": "default must be a known style or an HTTPS URL"
+    },
+    {
+      "name": "gravatar mm is not a style",
+      "options": {
+        "hash": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        "default": "mm"
+      },
+      "error": "default must be a known style or an HTTPS URL"
+    },
+    {
+      "name": "did without scheme",
+      "options": {
+        "did": "alice"
+      },
+      "error": "did must look like did:plc:... or did:web:..."
+    },
+    {
+      "name": "did with unsupported method",
+      "options": {
+        "did": "did:key:abc"
+      },
+      "error": "did must look like did:plc:... or did:web:..."
+    },
+    {
+      "name": "did with bad characters",
+      "options": {
+        "did": "did:plc:ab/c"
+      },
+      "error": "did must look like did:plc:... or did:web:..."
+    },
+    {
+      "name": "did with empty body",
+      "options": {
+        "did": "did:plc:"
+      },
+      "error": "did must look like did:plc:... or did:web:..."
+    },
+    {
+      "name": "handle with bad characters",
+      "options": {
+        "handle": "alice example.com"
+      },
+      "error": "handle contains invalid characters"
+    },
+    {
+      "name": "handle with underscore",
+      "options": {
+        "handle": "alice_b.example.com"
+      },
+      "error": "handle contains invalid characters"
+    },
+    {
+      "name": "handle too long",
+      "options": {
+        "handle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "error": "handle contains invalid characters"
+    },
+    {
+      "name": "handle at max length",
+      "options": {
+        "handle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": "https://img.blueyvatar.com/u/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ],
+  "profileUrl": [
+    {
+      "name": "handle with key",
+      "options": {
+        "id": "alice.example.com",
+        "key": "pk_x"
+      },
+      "expected": "https://img.blueyvatar.com/profile/alice.example.com?token=pk_x"
+    },
+    {
+      "name": "hash",
+      "options": {
+        "id": "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72"
+      },
+      "expected": "https://img.blueyvatar.com/profile/b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72"
+    },
+    {
+      "name": "did is encoded",
+      "options": {
+        "id": "did:plc:abc123"
+      },
+      "expected": "https://img.blueyvatar.com/profile/did%3Aplc%3Aabc123"
+    },
+    {
+      "name": "at sign and whitespace are stripped",
+      "options": {
+        "id": " @alice.example.com "
+      },
+      "expected": "https://img.blueyvatar.com/profile/alice.example.com"
+    },
+    {
+      "name": "key is percent-encoded",
+      "options": {
+        "id": "alice.example.com",
+        "key": "pk_a b+c"
+      },
+      "expected": "https://img.blueyvatar.com/profile/alice.example.com?token=pk_a%20b%2Bc"
+    },
+    {
+      "name": "custom base url",
+      "options": {
+        "id": "alice.example.com",
+        "baseUrl": "https://img.example/"
+      },
+      "expected": "https://img.example/profile/alice.example.com"
+    },
+    {
+      "name": "percent sign is allowed",
+      "options": {
+        "id": "a%20b"
+      },
+      "expected": "https://img.blueyvatar.com/profile/a%2520b"
+    },
+    {
+      "name": "email is rejected",
+      "options": {
+        "id": "ada@example.com"
+      },
+      "error": "id must be a handle, DID, or SHA-256 hash, not an email address"
+    },
+    {
+      "name": "empty id",
+      "options": {
+        "id": ""
+      },
+      "error": "id must be a handle, DID, or SHA-256 hash, not an email address"
+    },
+    {
+      "name": "space inside id",
+      "options": {
+        "id": "a b"
+      },
+      "error": "id must be a handle, DID, or SHA-256 hash, not an email address"
+    },
+    {
+      "name": "id too long",
+      "options": {
+        "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "error": "id must be a handle, DID, or SHA-256 hash, not an email address"
+    },
+    {
+      "name": "id at max length",
+      "options": {
+        "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": "https://img.blueyvatar.com/profile/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ]
+}
