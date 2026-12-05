@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { HEADER_MIN_WIDTH } from '@blueyvatar/core/profile-header'
 import { Button } from '../../../components/Button'
 import { decodeImage } from '../../../lib/client-resize'
+import { HEADER_MIN_WIDTH } from '../../../lib/profile-limits'
 import {
   centerHeaderRect,
   headerCropFromRect,

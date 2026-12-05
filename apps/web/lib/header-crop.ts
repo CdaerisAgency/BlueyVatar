@@ -12,7 +12,9 @@
 // least 600 by 200.
 
 import { CROP_SCALE } from '@blueyvatar/core/crop'
-import { HEADER_ASPECT, HEADER_MIN_WIDTH } from '@blueyvatar/core/profile-header'
+// Client-safe imports only: core/crop is pure, and profile-limits mirrors the core header constants
+// (core/profile-header pulls in node:crypto through sign.ts).
+import { HEADER_ASPECT, HEADER_MIN_WIDTH } from './profile-limits'
 
 export type HeaderRect = { x: number; y: number; width: number }
 /** Crop as sent in the form: integers in 1/10000 of the image. */

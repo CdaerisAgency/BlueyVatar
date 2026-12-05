@@ -101,19 +101,14 @@ describe('contrast check against overlaid text', () => {
 
 describe('cropping a chosen region (drag cropper) and the old top, middle, bottom choice', () => {
   // 1800 by 1800: red, green, blue horizontal bands, each 600 tall; the green band has a white left half.
-  const banded = async (fmt: 'png' | 'jpeg' = 'png', orientation?: number) => {
+  const banded = async (fmt: 'png' | 'jpeg' = 'png') => {
     const band = (c: { r: number; g: number; b: number }, width = 1800) => sharp({ create: { width, height: 600, channels: 3, background: c } }).png().toBuffer()
-    let img = sharp({ create: { width: 1800, height: 1800, channels: 3, background: { r: 0, g: 0, b: 0 } } }).composite([
+    const img = sharp({ create: { width: 1800, height: 1800, channels: 3, background: { r: 0, g: 0, b: 0 } } }).composite([
       { input: await band({ r: 255, g: 0, b: 0 }), left: 0, top: 0 },
       { input: await band({ r: 0, g: 255, b: 0 }), left: 0, top: 600 },
       { input: await band({ r: 255, g: 255, b: 255 }, 900), left: 0, top: 600 },
       { input: await band({ r: 0, g: 0, b: 255 }), left: 0, top: 1200 },
     ])
-    if (orientation) {
-      // Store it turned a quarter to the left with orientation 6 (rotate 90 clockwise to display), so it displays upright.
-      const upright = await img.png().toBuffer()
-      return new Uint8Array(await sharp(upright).rotate(-90).jpeg({ quality: 95 }).withMetadata({ orientation }).toBuffer())
-    }
     return new Uint8Array(await img[fmt]().toBuffer())
   }
   const pixel = async (b: Uint8Array, x: number, y: number) => {
@@ -171,11 +166,26 @@ describe('cropping a chosen region (drag cropper) and the old top, middle, botto
   }, 30_000)
 
   it('measures the region on the displayed image when the file has an EXIF orientation', async () => {
-    const turned = await banded('jpeg', 6)
-    expect((await meta(turned)).orientation).toBe(6)
-    const top = await prepareHeader(turned, { x: 0, y: 0, width: 10000 })
-    expect(top.ok && near(await pixel(top.value.bytes, 750, 250), [255, 0, 0])).toBe(true)
-    const white = await prepareHeader(turned, { x: 0, y: 3611, width: 3333 })
-    expect(white.ok && near(await pixel(white.value.bytes, 300, 100), [255, 255, 255])).toBe(true)
+    // Displayed 1800 by 600: red, green, blue thirds left to right, and the lower half of the blue third white.
+    const block = (w: number, h: number, c: { r: number; g: number; b: number }) => sharp({ create: { width: w, height: h, channels: 3, background: c } }).png().toBuffer()
+    const upright = await sharp({ create: { width: 1800, height: 600, channels: 3, background: { r: 0, g: 0, b: 0 } } }).composite([
+      { input: await block(600, 600, { r: 255, g: 0, b: 0 }), left: 0, top: 0 },
+      { input: await block(600, 600, { r: 0, g: 255, b: 0 }), left: 600, top: 0 },
+      { input: await block(600, 300, { r: 0, g: 0, b: 255 }), left: 1200, top: 0 },
+      { input: await block(600, 300, { r: 255, g: 255, b: 255 }), left: 1200, top: 300 },
+    ]).png().toBuffer()
+    // Stored 600 by 1800, turned a quarter to the left; orientation 6 turns it back for display.
+    const turned = new Uint8Array(await sharp(upright).rotate(-90).jpeg({ quality: 95 }).withMetadata({ orientation: 6 }).toBuffer())
+    const m = await meta(turned)
+    expect([m.width, m.height, m.orientation]).toEqual([600, 1800, 6])
+    const rightTop = await prepareHeader(turned, { x: 6667, y: 0, width: 3333 })
+    expect(rightTop.ok).toBe(true)
+    if (!rightTop.ok) return
+    expect([rightTop.value.width, rightTop.value.height]).toEqual([600, 200])
+    expect(near(await pixel(rightTop.value.bytes, 300, 100), [0, 0, 255])).toBe(true)
+    const rightBottom = await prepareHeader(turned, { x: 6667, y: 6667, width: 3333 })
+    expect(rightBottom.ok && near(await pixel(rightBottom.value.bytes, 300, 100), [255, 255, 255])).toBe(true)
+    const left = await prepareHeader(turned, { x: 0, y: 3333, width: 3333 })
+    expect(left.ok && near(await pixel(left.value.bytes, 300, 100), [255, 0, 0])).toBe(true)
   }, 30_000)
 })
