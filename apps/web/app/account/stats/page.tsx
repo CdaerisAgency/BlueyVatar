@@ -5,6 +5,7 @@ import { resolvePlan } from '../../../lib/plan'
 import { STATS_DAYS, statsForPlan } from '../../../lib/profile-views'
 import { limited } from '../../../lib/rate-guard'
 import { getPool } from '../../../lib/store'
+import { SignedInAs } from '../../../components/SignedInAs'
 
 export const metadata = { title: 'Profile views' }
 
@@ -19,6 +20,7 @@ export default async function StatsPage() {
   return (
     <PageMain>
       <PageHeader title="Profile views" intro="See how often people open your public profile each day (Plus)." />
+      <SignedInAs did={did} />
       {!plus && (
         <Note>
           <p>
