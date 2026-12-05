@@ -29,6 +29,8 @@ concurrency:
 # The PHP, Ruby, Kotlin and Swift jobs run on GitHub-hosted runners. The self-hosted runner behind
 # vars.CI_RUNNER has none of those toolchains, and hosted minutes are free for this public repository.
 # The WordPress plugin is also linted and tested by the wordpress-plugin job in ci.yml.
+# The nodebb and zulip-patch jobs use vars.CI_RUNNER, except for pull requests from forks, which run on
+# GitHub-hosted runners (the same rule as ci.yml).
 
 jobs:
   php:
@@ -199,7 +201,7 @@ jobs:
 
   nodebb:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     defaults:
       run:
@@ -230,7 +232,7 @@ jobs:
 
   zulip-patch:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     env:
       # The Zulip commit the patch was prepared against (integrations/zulip/README-v1.md).
