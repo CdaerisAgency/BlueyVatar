@@ -12,7 +12,7 @@ export function pdsFromDidDoc(doc: unknown): string | null {
   return u ? u.origin : null
 }
 
-async function didDoc(did: string, doFetch: typeof fetch): Promise<unknown> {
+export async function didDoc(did: string, doFetch: typeof fetch): Promise<unknown> {
   const url = did.startsWith('did:web:') ? `https://${decodeURIComponent(did.slice(8).split(':')[0] ?? '')}/.well-known/did.json` : `https://plc.directory/${encodeURIComponent(did)}`
   if (!parseSafeHttpsUrl(url)) return null
   const res = await doFetch(url, { signal: AbortSignal.timeout(8000), redirect: 'error' })

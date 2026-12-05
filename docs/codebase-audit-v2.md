@@ -164,7 +164,7 @@ Checked and left alone on purpose: Stripe webhook payload checks, the rate-guard
 | Item | Lines | Question |
 |---|---|---|
 | In-memory store fallbacks in `apps/web/lib` (`store.ts`, `billing/store.ts`, `push-store.ts`, `claim-store.ts`, `dashboard-store.ts`, others) | about 470 | The README promises in-memory mode only for the delivery API. If web development always has a database, these can go and the tests run on Postgres |
-| `tools/loadtest` | about 600 | Referenced only by `docs/research/load-test-v1.md` and `docs/licensing-v2.md`. No script or CI job runs it |
+| `tools/loadtest` | about 600 | Referenced only by `docs/research/load-test-v2.md` and `docs/licensing-v2.md`. No script or CI job runs it |
 | `localdeploy.bat` (370 lines) | not estimated | It is the production deploy path today, so no change is proposed. Listed because it duplicates `deploy.yml` |
 
 ## 5. Suggested lanes

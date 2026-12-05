@@ -8,6 +8,7 @@ import {
   INTERESTS_BOX_MAX_LENGTH, MAX_INTERESTS, MAX_INTEREST_CHARS, SECTION_IDS, interestStats, fieldId,
   MAX_LANGUAGES, MAX_LANGUAGE_TAG_LENGTH, MAX_SOCIAL_LINKS, MAX_SOCIAL_LABEL_GRAPHEMES, MAX_SOCIAL_URL_LENGTH,
   MAX_WALLETS, MAX_WALLET_CHAIN_GRAPHEMES, MAX_WALLET_ADDRESS_GRAPHEMES, MAX_WALLET_LABEL_GRAPHEMES,
+  CONTACT_SHOWN, CONTACT_TEXT_FIELDS, MAX_CONTACT_URL_LENGTH, MAX_EMAIL_LENGTH, MAX_PHONE_INPUT_LENGTH, type ContactTextField,
   type LanguageRow, type ProfileErrorKey, type ProfileFormState, type ProfileTextField, type ProfileValues, type SocialLinkRow, type WalletRow,
 } from '../../../lib/profile-limits'
 import { saveProfile } from './actions'
@@ -15,6 +16,13 @@ import { RowList, withKeys, type Keyed } from './RowList'
 import { TextInput } from './TextInput'
 
 const NOT_SET = ''
+
+const CONTACT_INPUTS: Record<ContactTextField, { label: string; type: 'tel' | 'email' | 'url'; inputMode: 'tel' | 'email' | 'url'; placeholder: string; max: number }> = {
+  phone: { label: 'Phone number (with country code)', type: 'tel', inputMode: 'tel', placeholder: '+15551234567', max: MAX_PHONE_INPUT_LENGTH },
+  email: { label: 'Email address', type: 'email', inputMode: 'email', placeholder: 'name@example.com', max: MAX_EMAIL_LENGTH },
+  contactFormUrl: { label: 'Contact form address', type: 'url', inputMode: 'url', placeholder: 'https://', max: MAX_CONTACT_URL_LENGTH },
+  calendarUrl: { label: 'Calendar or booking address', type: 'url', inputMode: 'url', placeholder: 'https://', max: MAX_CONTACT_URL_LENGTH },
+}
 
 
 export function ProfileForm({ initial, hasColor }: { initial: ProfileValues; hasColor: boolean }) {
@@ -206,6 +214,29 @@ export function ProfileForm({ initial, hasColor }: { initial: ProfileValues; has
         <input type="checkbox" name="clearBackgroundColor" checked={useDefault} onChange={(e) => setUseDefault(e.target.checked)} /> Use the default colors (clears the background color)
       </label>
       </div>
+      <fieldset id="profile-contact" className="bv-setting">
+        <legend>Contact details</legend>
+        <p id="profile-contact-help">
+          Every field is hidden until you turn on its Show switch. Your email address and phone number appear only on your profile page and in the vCard download. They are never in the profile JSON or the Markdown download. The contact form and calendar links can also appear in the JSON, Markdown, and vCard. Your profile settings are saved in your repository, and any app can read a repository, so a value you keep here with its switch off is hidden by BlueyVatar only. Leave a field empty if you do not want it stored there.
+        </p>
+        {CONTACT_TEXT_FIELDS.map((f) => {
+          const key: ProfileErrorKey = `contact.${f}`
+          const c = CONTACT_INPUTS[f]
+          const shownKey = CONTACT_SHOWN[f]
+          return (
+            <div key={`${f}-${state.values ? 'r' : 'i'}`} className="bv-setting">
+              <label>
+                {c.label}
+                <input id={fieldId(key)} name={`contact.${f}`} type={c.type} inputMode={c.inputMode} autoComplete="off" placeholder={c.placeholder} defaultValue={v.contact[f]} maxLength={c.max} aria-invalid={err(key) ? true : undefined} aria-describedby={described(key, 'profile-contact-help')} />
+                {err(key) && <span id={`${fieldId(key)}-error`} className="field-error">{err(key)}</span>}
+              </label>
+              <label className="flex min-h-11 items-center gap-2">
+                <input type="checkbox" name={`contact.${shownKey}`} defaultChecked={v.contact[shownKey] === true} /> Show on my public profile
+              </label>
+            </div>
+          )
+        })}
+      </fieldset>
       <fieldset id="profile-sections" className="bv-setting">
         <legend>{COPY.sections.title}</legend>
         <p>{COPY.sections.help}</p>

@@ -1,4 +1,5 @@
 import type { Hono } from 'hono'
+import { headerImagePath, parseHeaderFile } from '@blueyvatar/core/profile-header'
 import { ABSOLUTE_MAX_SIZE, CANONICAL_QUALITY, IMMUTABLE_CACHE_CONTROL, imagePath, scopeExpired, verifyImageSig, type ImageFormat, WARM_HEADER } from '@blueyvatar/core'
 import { isRestricted, type Ctx } from '../context.js'
 import { fail, overloaded } from '../http.js'
@@ -23,11 +24,13 @@ export function mountImg(app: Hono, ctx: Ctx): void {
     const did = decodeURIComponent(c.req.param('did'))
     const cid = c.req.param('cid')
     const file = c.req.param('file')
-    const m = IMG_FILE.exec(file)
-    if (!m || !/^[a-z0-9]{10,100}$/.test(cid)) return fail(c, 404, 'not_found', 'Unknown image')
-    const size = Number(m[1])
-    const quality = m[2] ? Number(m[2]) : undefined
-    const format = m[3] as ImageFormat
+    // Header images (issue #289) use a width-only file name (h1500.webp) and are 3:1; everything else is a square.
+    const header = parseHeaderFile(file)
+    const m = header ? null : IMG_FILE.exec(file)
+    if ((!m && !header) || !/^[a-z0-9]{10,100}$/.test(cid)) return fail(c, 404, 'not_found', 'Unknown image')
+    const size = header ? header.width : Number(m![1])
+    const quality = header ? header.quality : m![2] ? Number(m![2]) : undefined
+    const format = (header ? header.format : m![3]) as ImageFormat
     if (size < 1 || size > ABSOLUTE_MAX_SIZE) return fail(c, 404, 'invalid_size', 'Size must be from 1 to 2048')
     if (quality !== undefined && (quality < 1 || quality > 100)) return fail(c, 404, 'invalid_quality', 'Quality must be from 1 to 100')
     // The signature covers the file name as requested, so an edited size or quality fails here
@@ -35,7 +38,9 @@ export function mountImg(app: Hono, ctx: Ctx): void {
     const scope = verifyImageSig(deps.imgSigningSecret, did, cid, file, c.req.param('sig'))
     if (scope === null) return fail(c, 403, 'invalid_signature', 'Image path is not signed for this service')
     if (scope && scopeExpired(scope, deps.now?.())) return fail(c, 403, 'signature_expired', 'Image path has expired; fetch the avatar again')
-    const canonical = imagePath(deps.imgSigningSecret, did, cid, size, format, quality, scope)
+    const canonical = header
+      ? headerImagePath(deps.imgSigningSecret, did, cid, size, format, quality, scope)
+      : imagePath(deps.imgSigningSecret, did, cid, size, format, quality, scope)
     const url = new URL(c.req.url)
     if (url.search !== '' || url.pathname !== canonical) {
       c.header('cache-control', 'public, max-age=3600')
@@ -56,8 +61,9 @@ export function mountImg(app: Hono, ctx: Ctx): void {
     try {
       const original = await deps.resolver.getBlob(identity, cid)
       // The record's crop picks the square before the resize (spec section 5); none means the center crop.
-      const crop = (await deps.index.imageCrop(did, cid)) ?? undefined
-      bytes = await deps.resize({ input: original, size, format, quality: quality ?? CANONICAL_QUALITY, ...(crop ? { crop } : {}) })
+      // The canonical-path check above means a header width is already on the 500, 1000, 1500 ladder. Its blob is 3:1 already, so there is no crop.
+      const crop = header ? undefined : ((await deps.index.imageCrop(did, cid)) ?? undefined)
+      bytes = await deps.resize({ input: original, size, format, quality: quality ?? CANONICAL_QUALITY, ...(crop ? { crop } : {}), ...(header ? { height: Math.round(size / 3) } : {}) })
     } catch (err) {
       if (err instanceof ResizeBusyError) return overloaded(c, err)
       logger.warn('image fetch or resize failed', { requestId: c.get('requestId' as never), did, kind: err instanceof BlobError ? err.kind : 'resize', err })

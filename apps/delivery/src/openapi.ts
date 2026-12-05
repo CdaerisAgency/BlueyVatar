@@ -1,9 +1,10 @@
 /**
  * OpenAPI 3.1 description of the delivery API (issue #142). Served at /openapi.json.
  * The route and error-code tests in openapi.test.ts keep this file in step with app.ts,
- * errors.ts, and docs/api/errors-v2.md.
+ * errors.ts, and docs/api/errors-v3.md.
  */
 import { DEFAULT_STYLES } from '@blueyvatar/core'
+import { PLATFORMS } from '@blueyvatar/core/verification'
 import { ERROR_CODES } from './errors.js'
 
 type Json = Record<string, unknown>
@@ -16,7 +17,7 @@ const rateHeaders = { 'x-rate-limit-limit': hdr('RateLimitLimit'), 'x-rate-limit
 const okHeaders = { ...rateHeaders, 'x-tier': hdr('Tier'), 'x-usage-cost': hdr('UsageCost'), 'x-adjusted-params': hdr('AdjustedParams'), 'cache-control': hdr('CacheControlPrivate') }
 
 const q = (name: string) => ref(`parameters/${name}`)
-const avatarQuery = ['s', 'd', 'f', 'r', 'fmt', 'q', 'ttl', 'json'].map(q)
+const avatarQuery = ['s', 'd', 'robohash', 'f', 'r', 'fmt', 'q', 'ttl', 'json'].map(q)
 
 const errors = {
   '400': errRef('Malformed identifier or parameter. Codes: invalid_identifier, invalid_size, invalid_default, default_url_not_allowed, invalid_rating, invalid_format, invalid_quality, invalid_ttl, invalid_platform.'),
@@ -54,6 +55,7 @@ export const openApiDocument = {
     { name: 'Avatars', description: 'Avatar delivery (spec section 7).' },
     { name: 'Profile', description: 'Profile JSON, QR codes, and platform redirects.' },
     { name: 'Usage', description: 'Metered usage for server keys.' },
+    { name: 'Verified accounts', description: 'The services a verified account can be on, and lookup of a profile by verified account.' },
     { name: 'Images', description: 'Signed, immutable image objects behind the redirects.' },
     { name: 'Service', description: 'Health and description.' },
   ],
@@ -82,13 +84,13 @@ export const openApiDocument = {
     '/u/{id}': { get: avatarOp('Avatar by handle or DID', 'Id') },
     '/profile/{id}': {
       get: {
-        summary: 'Profile JSON, or a JSON, Markdown, or vCard export',
-        description: 'Cross-origin browser callers (hovercards) need a key on a plan that allows cross-origin profile access. Any origin may read the response, and the rate-limit and tier headers are exposed to scripts. Hidden profiles answer not_found, the same as unknown ones. Add .json, .md, or .vcf to the id (or send format=json, md, or vcf) to download the public fields as a file with a Content-Disposition filename. The export routes share the caching, rate limit, rating, and hidden-profile rules of the profile JSON. A handle that itself ends in .md is read as that handle first; use format=md for the Markdown export of a handle that ends in .json, .md, or .vcf. Exports list only wallets the owner chose to show, marked not verified. Available on every plan.',
+        summary: 'Profile JSON, or a JSON, Markdown, vCard, or XML export',
+        description: 'Cross-origin browser callers (hovercards) need a key on a plan that allows cross-origin profile access. Any origin may read the response, and the rate-limit and tier headers are exposed to scripts. Hidden profiles answer not_found, the same as unknown ones. Add .json, .md, .vcf, or .xml to the id (or send format=json, md, vcf, or xml) to download the public fields as a file with a Content-Disposition filename. The export routes share the caching, rate limit, rating, and hidden-profile rules of the profile JSON. A handle that itself ends in .md is read as that handle first; use format=md for the Markdown export of a handle that ends in .json, .md, .vcf, or .xml. Exports list only wallets the owner chose to show, marked not verified. Available on every plan.',
         tags: ['Profile'],
         security: [{}, { apiKeyHeader: [] }, { apiKeyQuery: [] }],
         parameters: [ref('parameters/ProfileId'), q('Format')],
         responses: {
-          '200': { description: 'Profile document.', headers: { ...okHeaders, 'access-control-allow-origin': { schema: { type: 'string', const: '*' } } }, content: { 'application/json': { schema: ref('schemas/Profile') }, 'text/markdown': { schema: { type: 'string' } }, 'text/vcard': { schema: { type: 'string' } } } },
+          '200': { description: 'Profile document.', headers: { ...okHeaders, 'access-control-allow-origin': { schema: { type: 'string', const: '*' } } }, content: { 'application/json': { schema: ref('schemas/Profile') }, 'text/markdown': { schema: { type: 'string' } }, 'text/vcard': { schema: { type: 'string' } }, 'application/xml': { schema: { type: 'string' } } } },
           '400': errors['400'], ...keyErrors, '404': errRef('not_found'),
         },
       },
@@ -96,13 +98,43 @@ export const openApiDocument = {
     '/qr/{file}': {
       get: {
         summary: 'Profile QR code',
-        description: 'Available on every plan. The file is {id}.svg or {id}.png. Default size is 256, capped by the tier like avatars. With to=github the QR points at /go/{handle}/github. center=logo or center=avatar puts an image on a white plate in the middle and switches to error correction level H; the plate covers at most 15 percent of the symbol. The PNG edge is a whole number of pixels per module (at least 4), so it can be smaller than s; the x-qr-version, x-qr-modules, and x-qr-pixels headers report the result. With center=avatar the image follows the avatar rules (rating g, blocked images skipped, default avatar fallback).',
+        description: 'Available on every plan. The file is {id}.svg or {id}.png. Default size is 256, capped by the tier like avatars. With to=github the QR points at /go/{handle}/github. center=logo or center=avatar puts an image on a white plate in the middle and switches to error correction level H; the plate covers at most 15 percent of the symbol (10 percent with style=dots). The PNG edge is a whole number of pixels per module (at least 4), so it can be smaller than s; style=dots (or the Gravatar alias version=3) draws round dots, keeping the finder and alignment patterns square; style=square (or version=1) is the default. The x-qr-style, x-qr-version, x-qr-modules, and x-qr-pixels headers report the result. With center=avatar the image follows the avatar rules (rating g, blocked images skipped, default avatar fallback).',
         tags: ['Profile'],
         security: [{}, { apiKeyHeader: [] }, { apiKeyQuery: [] }],
-        parameters: [ref('parameters/QrFile'), q('s'), ref('parameters/To'), q('Center'), q('Quiet'), q('ttl')],
+        parameters: [ref('parameters/QrFile'), q('s'), ref('parameters/To'), q('Center'), q('Quiet'), q('QrStyle'), q('QrVersion'), q('ttl')],
         responses: {
-          '200': { description: 'QR image.', headers: { ...okHeaders, 'x-qr-version': { schema: { type: 'integer' } }, 'x-qr-modules': { schema: { type: 'integer' } }, 'x-qr-pixels': { schema: { type: 'integer' } } }, content: { 'image/svg+xml': { schema: { type: 'string' } }, 'image/png': { schema: { type: 'string', format: 'binary' } } } },
-          '400': errRef('invalid_qr_option: center is not none, logo, or avatar, quiet is outside 4 to 16, or the text does not fit in a QR code. The other 400 codes are as for avatars.'), ...keyErrors, '404': errRef('not_found'), '502': errRef('upstream_error'),
+          '200': { description: 'QR image.', headers: { ...okHeaders, 'x-qr-style': { schema: { type: 'string', enum: ['square', 'dots'] } }, 'x-qr-version': { schema: { type: 'integer' } }, 'x-qr-modules': { schema: { type: 'integer' } }, 'x-qr-pixels': { schema: { type: 'integer' } } }, content: { 'image/svg+xml': { schema: { type: 'string' } }, 'image/png': { schema: { type: 'string', format: 'binary' } } } },
+          '400': errRef('invalid_qr_option: center is not none, logo, or avatar, quiet is outside 4 to 16, style is not square or dots, version is not 1 or 3, style and version disagree, or the text does not fit in a QR code. The other 400 codes are as for avatars.'), ...keyErrors, '404': errRef('not_found'), '502': errRef('upstream_error'),
+        },
+      },
+    },
+    '/verified-accounts/services': {
+      get: {
+        summary: 'Services a verified account can be on',
+        description: 'The ids that appear as platform in the verifiedAccounts of the profile JSON, with display labels. Works with or without a key and counts toward the rate limit.',
+        tags: ['Verified accounts'],
+        security: [{}, { apiKeyHeader: [] }, { apiKeyQuery: [] }],
+        responses: {
+          '200': { description: 'Service list.', headers: okHeaders, content: { 'application/json': { schema: ref('schemas/VerifiedAccountServices') } } },
+          ...keyErrors,
+        },
+      },
+    },
+    '/profiles/search/by-verified-account': {
+      get: {
+        summary: 'Find a profile by verified account',
+        description: 'Needs an API key (any plan) in the x-api-key header; a key in the query string is refused. Matches the full account name exactly (a bare name, an @name, or a profile URL), never a prefix or part of one. With service the name is read for that service only; without it every service the name could belong to is tried. Only claims the service has attested, the owner has not hidden, and the profile JSON would show this caller are returned: hidden profiles, repos that are not active, owners who hid the verifiedAccounts section, and profiles whose visibility rules exclude the caller leave no result. Results come ten at a time, page 1 to 100. A page can have fewer than ten results when some are left out. Each key may search 30 times per 60 seconds, counted on every call. The response is never cached and sends no CORS headers. Experimental.',
+        tags: ['Verified accounts'],
+        security: [{ apiKeyHeader: [] }],
+        parameters: [q('VaUsername'), q('VaService'), q('VaPage')],
+        responses: {
+          '200': { description: 'Matches for this page.', headers: okHeaders, content: { 'application/json': { schema: ref('schemas/VerifiedAccountSearch') } } },
+          '400': errRef('invalid_query: username is missing, longer than 200 characters, or has control characters, or page is not a whole number from 1 to 100. invalid_platform: service is not an id from GET /verified-accounts/services.'),
+          '401': errors['401'],
+          '402': errors['402'],
+          '403': errors['403'],
+          '429': { description: 'rate_limited: the key searched more than 30 times in 60 seconds, or the plan limit was reached. Wait retry-after seconds.', headers: { ...rateHeaders, 'retry-after': hdr('RetryAfter') }, content: { 'application/json': { schema: ref('schemas/Error') } } },
+          '500': errors['500'],
         },
       },
     },
@@ -166,6 +198,7 @@ export const openApiDocument = {
           { name: 'file', in: 'path', required: true, schema: { type: 'string', pattern: '^\\d{1,4}\\.(png|jpeg|webp)$' } },
           { name: 'seed', in: 'query', schema: { type: 'string' } },
           { name: 'initials', in: 'query', schema: { type: 'string' } },
+          { name: 'set', in: 'query', description: 'Robohash drawing: set2 or set3. Only read when style is robohash; anything else draws set1.', schema: { type: 'string', enum: ['set1', 'set2', 'set3'] } },
         ],
         responses: {
           '200': { description: 'Image bytes. Cache-Control public, max-age=86400.', content: { 'image/png': { schema: { type: 'string', format: 'binary' } } } },
@@ -192,6 +225,7 @@ export const openApiDocument = {
       ImgFile: { name: 'file', in: 'path', required: true, schema: { type: 'string', pattern: '^\\d{1,4}(-q\\d{1,3})?\\.(png|jpeg|webp)$' } },
       s: { name: 's', in: 'query', description: 'Square size in pixels, at least 1. Also accepted as size. Values above the maximum for the plan are clamped and reported in x-adjusted-params.', schema: { type: 'integer', minimum: 1 } },
       d: { name: 'd', in: 'query', description: 'Fallback when no avatar is visible: a style, or an HTTPS URL on the service allowlist (only on plans that allow it; other plans get the style default). Also accepted as default. Ignored when json=true, and ignored when the request is over its limit, except d=404, which stays a 404.', schema: { oneOf: [{ type: 'string', enum: [...DEFAULT_STYLES] }, { type: 'string', format: 'uri' }] } },
+      robohash: { name: 'robohash', in: 'query', description: 'Drawing for d=robohash: set1 (the default), set2, or set3. Ignored with any other d and for any other value.', schema: { type: 'string', enum: ['set1', 'set2', 'set3'] } },
       f: { name: 'f', in: 'query', description: 'y forces the default image. Also accepted as forcedefault.', schema: { type: 'string', enum: ['y'] } },
       r: { name: 'r', in: 'query', description: 'Maximum content rating. Also accepted as rating.', schema: { type: 'string', enum: ['g', 'pg', 'r', 'x'], default: 'g' } },
       fmt: { name: 'fmt', in: 'query', description: 'Output format. Formats the plan does not allow fall back to PNG and are reported in x-adjusted-params.', schema: { type: 'string', enum: ['png', 'jpeg', 'webp'], default: 'png' } },
@@ -199,9 +233,14 @@ export const openApiDocument = {
       ttl: { name: 'ttl', in: 'query', description: 'Browser cache lifetime, 1h to 28d. Only on plans that allow it; other plans get 24h.', schema: { type: 'string', pattern: '^[0-9]+[hd]$', default: '24h' } },
       json: { name: 'json', in: 'query', description: 'The exact value true returns JSON metadata instead of a redirect.', schema: { type: 'string', enum: ['true'] } },
       name: { name: 'name', in: 'query', description: 'With d=initials on /avatar/{hash}, the name to draw initials from.', schema: { type: 'string', maxLength: 100 } },
-      Format: { name: 'format', in: 'query', description: 'json, md, or vcf: the same file as the suffix. Any other value is ignored.', schema: { type: 'string', enum: ['json', 'md', 'vcf'] } },
+      Format: { name: 'format', in: 'query', description: 'json, md, vcf, or xml: the same file as the suffix. Any other value is ignored.', schema: { type: 'string', enum: ['json', 'md', 'vcf', 'xml'] } },
       Center: { name: 'center', in: 'query', description: 'Image in the middle of the code. Default none.', schema: { type: 'string', enum: ['none', 'logo', 'avatar'] } },
       Quiet: { name: 'quiet', in: 'query', description: 'Quiet zone in modules, 4 to 16. Default 4.', schema: { type: 'integer', minimum: 4, maximum: 16 } },
+      VaUsername: { name: 'username', in: 'query', required: true, description: 'The account name: a bare name, @name, or a profile URL. Mastodon accounts are @name@instance.social. Matched exactly.', schema: { type: 'string', minLength: 1, maxLength: 200 } },
+      VaService: { name: 'service', in: 'query', description: 'A service id from GET /verified-accounts/services.', schema: { type: 'string', enum: PLATFORMS } },
+      VaPage: { name: 'page', in: 'query', description: 'Page number, 1 to 100. Ten results per page. Default 1.', schema: { type: 'integer', minimum: 1, maximum: 100, default: 1 } },
+      QrStyle: { name: 'style', in: 'query', description: 'Module shape. Default square. dots draws round dots with square finder and alignment patterns.', schema: { type: 'string', enum: ['square', 'dots'] } },
+      QrVersion: { name: 'version', in: 'query', description: 'Gravatar alias for style: 1 is square, 3 is dots. Send only one of style and version.', schema: { type: 'string', enum: ['1', '3'] } },
       To: { name: 'to', in: 'query', description: 'Platform slug. The QR then points at /go/{handle}/{to}.', schema: { type: 'string', pattern: '^[a-z0-9-]+$' } },
     },
     headers: {
@@ -227,6 +266,34 @@ export const openApiDocument = {
               code: { type: 'string', enum: [...ERROR_CODES], description: 'Stable. Branch on this and the HTTP status.' },
               message: { type: 'string', description: 'For people. May change.' },
               docs: { type: 'string', format: 'uri', description: 'Link to https://blueyvatar.com/docs/errors#<code>.' },
+            },
+          },
+        },
+      },
+      VerifiedAccountServices: {
+        type: 'object',
+        required: ['services'],
+        properties: { services: { type: 'array', items: { type: 'object', required: ['id', 'label'], properties: { id: { type: 'string', enum: PLATFORMS }, label: { type: 'string' } } } } },
+      },
+      VerifiedAccountSearch: {
+        type: 'object',
+        required: ['page', 'pageSize', 'hasMore', 'results'],
+        properties: {
+          page: { type: 'integer' },
+          pageSize: { type: 'integer', const: 10 },
+          hasMore: { type: 'boolean', description: 'True when another page may have results.' },
+          results: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['handle', 'profileUrl', 'service', 'label', 'url'],
+              properties: {
+                handle: { type: 'string' },
+                profileUrl: { type: 'string', description: 'The profile page, such as https://blueyvatar.com/p/alice.test.' },
+                service: { type: 'string', enum: PLATFORMS },
+                label: { type: 'string', description: 'Display label of the account.' },
+                url: { type: 'string', description: 'The account address from the verified claim.' },
+              },
             },
           },
         },
@@ -285,6 +352,8 @@ export const openApiDocument = {
           socialLinks: { type: 'array', maxItems: 10, description: 'https links the owner lists, in display order. Self-declared.', items: { type: 'object', required: ['label', 'url'], properties: { label: { type: 'string' }, url: { type: 'string' } } } },
           wallets: { type: 'array', maxItems: 10, description: 'Only wallets the owner chose to show. Self-declared, never verified.', items: { type: 'object', required: ['chain', 'address', 'label', 'verified'], properties: { chain: { type: 'string' }, address: { type: 'string' }, label: { type: ['string', 'null'] }, verified: { type: 'boolean', enum: [false] } } } },
           gallery: { type: 'array', maxItems: 12, description: 'Empty unless the owner plan includes galleries.', items: { type: 'object', required: ['url', 'caption'], properties: { url: { type: 'string' }, caption: { type: ['string', 'null'] } } } },
+          header: { type: ['object', 'null'], description: 'Header image, 3:1. Null unless the owner plan includes galleries and the owner set one.', properties: { url: { type: 'string', description: 'Signed /img path, 1500 by 500 WebP. The same path with h500 or h1000 in place of h1500 returns a smaller copy.' }, width: { type: 'integer' }, height: { type: 'integer' }, alt: { type: 'string' }, textColor: { type: ['string', 'null'], description: 'Overlay text color that passed the contrast check, or null.' } } },
+          contact: { type: ['object', 'null'], description: 'Contact form and calendar links the owner chose to show. Email and phone are never in JSON. They appear only on the profile page and in the vCard.', properties: { contactFormUrl: { type: 'string' }, calendarUrl: { type: 'string' } } },
           verifiedAccounts: { type: 'array', description: 'The number shown depends on the plan.', items: { type: 'object' } },
           profileUrl: { type: ['string', 'null'] },
         },

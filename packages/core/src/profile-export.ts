@@ -1,5 +1,5 @@
 /**
- * Profile exports: JSON, Markdown, and vCard (issue #242).
+ * Profile exports: JSON, Markdown, vCard, and XML (issues #242 and #296).
  *
  * Every format is built from `ExportProfile`, which `toExportProfile` copies out of the public
  * profile JSON that the delivery API already serves. Only the fields listed in `ExportProfile`
@@ -7,14 +7,18 @@
  * the public JSON already lists them). Hidden wallets, email data, DIDs, plan, and anything
  * owner-only are never part of that input, so they cannot appear in a file.
  *
+ * XML is XML 1.0 (W3C Recommendation, fifth edition): fixed element names, no namespaces, no DTD,
+ * every text value stripped of characters the Char production does not allow and then escaped.
+ *
  * vCard rules come from RFC 6350 (vCard 4.0) and RFC 9554. Section numbers are cited next to each
  * property in `buildVcard`. This file has no node: imports so it stays bundle-safe.
  */
 import { applyHiddenSections, parseHiddenSections, type HiddenSection } from './profile-sections.js'
 import { sanitizeProfileLinks, type ProfileLink } from './links.js'
 import { cleanWallet, sanitizeLanguages, type ProfileLanguage, type ProfileWallet } from './profile-extras.js'
+import { apiContact, normalizeEmail, normalizePhone, type PublicContact } from './profile-contact.js'
 
-export const EXPORT_FORMATS = ['json', 'md', 'vcf'] as const
+export const EXPORT_FORMATS = ['json', 'md', 'vcf', 'xml'] as const
 export type ExportFormat = (typeof EXPORT_FORMATS)[number]
 
 export const EXPORT_CONTENT_TYPES: Record<ExportFormat, string> = {
@@ -22,6 +26,8 @@ export const EXPORT_CONTENT_TYPES: Record<ExportFormat, string> = {
   // text/markdown is registered by RFC 7763. text/vcard is the vCard 4.0 media type (RFC 6350 section 10.1).
   md: 'text/markdown; charset=utf-8',
   vcf: 'text/vcard; charset=utf-8',
+  // application/xml is the media type of RFC 7303 section 9.1 for XML that is not meant to be read as text.
+  xml: 'application/xml; charset=utf-8',
 }
 
 export interface ExportVerifiedAccount {
@@ -49,6 +55,8 @@ export interface ExportProfile {
   wallets: ProfileWallet[]
   /** Sections the owner hid. The JSON export leaves their keys out; Markdown and vCard skip them. */
   hiddenSections?: HiddenSection[]
+  /** Contact fields the owner shows (issue #290). `phone` and `email` are set only for the vCard (see `ExportSource.privateContact`); the JSON and Markdown builders never write them. */
+  contact?: PublicContact
 }
 
 /** The profile with the arrays of every hidden section emptied, for the Markdown and vCard builders. */
@@ -103,6 +111,8 @@ export interface ExportSource {
   profileBaseUrl: string
   /** Sections to leave out. Defaults to the `hiddenSections` value inside `profile`. */
   hiddenSections?: unknown
+  /** Shown phone and email, passed only when building a vCard. Leave it out for every other format. */
+  privateContact?: { phone?: unknown; email?: unknown } | null
 }
 
 /** Copy the public fields out of the profile JSON. Everything else in it is dropped. */
@@ -166,14 +176,30 @@ export function toExportProfile(src: ExportSource): ExportProfile {
     verifiedAccounts: verified,
     wallets,
     ...(hiddenSections.length ? { hiddenSections } : {}),
+    ...exportContact(p.contact, src.privateContact),
   }
+}
+
+/** The `contact` key of an export: shown form and calendar URLs from the profile JSON, plus phone and email when given. Nothing when empty. */
+function exportContact(fromJson: unknown, priv: ExportSource['privateContact']): { contact?: PublicContact } {
+  const api = apiContact(fromJson && typeof fromJson === 'object' ? (fromJson as Partial<PublicContact>) : null)
+  const contact: PublicContact = {
+    phone: normalizePhone(priv?.phone),
+    email: normalizeEmail(priv?.email),
+    contactFormUrl: api?.contactFormUrl ?? null,
+    calendarUrl: api?.calendarUrl ?? null,
+  }
+  return Object.values(contact).some((v) => v !== null) ? { contact } : {}
 }
 
 // ---------- JSON ----------
 
 export function buildJsonExport(p: ExportProfile): string {
   // A hidden section is absent from the file, not an empty list (issue #291).
-  return JSON.stringify(applyHiddenSections(p), null, 2) + '\n'
+  // Only the form and calendar URLs of `contact` go out: email and phone never appear in JSON (issue #290).
+  const { contact, ...rest } = applyHiddenSections(p) as Record<string, unknown> & { contact?: PublicContact }
+  const safe = apiContact(contact)
+  return JSON.stringify(safe ? { ...rest, contact: safe } : rest, null, 2) + '\n'
 }
 
 // ---------- Markdown ----------
@@ -234,6 +260,14 @@ export function buildMarkdown(profile: ExportProfile): string {
   if (details.length) out.push('## Details', '', ...details, '')
   if (p.languages.length) {
     out.push('## Languages', '', ...p.languages.map((l) => `- ${mdLine(languageName(l.tag))}${l.primary ? ' (primary)' : ''}`), '')
+  }
+  // Contact (issue #290): form and calendar links only. Email and phone never appear in Markdown.
+  const contactLinks = apiContact(p.contact)
+  if (contactLinks) {
+    out.push('## Contact', '')
+    if (contactLinks.contactFormUrl) out.push(`- [Contact form](${mdDest(contactLinks.contactFormUrl)})`)
+    if (contactLinks.calendarUrl) out.push(`- [Calendar](${mdDest(contactLinks.calendarUrl)})`)
+    out.push('')
   }
   const links = [...p.links, ...p.socialLinks]
   const seen = new Set<string>()
@@ -330,6 +364,10 @@ export function buildVcard(profile: ExportProfile): string {
   if (p.interests.length) add(`CATEGORIES:${p.interests.map(vcardEscapeText).join(',')}`) // 6.7.1: text-list
   for (const l of p.languages) add(`LANG${l.primary ? ';PREF=1' : ''}:${l.tag}`) // 6.4.4 with PREF (5.3); tag is RFC 5646
   if (p.avatarUrl) add(`PHOTO:${p.avatarUrl}`) // 6.2.4: a URI, not embedded bytes
+  if (p.contact?.phone) add(`TEL;VALUE=uri:tel:${p.contact.phone}`) // 6.4.1: a tel URI (RFC 3966), E.164 digits
+  if (p.contact?.email) add(`EMAIL:${vcardEscapeText(p.contact.email)}`) // 6.4.2
+  if (p.contact?.calendarUrl) add(`CALURI:${p.contact.calendarUrl}`) // 6.9.3
+  if (p.contact?.contactFormUrl) add(`CONTACT-URI:${p.contact.contactFormUrl}`) // RFC 8605 section 2.1: no core vCard property holds a contact form
   // URI values are written as is. RFC 6350 section 6.2.4 shows a data URI with a comma and a
   // semicolon unescaped, and URL-value is a URI (6.7.8), so section 3.4 text escaping does not apply.
   if (p.profileUrl) add(`URL:${p.profileUrl}`) // 6.7.8
@@ -359,8 +397,87 @@ export function buildVcard(profile: ExportProfile): string {
   return lines.join('\r\n') + '\r\n'
 }
 
+// ---------- XML ----------
+
+/**
+ * Text that is safe as XML 1.0 character data or an attribute value. Characters outside the
+ * Char production (XML 1.0 section 2.2: tab, line feed, carriage return, U+0020 to U+D7FF,
+ * U+E000 to U+FFFD, and U+10000 and up) are removed, which also drops lone surrogates, U+FFFE, and
+ * U+FFFF. The five predefined entities are written for & < > " and '. Tab and line breaks inside
+ * attribute values are written as character references so an XML parser keeps them.
+ */
+export function xmlEscape(s: string, attribute = false): string {
+  let out = ''
+  for (const ch of s) {
+    const c = ch.codePointAt(0)!
+    const ok = c === 0x9 || c === 0xa || c === 0xd || (c >= 0x20 && c <= 0xd7ff) || (c >= 0xe000 && c <= 0xfffd) || (c >= 0x10000 && c <= 0x10ffff)
+    if (!ok) continue
+    if (ch === '&') out += '&amp;'
+    else if (ch === '<') out += '&lt;'
+    else if (ch === '>') out += '&gt;'
+    else if (ch === '"') out += '&quot;'
+    else if (ch === "'") out += '&apos;'
+    else if (attribute && (c === 0x9 || c === 0xa || c === 0xd)) out += `&#${c};`
+    else out += ch
+  }
+  return out
+}
+
+/**
+ * The profile as XML, from the same ExportProfile as the other formats, so the hidden-section and
+ * public-field rules are the same. A hidden section has no element, like the JSON export. A field
+ * with no value has no element. A visible section with no entries is an empty element.
+ * Contact is the JSON's `contact` object: `<contact>` holds `<contactFormUrl>` and `<calendarUrl>`
+ * when shown, and is absent when neither is. Email and phone are never written (issue #290).
+ * The root is `<profile>`, in no namespace, with no DTD, no processing instruction other than the
+ * XML declaration, and no comments.
+ */
+export function buildXml(profile: ExportProfile): string {
+  const h = parseHiddenSections(profile.hiddenSections)
+  const p = profile
+  const out: string[] = ['<?xml version="1.0" encoding="UTF-8"?>', '<profile>']
+  const el = (name: string, v: string | null, indent = 1) => {
+    if (v !== null) out.push(`${'  '.repeat(indent)}<${name}>${xmlEscape(v)}</${name}>`)
+  }
+  const attr = (name: string, v: string) => `${name}="${xmlEscape(v, true)}"`
+  el('handle', p.handle)
+  el('profileUrl', p.profileUrl)
+  el('displayName', p.displayName)
+  el('description', p.description)
+  el('avatarUrl', p.avatarUrl)
+  el('location', p.location)
+  el('jobTitle', p.jobTitle)
+  el('company', p.company)
+  el('pronouns', p.pronouns)
+  const list = <T>(section: string, items: T[], one: (t: T) => string) => {
+    if (!items.length) out.push(`  <${section}/>`)
+    else out.push(`  <${section}>`, ...items.map((t) => `    ${one(t)}`), `  </${section}>`)
+  }
+  if (!h.includes('interests')) list('interests', p.interests, (i) => `<interest>${xmlEscape(i)}</interest>`)
+  if (!h.includes('languages')) list('languages', p.languages, (l) => `<language${l.primary ? ' primary="true"' : ''}>${xmlEscape(l.tag)}</language>`)
+  if (!h.includes('links')) {
+    list('links', p.links, (l) => `<link ${attr('label', l.label)} ${attr('url', l.url)}/>`)
+    list('socialLinks', p.socialLinks, (l) => `<link ${attr('label', l.label)} ${attr('url', l.url)}/>`)
+  }
+  if (!h.includes('verifiedAccounts')) list('verifiedAccounts', p.verifiedAccounts, (a) => `<account ${attr('platform', a.platform)} ${attr('url', a.url)}/>`)
+  if (!h.includes('wallets')) {
+    list('wallets', p.wallets, (w) => `<wallet ${attr('chain', w.chain)} ${attr('address', w.address)}${w.label ? ` ${attr('label', w.label)}` : ''} verified="false"/>`)
+  }
+  // Contact (issue #290): the same fields as the JSON export, the form and calendar URLs only.
+  // Email and phone never appear in XML, even when the ExportProfile carries them.
+  const contactLinks = apiContact(p.contact)
+  if (contactLinks) {
+    out.push('  <contact>')
+    el('contactFormUrl', contactLinks.contactFormUrl ?? null, 2)
+    el('calendarUrl', contactLinks.calendarUrl ?? null, 2)
+    out.push('  </contact>')
+  }
+  out.push('</profile>')
+  return out.join('\n') + '\n'
+}
+
 export function buildExport(format: ExportFormat, p: ExportProfile): string {
-  return format === 'json' ? buildJsonExport(p) : format === 'md' ? buildMarkdown(p) : buildVcard(p)
+  return format === 'json' ? buildJsonExport(p) : format === 'md' ? buildMarkdown(p) : format === 'xml' ? buildXml(p) : buildVcard(p)
 }
 
 /** A file name safe for Content-Disposition: letters, digits, dot, dash, underscore. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildJsonExport, buildMarkdown, buildVcard, exportFileName, mdEscape, toExportProfile, vcardEscapeComponent, vcardEscapeText, vcardFold,
+  buildExport, buildJsonExport, buildMarkdown, buildVcard, buildXml, xmlEscape, exportFileName, mdEscape, toExportProfile, vcardEscapeComponent, vcardEscapeText, vcardFold,
   vcardParamValue, type ExportProfile,
 } from './profile-export.js'
 
@@ -172,5 +172,89 @@ describe('exports misc', () => {
     expect(exportFileName('alice.test', 'vcf')).toBe('alice.test.vcf')
     expect(exportFileName('../a"b\r\nc', 'md')).toBe('_a_b__c.md')
     expect(exportFileName(null, 'json')).toBe('profile.json')
+  })
+})
+
+describe('XML export', () => {
+  it('escapes the five predefined entities and drops characters XML 1.0 does not allow', () => {
+    expect(xmlEscape(`a&b<c>d"e'f`)).toBe('a&amp;b&lt;c&gt;d&quot;e&apos;f')
+    expect(xmlEscape('a\u0000b\u0008c\ud800d￾e￿\u{10ffff}f')).toBe('abcde\u{10ffff}f')
+    expect(xmlEscape('x\ty\nz')).toBe('x\ty\nz')
+    expect(xmlEscape('x\ty\nz\r', true)).toBe('x&#9;y&#10;z&#13;')
+  })
+
+  const full: ExportProfile = {
+    ...base,
+    description: 'Line one\nLine <two> & "three"',
+    jobTitle: 'Dev',
+    interests: ['chess', 'a&b'],
+    languages: [{ tag: 'en', primary: true }, { tag: 'pt-BR', primary: false }],
+    links: [{ label: 'Site "x"', url: 'https://a.test/?q=1&r=2' }],
+    socialLinks: [{ label: 'Me', url: 'https://social.test/@a' }],
+    verifiedAccounts: [{ platform: 'github', url: 'https://github.com/a' }],
+    wallets: [{ chain: 'Bitcoin', address: 'bc1qaaa', label: 'Cold <1>', verified: false }, { chain: 'Eth', address: '0xabc', label: null, verified: false }],
+  }
+
+  it('builds a profile document with fixed element names', () => {
+    const xml = buildXml(full)
+    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<profile>\n')).toBe(true)
+    expect(xml.endsWith('</profile>\n')).toBe(true)
+    expect(xml).toContain('<handle>alice.test</handle>')
+    expect(xml).toContain('<description>Line one\nLine &lt;two&gt; &amp; &quot;three&quot;</description>')
+    expect(xml).toContain('<interest>a&amp;b</interest>')
+    expect(xml).toContain('<language primary="true">en</language>')
+    expect(xml).toContain('<link label="Site &quot;x&quot;" url="https://a.test/?q=1&amp;r=2"/>')
+    expect(xml).toContain('<account platform="github" url="https://github.com/a"/>')
+    expect(xml).toContain('<wallet chain="Bitcoin" address="bc1qaaa" label="Cold &lt;1&gt;" verified="false"/>')
+    expect(xml).toContain('<wallet chain="Eth" address="0xabc" verified="false"/>')
+    expect(xml).not.toContain('<company>')
+    expect(xml).not.toContain('<!DOCTYPE')
+    expect(buildExport('xml', full)).toBe(xml)
+  })
+
+  it('cannot be broken out of by hostile text', () => {
+    const evil = '</description><script>alert(1)</script><![CDATA[x]]>]]>&#x0;&xxe;'
+    const xml = buildXml({ ...base, description: evil, displayName: evil, interests: [evil], links: [{ label: evil, url: 'https://a.test/' }] })
+    // Every angle bracket in the output belongs to an element the builder wrote.
+    const stripped = xml.replace(/<\/?[A-Za-z]+(?: [A-Za-z]+="[^"<]*")*\/?>/g, '').replace(/<\?xml[^>]*\?>/, '')
+    expect(stripped).not.toMatch(/[<>]/)
+    expect(xml).not.toContain('<script>')
+    expect(xml).not.toContain('<![CDATA[')
+    expect(xml).not.toMatch(/&(?!amp;|lt;|gt;|quot;|apos;|#\d+;)/)
+  })
+
+  it('writes the same contact fields as the JSON export and never email or phone (issue #290)', () => {
+    const withContact: ExportProfile = {
+      ...full,
+      contact: { phone: '+15551230000', email: 'alice.private@mail.test', contactFormUrl: 'https://alice.test/contact?a=1&b=2', calendarUrl: 'https://cal.test/alice' },
+    }
+    const xml = buildXml(withContact)
+    expect(xml).toContain('  <contact>\n    <contactFormUrl>https://alice.test/contact?a=1&amp;b=2</contactFormUrl>\n    <calendarUrl>https://cal.test/alice</calendarUrl>\n  </contact>\n</profile>\n')
+    expect(xml).not.toContain('alice.private')
+    expect(xml).not.toContain('5551230000')
+    expect(xml).not.toMatch(/<(email|phone)\b/)
+    expect(JSON.parse(buildJsonExport(withContact)).contact).toEqual({ contactFormUrl: 'https://alice.test/contact?a=1&b=2', calendarUrl: 'https://cal.test/alice' })
+
+    const privateOnly: ExportProfile = { ...full, contact: { phone: '+15551230000', email: 'alice.private@mail.test', contactFormUrl: null, calendarUrl: null } }
+    const onlyPrivate = buildXml(privateOnly)
+    expect(onlyPrivate).not.toContain('<contact')
+    expect(onlyPrivate).not.toContain('alice.private')
+    expect(onlyPrivate).not.toContain('5551230000')
+    expect(JSON.parse(buildJsonExport(privateOnly)).contact).toBeUndefined()
+
+    const formOnly = buildXml({ ...full, contact: { phone: null, email: null, contactFormUrl: 'https://alice.test/contact', calendarUrl: null } })
+    expect(formOnly).toContain('  <contact>\n    <contactFormUrl>https://alice.test/contact</contactFormUrl>\n  </contact>\n')
+    expect(formOnly).not.toContain('<calendarUrl')
+    expect(buildXml(full)).not.toContain('<contact')
+  })
+
+  it('leaves out hidden sections entirely and keeps empty visible ones as empty elements', () => {
+    const none = buildXml({ ...base })
+    for (const el of ['interests', 'languages', 'links', 'socialLinks', 'verifiedAccounts', 'wallets']) expect(none).toContain(`<${el}/>`)
+    const hidden = buildXml({ ...full, hiddenSections: ['wallets', 'links', 'verifiedAccounts', 'interests', 'languages'] })
+    for (const el of ['interests', 'languages', 'links', 'socialLinks', 'verifiedAccounts', 'wallets']) {
+      expect(hidden).not.toContain(`<${el}`)
+    }
+    for (const marker of ['bc1qaaa', 'a.test', 'github.com', 'chess', 'pt-BR']) expect(hidden).not.toContain(marker)
   })
 })
