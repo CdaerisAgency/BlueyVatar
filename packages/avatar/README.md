@@ -62,7 +62,7 @@ const { options, notes } = fromGravatarUrl('https://gravatar.com/avatar/<hash>?s
 const url = avatarUrl(options) // notes lists the differences
 ```
 
-`s`, `d`, `r`, and `f` are mapped (`d=mm` becomes `mp`). `d=color` is dropped. Ratings differ: Gravatar rates images by its own rules, and BlueyVatar derives the rating from atproto self-labels, so the same image can rate differently. See docs/api/gravatar-differences-v1.md.
+`s`, `d`, `r`, and `f` are mapped (`d=mm` becomes `mp`). `d=color` is dropped. Ratings differ: Gravatar rates images by its own rules, and BlueyVatar derives the rating from atproto self-labels, so the same image can rate differently. See docs/api/gravatar-differences-v2.md.
 
 ## Size and tiers
 

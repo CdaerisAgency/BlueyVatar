@@ -53,6 +53,20 @@ describe('params', () => {
     expect(p.adjusted).toContain('s')
     expect(parseAvatarParams(new URLSearchParams('s=4000'), { ...opts, tier: 'business' }).size).toBe(2048)
   })
+  it('reads robohash=set1|set2|set3 only with d=robohash', () => {
+    const set = (qs: string) => parseAvatarParams(new URLSearchParams(qs), opts).robohashSet
+    expect(set('')).toBe('set1')
+    expect(set('d=robohash')).toBe('set1')
+    expect(set('d=robohash&robohash=set1')).toBe('set1')
+    expect(set('d=robohash&robohash=set2')).toBe('set2')
+    expect(set('default=robohash&robohash=set3')).toBe('set3')
+    expect(set('d=robohash&robohash=set4')).toBe('set1')
+    expect(set('d=robohash&robohash=Set2')).toBe('set1')
+    expect(set('d=robohash&robohash=')).toBe('set1')
+    expect(set('d=identicon&robohash=set2')).toBe('set1')
+    expect(set('d=mp&robohash=set3')).toBe('set1')
+    expect(set('robohash=set2')).toBe('set1')
+  })
   it('ignores gated parameters on free', () => {
     const p = parseAvatarParams(new URLSearchParams('fmt=webp&ttl=7d'), opts)
     expect(p.format).toBe('png')

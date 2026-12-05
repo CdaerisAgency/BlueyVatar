@@ -43,7 +43,7 @@ Why:
 
 - Avatars are square. Delivery crops the stored original to a square before resizing, using the crop saved on the image record when there is one and the center square otherwise (see "Crop and original size" below), so a non-square output would need a second crop with no good default.
 - Every new width and height pair would add its own cached object per CID, multiplying cache variants and purge cost. The size ladder keeps that set small and fixed.
-- Gravatar uses a single square `s`. Staying square keeps drop-in parity with Gravatar clients (see [gravatar-differences-v1.md](gravatar-differences-v1.md)).
+- Gravatar uses a single square `s`. Staying square keeps drop-in parity with Gravatar clients (see [gravatar-differences-v2.md](gravatar-differences-v2.md)).
 
 Callers who need a non-square box should request a square size and crop or fit it with CSS. This decision can be revisited if a concrete use case appears.
 
