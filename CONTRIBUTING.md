@@ -88,7 +88,7 @@ Add a new numbered file to `db/migrations`. The runner applies files in filename
 - `main` requires a linear history, so PRs are squash merged. If `main` moves, merge `origin/main` into your branch. Do not rewrite history on a shared branch.
 - Put `Closes #N` in the PR description for the issue it finishes, or `Part of #N` when it only contributes.
 - When you revise a document under `docs/`, add or increment its version suffix (`-v1`, `-v2`) and update links to the old name in the same PR.
-- PRs from forks need approval from a maintainer before CI runs, and their jobs run on GitHub-hosted runners.
+- PRs from forks need approval from a maintainer before CI runs. Maintainers check a fork PR for changes under `.github/` before approving it.
 - Write U.S. English and do not use em-dashes.
 - Never commit secrets or a filled-in `.env`.
 

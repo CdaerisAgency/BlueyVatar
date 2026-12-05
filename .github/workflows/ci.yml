@@ -22,8 +22,10 @@ concurrency:
 # .github/actions/setup so a version bump or a new library package is one edit.
 
 # Runners: jobs run on the runners named by the repository variable CI_RUNNER, or on GitHub-hosted runners
-# when it is unset. A pull request from a fork always runs on GitHub-hosted runners, so code from outside
-# the repository never runs on the owner's machines. Job names stay the same, so required checks still apply.
+# when it is unset. A pull request from a fork runs on GitHub-hosted runners. This only holds while the fork
+# leaves this file unchanged: a pull_request run uses the workflow file from the pull request, so a fork can
+# edit runs-on. Fork approval stays the real gate; check a fork PR for .github/ changes before approving it.
+# Job names stay the same, so required checks still apply.
 
 jobs:
   check:
