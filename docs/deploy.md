@@ -14,7 +14,7 @@ This page is an index. Each topic lives in its own file under `docs/deploy/`. A 
 - [Cloudflare](deploy/cloudflare-v1.md)
 - [Web rate limits](deploy/rate-limits-v1.md)
 - [Bug reports](deploy/bug-reports-v1.md)
-- [Email routing and notification emails](deploy/email-v1.md)
+- [Email routing and notification emails](deploy/email-v2.md)
 - [CDN cache warming](deploy/cdn-warming-v1.md)
 - [Upload screening and atproto labels](deploy/upload-screening-v1.md)
 - [Blocking an image and the web admin page](deploy/blocking-images-v1.md)
