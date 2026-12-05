@@ -9,15 +9,15 @@ describe('linked email display', () => {
   it('shows every stored address in full and masks older links, falling back to the notice copy for the primary', () => {
     const v = describeLinkedEmails(
       [
-        row({ primary: true, emailDomain: 'cdaeris.com' }),
-        row({ emailHash: 'b'.repeat(64), emailDomain: 'cdaeris.com', emailEnc: 'v1:other@cdaeris.com' }),
+        row({ primary: true, emailDomain: 'example.com' }),
+        row({ emailHash: 'b'.repeat(64), emailDomain: 'example.com', emailEnc: 'v1:other@example.com' }),
         row({ emailHash: 'c'.repeat(64), emailDomain: 'x.test' }),
         row({ emailHash: 'd'.repeat(64) }),
       ],
-      'chris@cdaeris.com',
+      'owner@example.com',
       dec,
     )
-    expect(v.map((x) => [x.text, x.full])).toEqual([['chris@cdaeris.com', true], ['other@cdaeris.com', true], ['***@x.test', false], ['Address hidden', false]])
+    expect(v.map((x) => [x.text, x.full])).toEqual([['owner@example.com', true], ['other@example.com', true], ['***@x.test', false], ['Address hidden', false]])
   })
   it('masks a link whose stored address cannot be decrypted', () => {
     const v = describeLinkedEmails([row({ emailDomain: 'x.test', emailEnc: 'v1:bad' })], null, () => { throw new Error('bad') })
