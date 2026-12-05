@@ -7,6 +7,7 @@ import { canAddImage, limitMessage } from '../../../../lib/records'
 import { resolvePlan } from '../../../../lib/plan'
 import { limited } from '../../../../lib/rate-guard'
 import { ImportForm } from './ImportForm'
+import { SignedInAs } from '../../../../components/SignedInAs'
 
 
 
@@ -33,6 +34,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
     <PageMain>
       <BackLink href="/account/avatars">Back to avatars</BackLink>
       <PageHeader title="Import an avatar" intro="Check the image below, then copy it into your own repository." />
+      <SignedInAs did={did} />
       <Notices error={error} />
       {problem && <p role="alert">{problem}</p>}
       {preview && (

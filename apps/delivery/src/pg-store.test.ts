@@ -22,6 +22,7 @@ const migration26 = readFileSync(new URL('../../../db/migrations/0026_organizati
 const migration35 = readFileSync(new URL('../../../db/migrations/0035_api_key_expiry.sql', import.meta.url), 'utf8')
 const migration36 = readFileSync(new URL('../../../db/migrations/0036_license_tier_plus.sql', import.meta.url), 'utf8')
 const migration6 = readFileSync(new URL('../../../db/migrations/0006_email_md5.sql', import.meta.url), 'utf8')
+const migration4 = readFileSync(new URL('../../../db/migrations/0004_verification.sql', import.meta.url), 'utf8')
 const schema =`t_delivery_${process.pid}_${Date.now()}`
 const DID = 'did:plc:alice'
 const HASH = 'a'.repeat(64)
@@ -38,6 +39,7 @@ describe.skipIf(!url)('postgres stores', () => {
     await pool.query(migration)
     await pool.query(migration2)
     await pool.query(migration3)
+    await pool.query(migration4)
     await pool.query(migration6)
     await pool.query(migration7)
     await pool.query(migration14)
@@ -65,6 +67,37 @@ describe.skipIf(!url)('postgres stores', () => {
     await pool.query(`INSERT INTO visibility_rules (did, domain_allowlist, email_lookup_opt_out) VALUES ($1, '{example.com}', true)`, [DID])
     expect(await index.didForEmailHash(HASH)).toBeNull()
     expect((await index.visibility(DID)).domainAllowlist).toEqual(['example.com'])
+  })
+
+  it('searches attested, non-hidden claims by exact account', async () => {
+    const index = new PgIndexStore(pool)
+    const claim = async (did: string, rkey: string, platform: string, uri: string, o: { hidden?: boolean; result?: string; attestedUri?: string | null } = {}) => {
+      await pool.query(`INSERT INTO claims (did, rkey, platform, uri, record) VALUES ($1, $2, $3, $4, $5)`, [did, rkey, platform, uri, JSON.stringify({ platform, uri, ...(o.hidden ? { hidden: true } : {}) })])
+      if (o.result !== 'none') {
+        await pool.query(
+          `INSERT INTO attestations (uri, cid, claim_did, claim_rkey, claim_cid, result, claim_uri) VALUES ($1, 'c', $2, $3, 'cc', $4, $5)`,
+          [`at://svc/att/${did}/${rkey}`, did, rkey, o.result ?? 'verified', o.attestedUri === undefined ? uri : o.attestedUri],
+        )
+      }
+    }
+    await claim('did:plc:s1', 'r1', 'github', 'https://github.com/Search-Me')
+    await claim('did:plc:s2', 'r1', 'github', 'https://github.com/search-me', { hidden: true })
+    await claim('did:plc:s3', 'r1', 'github', 'https://github.com/search-me', { result: 'none' })
+    await claim('did:plc:s4', 'r1', 'github', 'https://github.com/search-me', { result: 'failed' })
+    await claim('did:plc:s5', 'r1', 'github', 'https://github.com/search-me', { attestedUri: 'https://github.com/other' })
+    await claim('did:plc:s6', 'r1', 'x', 'https://x.com/search-me')
+    await claim('did:plc:s7', 'r1', 'youtube', 'https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv')
+    const gh = [{ platform: 'github', uri: 'https://github.com/search-me', ci: true }]
+    expect(await index.searchVerifiedAccounts(gh, 10, 0)).toEqual([{ did: 'did:plc:s1', platform: 'github', uri: 'https://github.com/Search-Me' }])
+    expect(await index.searchVerifiedAccounts([...gh, { platform: 'x', uri: 'https://x.com/search-me', ci: true }], 10, 0)).toHaveLength(2)
+    expect(await index.searchVerifiedAccounts([{ platform: 'github', uri: 'https://github.com/search', ci: true }], 10, 0)).toEqual([])
+    expect(await index.searchVerifiedAccounts([{ platform: 'github', uri: 'https://github.com/search-m%', ci: true }], 10, 0)).toEqual([])
+    expect(await index.searchVerifiedAccounts([{ platform: 'github', uri: 'https://github.com/search-me', ci: false }], 10, 0)).toEqual([])
+    const yt = (id: string) => [{ platform: 'youtube', uri: `https://www.youtube.com/channel/${id}`, ci: false }]
+    expect(await index.searchVerifiedAccounts(yt('UCabcdefghijklmnopqrstuv'), 10, 0)).toHaveLength(1)
+    expect(await index.searchVerifiedAccounts(yt('UCABCDEFGHIJKLMNOPQRSTUV'), 10, 0)).toEqual([])
+    expect(await index.searchVerifiedAccounts([], 10, 0)).toEqual([])
+    expect(await index.searchVerifiedAccounts([...gh, { platform: 'x', uri: 'https://x.com/search-me', ci: true }], 1, 1)).toEqual([{ did: 'did:plc:s6', platform: 'x', uri: 'https://x.com/search-me' }])
   })
 
   it('looks up MD5 hashes only for links that stored one, with the same opt-out', async () => {

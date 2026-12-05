@@ -10,6 +10,7 @@ import { SECTION_IDS } from '../../../lib/profile-limits'
 import { ProfileShare } from '../../../components/ProfileShare'
 import { repoHandle } from '../../../lib/claims-repo'
 import { siteUrl } from '../../../lib/site'
+import { SignedInAs } from '../../../components/SignedInAs'
 
 const DELIVERY_URL = process.env.DELIVERY_URL ?? 'http://localhost:3001'
 const PUBLIC_DELIVERY_URL = process.env.PUBLIC_DELIVERY_URL || DELIVERY_URL
@@ -33,6 +34,7 @@ export default async function ProfilePage() {
   return (
     <PageMain>
       <PageHeader title="Profile" intro="Add public details such as your job title and location. Wallets stay hidden unless you choose to show them." />
+      <SignedInAs did={did} />
       <p>These fields are saved in your repository as com.blueyvatar.profile and are public. Display name and bio stay in your atproto profile.</p>
       <p><Link href="/account#share">{COPY.share.pointer}</Link></p>
       {loadError && <p role="alert" id="profile-load-error">{loadError}</p>}
