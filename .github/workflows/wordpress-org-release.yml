@@ -1,7 +1,7 @@
 name: WordPress.org release
 
 # Builds the WordPress plugin in integrations/wordpress and publishes it to the wordpress.org plugin
-# directory SVN. See docs/integrations/wordpress-org-submission-v1.md.
+# directory SVN. See docs/deploy/wordpress-org-submission-v1.md.
 #
 # - Push a tag named wordpress-v<version> (for example wordpress-v0.1.1) to build and deploy. The version
 #   must match the plugin header "Version" and the readme.txt "Stable tag".

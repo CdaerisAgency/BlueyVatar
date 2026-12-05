@@ -32,3 +32,4 @@ This page is an index. Each topic lives in its own file under `docs/deploy/`. A 
 - [Avatar push permission](deploy/avatar-push-permission-v1.md)
 - [TOKEN_ENCRYPTION_KEY and sign-outs](deploy/token-encryption-key-v1.md)
 - [Load-test fixture resolver (staging only)](deploy/loadtest-fixture-resolver-v1.md)
+- [WordPress.org submission and releases](deploy/wordpress-org-submission-v1.md)

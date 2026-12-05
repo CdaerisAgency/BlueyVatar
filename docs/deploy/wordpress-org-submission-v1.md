@@ -1,6 +1,6 @@
 # WordPress.org submission (v1)
 
-How to list the plugin in `integrations/wordpress` in the wordpress.org plugin directory and release new versions to it. Tracked in issue #202. Install, settings, and how the plugin works are in [wordpress-v1.md](./wordpress-v1.md).
+How to list the plugin in `integrations/wordpress` in the wordpress.org plugin directory and release new versions to it. Tracked in issue #202. Install, settings, and how the plugin works are in [wordpress-v1.md](../integrations/wordpress-v1.md).
 
 The owner submits from their own wordpress.org account. Everything else is in the repository:
 
