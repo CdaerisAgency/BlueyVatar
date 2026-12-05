@@ -1,4 +1,4 @@
-# Profile card embed and oEmbed (v1)
+# Profile card embed and oEmbed (v2)
 
 Reference for issue #288. The card is a 415 by 228 px page you can put in an iframe. The oEmbed endpoint lets tools that support oEmbed (blog editors, chat apps) find it from a profile link. The sizes match the Gravatar card described in the [Gravatar profiles SDK docs](https://docs.gravatar.com/sdk/profiles/).
 
@@ -52,4 +52,6 @@ Accepted URL forms: `/p/{handle}`, `/p/{handle}/card`, and `/p/{handle}.card`. A
 
 ## Framing
 
-The card page sends `Content-Security-Policy: ... frame-ancestors *` and no `X-Frame-Options`, so any site may frame it. No other page or route in the web app sends a framing allowance. The app does not send a framing deny header on other routes today (see the pull request for #288).
+The card page sends `Content-Security-Policy: ... frame-ancestors *` and no `X-Frame-Options`, so any site may frame it. This applies to both URL forms, `/p/{handle}/card` and `/p/{handle}.card`.
+
+Every other page and route in the web app, the oEmbed endpoint included, sends `Content-Security-Policy: frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`, so only BlueyVatar itself may frame it. To show a profile on another site, embed the card.

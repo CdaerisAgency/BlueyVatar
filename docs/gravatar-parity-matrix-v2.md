@@ -50,11 +50,11 @@ Gravatar source for all Gravatar cells in this section: [OpenAPI spec](https://a
 
 | Format | Gravatar | Libravatar | BlueyVatar today |
 | --- | --- | --- | --- |
-| JSON | `.json` suffix, PoCo format, JSONP `callback` ([JSON docs](https://docs.gravatar.com/profiles/json/)) | None published | JSONP skipped on purpose (CORS is open on `/profile/*`). `/profile/{id}.json` and `?format=json` download the public fields; `GET /profile/:id` still returns the full JSON (`apps/delivery/src/app.ts`, `docs/api/exports-and-qr-v4.md`) |
-| Markdown | `.md` suffix ([LLMs guide](https://docs.gravatar.com/guides/llms-txt/)) | None published | `/profile/{id}.md` (`docs/api/exports-and-qr-v4.md`) |
-| vCard | `.vcf` suffix; not all fields included, field list not published ([vCard docs](https://docs.gravatar.com/profiles/vcf-vcard/)) | None published | `/profile/{id}.vcf`, vCard 4.0 (`docs/api/exports-and-qr-v4.md`) |
-| XML | `.xml` ([LLMs guide](https://docs.gravatar.com/guides/llms-txt/)) | None published | `/profile/{id}.xml` and `?format=xml`, built from the same public profile JSON (`docs/api/exports-and-qr-v4.md`) |
-| PHP serialized | `.php` ([LLMs guide](https://docs.gravatar.com/guides/llms-txt/)) | None published | Skipped on purpose: `unserialize()` on third-party data is a known risk (`docs/api/exports-and-qr-v4.md`) |
+| JSON | `.json` suffix, PoCo format, JSONP `callback` ([JSON docs](https://docs.gravatar.com/profiles/json/)) | None published | JSONP skipped on purpose (CORS is open on `/profile/*`). `/profile/{id}.json` and `?format=json` download the public fields; `GET /profile/:id` still returns the full JSON (`apps/delivery/src/app.ts`, `docs/api/exports-and-qr-v5.md`) |
+| Markdown | `.md` suffix ([LLMs guide](https://docs.gravatar.com/guides/llms-txt/)) | None published | `/profile/{id}.md` (`docs/api/exports-and-qr-v5.md`) |
+| vCard | `.vcf` suffix; not all fields included, field list not published ([vCard docs](https://docs.gravatar.com/profiles/vcf-vcard/)) | None published | `/profile/{id}.vcf`, vCard 4.0 (`docs/api/exports-and-qr-v5.md`) |
+| XML | `.xml` ([LLMs guide](https://docs.gravatar.com/guides/llms-txt/)) | None published | `/profile/{id}.xml` and `?format=xml`, built from the same public profile JSON (`docs/api/exports-and-qr-v5.md`) |
+| PHP serialized | `.php` ([LLMs guide](https://docs.gravatar.com/guides/llms-txt/)) | None published | Skipped on purpose: `unserialize()` on third-party data is a known risk (`docs/api/exports-and-qr-v5.md`) |
 | Account data export (owner) | Unknown | Unknown | JSON download at `/account/data/export` (`apps/web/app/account/data/export/route.ts`) |
 
 Note: the OpenAPI spec defines no export endpoints ([OpenAPI](https://api.gravatar.com/v3/openapi)). The suffix formats above are documented on the docs pages cited.
@@ -65,8 +65,8 @@ Note: the OpenAPI spec defines no export endpoints ([OpenAPI](https://api.gravat
 | --- | --- | --- | --- |
 | Profile QR | `https://gravatar.com/{hash}.qr` or `{username}.qr`; also `/qr-code/{sha256_hash}` in the API, PNG ([QR docs](https://docs.gravatar.com/sdk/qr-codes/), [OpenAPI](https://api.gravatar.com/v3/openapi)) | None published | `/qr/{id}.svg` and `.png` (`apps/delivery/src/app.ts`) |
 | Size | `s` or `size`, default 80 | n/a | `s`, default 256, tier clamped (`docs/api/gravatar-differences-v2.md`) |
-| Style | `version=1` standard, `version=3` small dots | n/a | `style=square` (default) or `style=dots`; `version=1` and `version=3` are accepted as aliases. ECC M, or H with a center image, 4 module quiet zone (`packages/core/src/qr-layout.ts`, `docs/api/exports-and-qr-v4.md`) |
-| Center image | `type=user` (avatar), `type=gravatar` (logo), blank for none | n/a | `center=avatar`, `center=logo`, or `none`, with error correction level H (`docs/api/exports-and-qr-v4.md`) |
+| Style | `version=1` standard, `version=3` small dots | n/a | `style=square` (default) or `style=dots`; `version=1` and `version=3` are accepted as aliases. ECC M, or H with a center image, 4 module quiet zone (`packages/core/src/qr-layout.ts`, `docs/api/exports-and-qr-v5.md`) |
+| Center image | `type=user` (avatar), `type=gravatar` (logo), blank for none | n/a | `center=avatar`, `center=logo`, or `none`, with error correction level H (`docs/api/exports-and-qr-v5.md`) |
 | Redirect to a social account | Unknown | n/a | `?to=<platform>` via `/go/:handle/:platform` (`apps/delivery/src/app.ts`) |
 | Encoded content | Link to the profile page only | n/a | Profile URL, or the `/go` redirect URL |
 | Access | Unknown (no tier restriction published on the pages read) | n/a | Every plan, including anonymous callers (`apps/delivery/src/app.ts`) |
