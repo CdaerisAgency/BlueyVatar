@@ -1,4 +1,4 @@
-# BlueyVatar handoff for the local agent (v6)
+# BlueyVatar handoff for the local agent (v7)
 
 Written November 4, 2026, from the cloud session that built phases 1 and 2. The step-by-step commands are in `docs/deploy.md`, and that runbook wins if anything here conflicts with it. This file explains where things stand, what you are expected to do, and the rules the owner has set.
 
@@ -7,11 +7,11 @@ Written November 4, 2026, from the cloud session that built phases 1 and 2. The 
 BlueyVatar (blueyvatar.com) is a Gravatar-style avatar and profile service built on atproto. Avatars and profile data live in each user's own atproto repository. The service adds email lookup, fast image delivery, and paid developer tiers. The full spec is `docs/spec/blueyvatar-product-spec-v13.md`.
 
 - Repository: `CdaerisAgency/BlueyVatar` (the old lowercase URL redirects; set your remote to `https://github.com/CdaerisAgency/BlueyVatar.git`)
-- Do not touch `CdaerisAgency/atlas`. It is a different project.
+- Work only in this repository. Other repositories in the organization are separate projects.
 
 ## 2. Owner's standing rules
 
-1. **PRs:** open every PR as ready for review (not draft). Once both CI jobs, `check` and `docker`, pass, merge it with a merge commit. You don't need to ask first. The owner gave this as a permanent order.
+1. **PRs:** follow `AGENTS.md` and `CONTRIBUTING.md`. Open every PR as a draft and push once when the work is finished. Before you mark it ready, merge the latest `origin/main` into the branch (do not rebase) and run the fast checks. When every required check passes, mark it ready and squash merge it. The `main` ruleset requires linear history, so merge commits into `main` are refused. You don't need to ask first.
 2. **CI** runs on the owner’s on-prem runners through the repository variable `CI_RUNNER` (`runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}`; owner decision, November 8, 2026). The repository is public, and a self-hosted runner on a public repository lets anyone who opens a pull request run code on that machine unless fork pull requests need approval, so keep "Require approval for all outside collaborators" on (<https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions>). `deploy.yml` uses the runner named by `DEPLOY_RUNNER` with no fallback. `live-tap.yml` and `publish-npm.yml` stay on GitHub-hosted runners. The pnpm cache was removed on purpose; leave it out unless the owner asks.
 3. **Writing:** use U.S. English. Never use em-dashes. Avoid "not X, but Y" phrasing.
 4. **Versioning:** put a version number on every new document and on each revision (v1, v2, and so on).
@@ -32,7 +32,7 @@ Everything that could be built without live credentials is merged to `main`. Tha
 | Fly | Nothing created yet. Configs are `fly/web.toml`, `fly/delivery.toml`, `fly/indexer.toml`, `fly/tap.toml` |
 | Cloudflare | Nothing configured yet. The plan is the Free plan: DNS, proxy, cache, one Transform Rule, and Cloudflare for SaaS for custom profile domains |
 | CI deploy | `.github/workflows/deploy.yml` is opt-in. It stays off until the repository variable `FLY_DEPLOY_ENABLED` is `true` and the secret `FLY_API_TOKEN` exists |
-| Pricing | Draft proposal: https://claude.ai/artifact/5YgAzJJ995PfgeEsvL8FxS (issue 67): the owner approved the pricing. Stripe is the payment processor; configure Stripe Tax and invoicing at deploy |
+| Pricing | The owner approved the pricing (issue 67). Stripe is the payment processor; configure Stripe Tax and invoicing at deploy |
 
 ## 4. What you need from this machine
 

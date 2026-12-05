@@ -1,0 +1,2 @@
+### Changed
+- The header image editor on the Profile page now has a drag cropper. A fixed 3 to 1 frame shows exactly what your header will show. Drag the picture, or use the arrow keys, to choose the part to keep, and zoom in with the slider or the plus and minus keys. Move buttons and a reset button do the same. It replaces the top, middle, or bottom choice. Headers you already saved look the same. See `docs/profile-header-and-contact-v3.md`.
