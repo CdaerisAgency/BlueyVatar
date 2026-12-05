@@ -6,13 +6,13 @@ Checked: December 4, 2026, against `origin/main` at `d3470d4`. Issue #292 (part 
 
 | # | Decision | Suggested default |
 | --- | --- | --- |
-| S1 | Key kind for search | Any key kind stays allowed (Free keeps search). Add a per-license window for website keys. |
+| S1 | Key kind for search | Any key kind stays allowed (Free keeps search). Add a per-license window. Accept that a leaked Free website key can still search within its limits. |
 | S2 | Plans | Keyed, all plans (issue default), with S1 limits. |
 | S3 | Metering | Add a `search` meter, shown in usage. Not billed separately yet. Counts toward the plan window as today. |
 | S4 | Price | No separate price now. Revisit when the meter shows real volume. |
 | S5 | Per-key limit | Keep 30 per 60 seconds. |
 | S6 | Per-license limit | 60 per 60 seconds on Free and Plus (Free stays held to its 1,000 per day plan window), 300 per 60 seconds on Business. |
-| S7 | Per-IP limit on keyed search | Add 60 per 60 seconds per IP. |
+| S7 | Per-IP limit on keyed search | Add a per-IP window for website keys only, 30 per 60 seconds. Server keys have none. |
 | S8 | Cross-service lookups (no `service`) | Keep, but each tried platform counts as one unit against S6. |
 | S9 | Index migration | Ship `0047_claims_search_idx.sql` together with the query rewrite in section 6, after `EXPLAIN` on staging. |
 | S10 | Hidden claims leave search immediately? | Yes (already true once the indexer reads the record). Document that the repo copy stays public. |
@@ -48,7 +48,7 @@ PR #390 shipped `GET /verified-accounts/services` and `GET /profiles/search/by-v
 
 ### What is public already
 
-Claim records live in each person's repo, and attestations are written to the service repo (`apps/web/lib/verification-service.ts:19-37`). Both are readable by any atproto client. Anyone who reads the service repo can rebuild the full reverse index (account to DID) without our API, including claims marked `hidden`, because `hidden` only tells our surfaces to omit the claim. Search therefore adds convenience and our server-side rules (hidden profiles, visibility rules, section switches, plan cap) on top of data that is public. Rate limits protect our cost and slow casual scraping. They do not make the data secret.
+Claim records live in each person's repo, and atproto repository contents are public ([atproto repository spec](https://atproto.com/specs/repository)). Attestations go to the service repo only when `SERVICE_REPO_DID` and `SERVICE_APP_PASSWORD` are set; otherwise a local writer is used (`packages/core/src/verification/attestation.ts:79-84`, called from `apps/web/lib/verification-service.ts:19-37`). Whether production has these set is **Unknown** here (I did not read deploy secrets). If it does, anyone who reads the service repo plus the claim records can rebuild the full reverse index (account to DID) without our API, including claims marked `hidden`, because `hidden` only tells our surfaces to omit the claim. Even without it, the claim records alone list every account a person claimed, verified or not. Search therefore adds convenience and our server-side rules (hidden profiles, visibility rules, section switches, plan cap) on top of data that is public. Rate limits protect our cost and slow casual scraping. They do not make the data secret.
 
 ## 3. Key kind (S1, S2)
 
@@ -68,9 +68,10 @@ The issue default was "keyed, all plans". Free accounts can only hold a website 
 - Effort: small (one check, docs, tests). The error code already exists (`apps/delivery/src/errors.ts:9`).
 - Reversibility: full, but loosening later is easier than tightening.
 
-### Option 1C: Any key kind, plus a per-license window and a tighter window for website keys (recommended)
+### Option 1C: Any key kind, plus per-license and per-IP windows (recommended)
 
-- Keep Free access. Add a per-license bucket (section 5) so extra keys do not multiply capacity, and give website keys the lower of the two windows.
+- Keep Free access. Add a per-license bucket (section 5) so extra keys do not multiply capacity, and a per-IP bucket for website keys so one copied key is slowed per machine.
+- Residual risk, accepted under this option: a copied Free website key still allows up to 1,000 searches per day for its license (the Free plan window), spread across IPs. Only 1B removes that path.
 - Effort: small (one more limiter call).
 - Reversibility: full. Limits live in code today and could move to `site_settings` later.
 
@@ -91,7 +92,7 @@ Today a search counts toward the plan window through `entitle()` but writes no u
 
 Gravatar marks its search route experimental and I found no published price for it ([Gravatar OpenAPI](https://api.gravatar.com/v3/openapi)). Pricing is a business decision with no external reference. Suggested default: 4C, not billed separately yet.
 
-If 4C is chosen, its migration can share a number with the index (section 6) or take the next one. Keep them in separate files so either can be reverted.
+If 4C is chosen, its migration takes the next number after the index (0048 if the index takes 0047). Two files cannot share a number (a test in `tools/migrate` fails), and separate files let either be reverted.
 
 ## 5. Rate limits and enumeration (S5 to S8)
 
@@ -112,8 +113,8 @@ There is no per-IP limit on keyed calls. The anonymous per-IP window (`settings.
 Options:
 
 - **5A: Keep per key only (current).** Simple. Paid licenses get 5 or 25 times the capacity by adding keys.
-- **5B: Per-license window (recommended).** One bucket per license so keys do not multiply capacity. Suggested: 60 per 60 seconds on Free and Plus, 300 per 60 seconds on Business, website keys capped at the per-key 30 per 60 seconds.
-- **5C: Per-IP window on keyed search (recommended with 5B).** 60 per 60 seconds per IP. Slows key sharing and leaked keys. Behind Cloudflare the IP comes from `cf-connecting-ip` only when `trustCloudflare` is set (`context.ts:42-45`).
+- **5B: Per-license window (recommended).** One bucket per license so keys do not multiply capacity. Suggested: 60 per 60 seconds on Free and Plus, 300 per 60 seconds on Business.
+- **5C: Per-IP window for website keys (recommended with 5B).** 30 per 60 seconds per IP, website keys only. A server key usually runs from one server IP, so a per-IP limit there would cap a Business server below its license window; server keys get no per-IP limit. Behind Cloudflare the IP comes from `cf-connecting-ip` only when `trustCloudflare` is set (`context.ts:42-45`).
 - **5D: Count each tried platform.** A call without `service` counts as the number of platforms tried. Makes cross-platform probing cost the same as asking each platform separately.
 - **5E: Require `service`.** Simpler than 5D, but less useful, and different from Gravatar where `service` is optional.
 
@@ -183,8 +184,8 @@ If the owner prefers the simplest safe path over Free access, choose 1B (server 
 4. **S4 Price.** Default: no separate price yet; calls count toward the plan window as today.
 5. **S5 Per-key limit.** Default: keep 30 per 60 seconds.
 6. **S6 Per-license limit.** Default: 60 per 60 seconds on Free and Plus (Free stays held to its 1,000 per day plan window), 300 per 60 seconds on Business.
-7. **S7 Per-IP limit for keyed search.** Default: 60 per 60 seconds.
+7. **S7 Per-IP limit for keyed search.** Default: 30 per 60 seconds per IP for website keys only; none for server keys.
 8. **S8 Calls without `service`.** Default: allowed, each tried platform counts as one unit.
 9. **S9 Index.** Default: `0047_claims_search_idx.sql` plus the query rewrite, verified with `EXPLAIN` on staging, with a deploy note in the PR.
 10. **S10 Hidden claims.** Default: removed from search as soon as the indexer reads the change (current behavior). Document that the repo copy stays public.
-11. **S11 Reverse lookup as a feature.** Default: accept, since the data is public in repos and search applies our hidden-profile, visibility, and section rules on top.
+11. **S11 Reverse lookup as a feature.** Default: accept, since claims are public in repos (and attestations too when the service repo is configured), and search applies our hidden-profile, visibility, and section rules on top.
