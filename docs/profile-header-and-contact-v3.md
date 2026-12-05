@@ -1,4 +1,4 @@
-# Profile header image and contact info (v2)
+# Profile header image and contact info (v3)
 
 Issues #289 and #290. Both add optional fields to `com.blueyvatar.profile`, edited on `/account/profile` and shown on `/p/{handle}` and in the profile JSON.
 
