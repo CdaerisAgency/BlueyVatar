@@ -1,0 +1,110 @@
+name: WordPress.org release
+
+# Builds the WordPress plugin in integrations/wordpress and publishes it to the wordpress.org plugin
+# directory SVN. See docs/integrations/wordpress-org-submission-v1.md.
+#
+# - Push a tag named wordpress-v<version> (for example wordpress-v0.1.1) to build and deploy. The version
+#   must match the plugin header "Version" and the readme.txt "Stable tag".
+# - Run it from the Actions tab (workflow_dispatch) to build the zip only, for example for the first
+#   submission. Manual runs never deploy.
+# - The deploy step needs the repository secrets WPORG_SVN_USERNAME and WPORG_SVN_PASSWORD. When they are
+#   missing the job builds the zip, prints a notice, and skips the deploy.
+
+on:
+  push:
+    tags:
+      - 'wordpress-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wordpress-org-release
+  cancel-in-progress: false
+
+env:
+  SLUG: blueyvatar-avatars
+  PLUGIN_DIR: integrations/wordpress
+
+jobs:
+  release:
+    # GitHub-hosted: the deploy action installs Subversion with sudo, and the self-hosted runner behind
+    # vars.CI_RUNNER does not provide the toolchains integrations jobs need (see integrations.yml).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read and check the version
+        id: version
+        run: |
+          header=$(sed -n 's/^[ *]*Version:[[:space:]]*//p' "$PLUGIN_DIR/$SLUG.php" | head -n1 | tr -d '\r')
+          stable=$(sed -n 's/^Stable tag:[[:space:]]*//p' "$PLUGIN_DIR/readme.txt" | head -n1 | tr -d '\r')
+          echo "Plugin header Version: $header"
+          echo "readme.txt Stable tag: $stable"
+          if [ -z "$header" ] || [ "$header" != "$stable" ]; then
+            echo "::error file=$PLUGIN_DIR/readme.txt::Stable tag ($stable) must equal the plugin header Version ($header)."
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag_version="${GITHUB_REF_NAME#wordpress-v}"
+            if [ "$tag_version" != "$header" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match plugin version $header. Tag wordpress-v$header instead."
+              exit 1
+            fi
+          fi
+          echo "version=$header" >> "$GITHUB_OUTPUT"
+
+      # The staged folder is what goes to SVN trunk and into the zip. .distignore lists what stays out
+      # (tests, the directory assets, and the ignore file itself).
+      - name: Stage the plugin
+        run: |
+          mkdir -p "build/$SLUG"
+          rsync -a --exclude-from="$PLUGIN_DIR/.distignore" "$PLUGIN_DIR/" "build/$SLUG/"
+          find "build/$SLUG" -type f | sort
+
+      - name: Lint
+        run: |
+          command -v php >/dev/null || (sudo apt-get update && sudo apt-get install -y php-cli)
+          find "build/$SLUG" -name '*.php' -print0 | xargs -0 -n1 php -l
+          php "$PLUGIN_DIR/tests/test-url.php"
+
+      - name: Build the zip
+        run: |
+          cd build
+          zip -r "$SLUG-${{ steps.version.outputs.version }}.zip" "$SLUG"
+          unzip -l "$SLUG-${{ steps.version.outputs.version }}.zip"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.SLUG }}-${{ steps.version.outputs.version }}
+          path: build/${{ env.SLUG }}-${{ steps.version.outputs.version }}.zip
+          if-no-files-found: error
+
+      - name: Check for SVN credentials
+        id: creds
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          WPORG_SVN_USERNAME: ${{ secrets.WPORG_SVN_USERNAME }}
+          WPORG_SVN_PASSWORD: ${{ secrets.WPORG_SVN_PASSWORD }}
+        run: |
+          if [ -n "$WPORG_SVN_USERNAME" ] && [ -n "$WPORG_SVN_PASSWORD" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::WPORG_SVN_USERNAME or WPORG_SVN_PASSWORD is not set. The zip was built; the wordpress.org deploy was skipped."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # 10up/action-wordpress-plugin-deploy 2.3.0. It copies BUILD_DIR to SVN trunk, ASSETS_DIR to SVN
+      # assets, and tags trunk as VERSION, in one SVN commit. It skips the deploy when the tag already exists.
+      - name: Deploy to wordpress.org
+        if: github.event_name == 'push' && github.ref_type == 'tag' && steps.creds.outputs.present == 'true'
+        uses: 10up/action-wordpress-plugin-deploy@54bd289b8525fd23a5c365ec369185f2966529c2 # 2.3.0
+        env:
+          SVN_USERNAME: ${{ secrets.WPORG_SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.WPORG_SVN_PASSWORD }}
+          SLUG: ${{ env.SLUG }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD_DIR: build/${{ env.SLUG }}
+          ASSETS_DIR: ${{ env.PLUGIN_DIR }}/.wordpress-org
