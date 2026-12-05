@@ -17,6 +17,7 @@ import { createPool, PgAlertLedger, pgLicenseOwner, PgIndexStore, PgLicenseStore
 import { BatchedRateLimiter, BatchedUsageMeter } from './batch.js'
 import { limitedResizer, resizeLimitsFromEnv, sandboxedResizer } from './resize.js'
 import { AtprotoResolver } from './resolver.js'
+import { assertFixtureResolverAllowed, selectResolver } from './fixture-resolver.js'
 import { MemoryIndexStore, type IndexStore } from './store.js'
 import { MemoryUsageMeter, type UsageMeter } from './usage.js'
 
@@ -50,6 +51,8 @@ function stores(): Stores {
   return { pool, index: new PgIndexStore(pool), licenses: new PgLicenseStore(pool), limiter, usage, ledger: new PgAlertLedger(pool) }
 }
 
+// Load-test fixture resolver (issue #149): refuse to start before anything else when it is set outside staging.
+assertFixtureResolverAllowed(process.env)
 const { pool, index, licenses, limiter, usage, ledger } = stores()
 if (pool) { scheduleRateWindowCleanup(pool); scheduleLogRetention(pool) }
 // Usage alerts go to the owner's primary email when a database is configured; otherwise they are logged.
@@ -76,7 +79,10 @@ const app = createApp({
   settings,
   overLimitAsset: pool ? pgOverLimitAsset(pool) : { get: async () => null },
   index,
-  resolver: new AtprotoResolver({ index, adapters: DEFAULT_ADAPTERS, log: (m, meta) => resolverLog(m, meta) }),
+  resolver: selectResolver(process.env, {
+    real: () => new AtprotoResolver({ index, adapters: DEFAULT_ADAPTERS, log: (m, meta) => resolverLog(m, meta) }),
+    index, pool, warn: (msg) => log.warn(msg),
+  }),
   licenses,
   limiter,
   usage,

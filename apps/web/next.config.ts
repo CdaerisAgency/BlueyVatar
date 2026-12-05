@@ -1,5 +1,5 @@
 import type { NextConfig } from 'next'
-import { SESSION_ROUTES } from './lib/chrome'
+import { FRAME_PROTECTED_SOURCE, FRAME_PROTECTION_HEADERS, SESSION_ROUTES } from './lib/chrome'
 
 const config: NextConfig = {
   output: 'standalone',
@@ -12,6 +12,8 @@ const config: NextConfig = {
   },
   async headers() {
     return [
+      // Only this site may frame its pages (clickjacking). The profile card is left out and sends frame-ancestors * itself.
+      { source: FRAME_PROTECTED_SOURCE, headers: [...FRAME_PROTECTION_HEADERS] },
       { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Cache-Control', value: 'no-store' }] },
       // Pages that read the session cookie on the server. Cloudflare and browsers never share them between visitors.
       ...SESSION_ROUTES.map((source) => ({ source, headers: [{ key: 'Cache-Control', value: 'private, no-store' }] })),

@@ -6,7 +6,9 @@ import { liveScheduleDeps } from '../../../../lib/schedule/live'
 import type { Result } from '../../../../lib/effects/flow'
 
 const runAction = actionRunner('/account/avatars/holidays', 'holiday action failed')
-const run = (form: FormData, go: (did: string) => Promise<Result>) => runAction(go, { suffix: form.get('popular') === '1' ? '&popular=1' : '' })
+/** Keeps the page's list toggles across the redirect. */
+const suffix = (form: FormData) => (form.get('popular') === '1' ? '&popular=1' : '') + (form.get('observances') === '1' ? '&observances=1' : '')
+const run = (form: FormData, go: (did: string) => Promise<Result>) => runAction(go, { suffix: suffix(form) })
 
 export async function saveHolidayCountry(form: FormData): Promise<void> {
   await run(form, async (did) => setHolidayCountry(await liveScheduleDeps(did), did, { country: String(form.get('country') ?? ''), region: String(form.get('region') ?? '') }))

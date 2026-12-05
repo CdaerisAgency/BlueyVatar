@@ -18,7 +18,7 @@ describe('rendered docs', () => {
 
   it('has a guide for every docs/integrations markdown file, with the required embed advice', () => {
     const files = readdirSync(new URL('../../../docs/integrations/', import.meta.url)).filter((f) => /-v\d+\.md$/.test(f))
-    const guides = docPages().filter((p) => p.group === 'integrations')
+    const guides = docPages().filter((p) => p.group === 'integrations' && p.slug.startsWith('integrations-'))
     expect(guides.map((g) => g.slug).sort()).toEqual(['discourse', 'forgejo', 'ghost', 'gitea', 'gitlab', 'html', 'redmine', 'wordpress'].map((n) => 'integrations-' + n))
     expect(guides).toHaveLength(files.length)
     for (const slug of ['integrations-html', 'integrations-ghost']) {
@@ -29,6 +29,16 @@ describe('rendered docs', () => {
     expect(docPage('integrations-html')!.html).toContain('SHA-256')
     expect(docPage('integrations-html')!.html).toContain('href="/docs/hashing"')
     expect(docPage('')!.html).not.toContain('integrations-')
+  })
+
+  it('renders the profile card and oEmbed guide from docs/ under Integration guides', () => {
+    const files = readdirSync(new URL('../../../docs/', import.meta.url)).filter((f) => /^profile-card-embed-v\d+\.md$/.test(f))
+    expect(files).toHaveLength(1)
+    const page = docPage('profile-card-embed')!
+    expect(page.group).toBe('integrations')
+    expect(page.title).toBe('Profile card embed and oEmbed')
+    expect(page.headings.map((h) => h.id)).toEqual(['embed-a-card', 'who-may-embed-it', 'oembed', 'framing'])
+    expect(page.html).toContain('/p/{handle}.card')
   })
 
   it('rewrites cross-page .md links to /docs routes', () => {
