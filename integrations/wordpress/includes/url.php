@@ -6,7 +6,7 @@
  * @package blueyvatar-avatars
  */
 
-if ( ! defined( 'ABSPATH' ) && ! defined( 'BLUEYVATAR_TESTING' ) ) {
+if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
