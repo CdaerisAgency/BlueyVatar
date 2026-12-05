@@ -1,0 +1,120 @@
+Make the Gravatar URL configurable with a GRAVATAR_URL setting
+
+Zulip builds Gravatar URLs with the host "https://secure.gravatar.com/avatar/"
+hard-coded in zerver/lib/avatar.py and zerver/lib/realm_icon.py. This patch adds
+a GRAVATAR_URL setting (default unchanged) that holds the URL the MD5 email hash
+is appended to, so a server administrator can use a Gravatar-compatible service.
+
+Prepared against zulip/zulip main at commit a33a3a58753c403ebdc16a9bccdd30c64e17ce90
+(committed 2026-12-05T02:15:27Z). Files read at that commit:
+  zerver/lib/avatar_hash.py, zerver/lib/avatar.py, zerver/lib/realm_icon.py,
+  zproject/default_settings.py, zproject/prod_settings_template.py
+Apply from the root of a Zulip checkout or release tree with: patch -p1 < this-file
+This patch has not been run against Zulip's test suite. Tests are still to be added.
+
+--- a/zerver/lib/avatar_hash.py
++++ b/zerver/lib/avatar_hash.py
+@@ -5,6 +5,18 @@
+ from zerver.models import UserProfile
+ 
+ 
++DEFAULT_GRAVATAR_URL = "https://secure.gravatar.com/avatar/"
++
++
++def gravatar_url_prefix() -> str:
++    """The URL that a Gravatar hash is appended to, always ending in "/"."""
++    return settings.GRAVATAR_URL.rstrip("/") + "/"
++
++
++def uses_default_gravatar_url() -> bool:
++    return gravatar_url_prefix() == DEFAULT_GRAVATAR_URL
++
++
+ def gravatar_hash(email: str) -> str:
+     """Compute the Gravatar hash for an email address."""
+     # Non-ASCII characters aren't permitted by the currently active e-mail
+--- a/zerver/lib/avatar.py
++++ b/zerver/lib/avatar.py
+@@ -8,9 +8,11 @@
+ 
+ from zerver.lib.avatar_hash import (
+     gravatar_hash,
++    gravatar_url_prefix,
+     user_avatar_base_path_from_ids,
+     user_avatar_content_hash,
+     user_avatar_path,
++    uses_default_gravatar_url,
+ )
+ from zerver.lib.thumbnail import DEFAULT_AVATAR_SIZE, MEDIUM_AVATAR_SIZE
+ from zerver.lib.upload import get_avatar_url, write_jdenticon_avatars
+@@ -103,10 +105,14 @@
+     If our client knows how to calculate gravatar hashes, we
+     will return None and let the client compute the gravatar
+     url.
++
++    Clients only know the default Gravatar URL, so this shortcut is
++    skipped when the server administrator has set GRAVATAR_URL.
+     """
+     if (
+         client_gravatar
+         and settings.ENABLE_GRAVATAR
++        and uses_default_gravatar_url()
+         and avatar_source == UserProfile.AVATAR_FROM_GRAVATAR
+     ):
+         return None
+@@ -141,7 +147,7 @@
+     if use_gravatar:
+         gravitar_query_suffix = f"&s={MEDIUM_AVATAR_SIZE}" if medium else ""
+         hash_key = gravatar_hash(email)
+-        return f"https://secure.gravatar.com/avatar/{hash_key}?d=identicon{gravitar_query_suffix}"
++        return f"{gravatar_url_prefix()}{hash_key}?d=identicon{gravitar_query_suffix}"
+     elif settings.DEFAULT_AVATAR_URI is not None:
+         return settings.DEFAULT_AVATAR_URI
+     else:
+--- a/zerver/lib/realm_icon.py
++++ b/zerver/lib/realm_icon.py
+@@ -1,7 +1,7 @@
+ from django.conf import settings
+ from django.contrib.staticfiles.storage import staticfiles_storage
+ 
+-from zerver.lib.avatar_hash import gravatar_hash
++from zerver.lib.avatar_hash import gravatar_hash, gravatar_url_prefix
+ from zerver.lib.upload import get_uploaded_realm_icon_url
+ from zerver.models import Realm
+ 
+@@ -15,7 +15,7 @@
+         return get_uploaded_realm_icon_url(realm.id, realm.icon_version)
+     elif settings.ENABLE_GRAVATAR:
+         hash_key = gravatar_hash(realm.string_id)
+-        return f"https://secure.gravatar.com/avatar/{hash_key}?d=identicon"
++        return f"{gravatar_url_prefix()}{hash_key}?d=identicon"
+     elif settings.DEFAULT_AVATAR_URI is not None:
+         return settings.DEFAULT_AVATAR_URI
+     else:
+--- a/zproject/default_settings.py
++++ b/zproject/default_settings.py
+@@ -257,6 +257,9 @@
+ ENABLE_GRAVATAR = True
+ ## Overrides the above setting for individual realms, by integer ID.
+ GRAVATAR_REALM_OVERRIDE: dict[int, bool] = {}
++## The URL that the MD5 hash of an email address is appended to, for
++## Gravatar-compatible avatar services.
++GRAVATAR_URL = "https://secure.gravatar.com/avatar/"
+ INLINE_IMAGE_PREVIEW = True
+ INLINE_URL_EMBED_PREVIEW = True
+ NAME_CHANGES_DISABLED = False
+--- a/zproject/prod_settings_template.py
++++ b/zproject/prod_settings_template.py
+@@ -951,6 +951,12 @@
+ ## from gravatar.com.
+ # ENABLE_GRAVATAR = True
+ 
++## The URL that the MD5 hash of a user's email address is appended to
++## when ENABLE_GRAVATAR is True. Set this to use a Gravatar-compatible
++## service, such as a self-hosted Libravatar server, instead of
++## gravatar.com. Include the path up to and including "/avatar/".
++# GRAVATAR_URL = "https://secure.gravatar.com/avatar/"
++
+ ## To override the default avatar image if ENABLE_GRAVATAR is False, place your
+ ## custom default avatar image at /home/zulip/local-static/default-avatar.png
+ ## and uncomment the following line.

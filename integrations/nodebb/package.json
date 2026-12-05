@@ -1,0 +1,28 @@
+{
+  "name": "nodebb-plugin-blueyvatar",
+  "version": "0.1.0",
+  "description": "Serves NodeBB user avatars from a BlueyVatar delivery host. The email is hashed on your server with SHA-256 and never appears in a URL.",
+  "main": "library.js",
+  "license": "Apache-2.0",
+  "keywords": [
+    "nodebb",
+    "plugin",
+    "avatar",
+    "blueyvatar"
+  ],
+  "files": [
+    "library.js",
+    "plugin.json",
+    "lib",
+    "public",
+    "templates",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "nbbpm": {
+    "compatibility": "^4.0.0"
+  }
+}

@@ -4,6 +4,7 @@ import { Notices, Section } from '../../../components/Page'
 import { HEADER_PLUS_MESSAGE, isPlus } from '../../../lib/header'
 import { blobUrl, pdsUrl, repoSession, type ProfileRecord } from '../../../lib/repo'
 import RatingFields from '../avatars/RatingFields'
+import HeaderCropper from './HeaderCropper'
 import { removeHeaderImage, uploadHeaderImage } from './headerActions'
 
 /** Header image section of /account/profile (issue #289). Not a Plus user: one upsell line, like the gallery. */
@@ -26,7 +27,7 @@ export default async function HeaderSection({ did, header, error, done }: { did:
   return (
     <Section title="Header image" id="header">
       <p>
-        A header is a wide picture at the top of your public profile. Upload any PNG or JPEG at least 600 by 200 pixels. We crop it to a 3 to 1 shape, shrink it to at most {HEADER_MAX_WIDTH} by {HEADER_MAX_HEIGHT} pixels, remove photo metadata, and keep it under 1 MB. It is saved in your repository and is public there. Uploading a new one replaces the old one.
+        A header is a wide picture at the top of your public profile. Upload any PNG or JPEG at least 600 by 200 pixels. You choose the 3 to 1 part to keep, then we cut it out, shrink it to at most {HEADER_MAX_WIDTH} by {HEADER_MAX_HEIGHT} pixels, remove photo metadata, and keep it under 1 MB. It is saved in your repository and is public there. Only the part you keep is saved, so to change the framing later, upload the picture again. Uploading a new one replaces the old one.
       </p>
       <Notices error={error} done={done} />
       {header && (
@@ -44,17 +45,7 @@ export default async function HeaderSection({ did, header, error, done }: { did:
       )}
       <h3>{header ? 'Replace the header image' : 'Add a header image'}</h3>
       <form action={uploadHeaderImage} encType="multipart/form-data">
-        <label>
-          Image file (PNG or JPEG) <input type="file" name="file" accept="image/png,image/jpeg" required />
-        </label>
-        <label>
-          If the image is taller than 3 to 1, keep the
-          <select name="focus" defaultValue="center">
-            <option value="top">top</option>
-            <option value="center">middle</option>
-            <option value="bottom">bottom</option>
-          </select>
-        </label>
+        <HeaderCropper />
         <label>
           Alt text (required, up to {HEADER_ALT_MAX} characters) <textarea name="alt" maxLength={3000} rows={2} required />
         </label>

@@ -1,0 +1,2 @@
+### Added
+- Flarum and NodeBB plugins in `integrations/flarum/` and `integrations/nodebb/` that serve forum avatars from a BlueyVatar delivery host. Each hashes the member's email with SHA-256 on the forum server, keeps a member's own uploaded avatar unless an admin turns that off, and has admin settings for the delivery base URL and default image style. They are distributed from the repository only and are not on Packagist or npm yet.

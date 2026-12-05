@@ -1,0 +1,14 @@
+{
+  "id": "nodebb-plugin-blueyvatar",
+  "url": "https://github.com/CdaerisAgency/BlueyVatar",
+  "library": "./library.js",
+  "hooks": [
+    { "hook": "static:app.load", "method": "init" },
+    { "hook": "filter:admin.header.build", "method": "addAdminNavigation" },
+    { "hook": "filter:user.getFields", "method": "filterUserFields" }
+  ],
+  "modules": {
+    "../admin/plugins/blueyvatar.js": "public/lib/admin.js"
+  },
+  "templates": "templates"
+}
