@@ -20,7 +20,7 @@
     "@atproto/tap": "0.4.17",
     "@blueyvatar/core": "workspace:*",
     "pg": "8.23.1",
-    "ws": "8.22.1"
+    "ws": "8.23.0"
   },
   "devDependencies": {
     "@types/pg": "8.23.1",
