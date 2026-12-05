@@ -31,17 +31,17 @@ No database column or migration is needed. Delivery reads the profile record fro
 - **Hidden by default.** Each field has its own "Show on my public profile" switch. A field with the switch off, or a value that fails validation, is never output anywhere. A switch on an empty field is refused when saving.
 - **Where each field goes.**
 
-  | Field | HTML page | Profile JSON | JSON and Markdown download | vCard download |
-  | --- | --- | --- | --- | --- |
-  | Email | yes | no | no | `EMAIL` |
-  | Phone | yes | no | no | `TEL;VALUE=uri:tel:+...` |
-  | Contact form | link | `contact.contactFormUrl` | yes | `CONTACT-URI` (RFC 8605) |
-  | Calendar | link | `contact.calendarUrl` | yes | `CALURI` |
+  | Field | HTML page | Profile JSON | JSON and Markdown download | XML download | vCard download |
+  | --- | --- | --- | --- | --- | --- |
+  | Email | yes | no | no | no | `EMAIL` |
+  | Phone | yes | no | no | no | `TEL;VALUE=uri:tel:+...` |
+  | Contact form | link | `contact.contactFormUrl` | yes | `<contactFormUrl>` in `<contact>` | `CONTACT-URI` (RFC 8605) |
+  | Calendar | link | `contact.calendarUrl` | yes | `<calendarUrl>` in `<contact>` | `CALURI` |
 
 - **How the page gets email and phone.** The delivery JSON has no email or phone, so the page reads the profile record from the owner's home server (`apps/web/lib/public-contact.ts`) and keeps only the fields that are switched on. A failed read shows no contact line.
 - **No relay form.** The contact form field is a link to the owner's own form. BlueyVatar does not pass messages on.
 - **Public repository.** An atproto repository is readable by any app. A value saved with its switch off is hidden by BlueyVatar only. The editor and the privacy page say so and suggest leaving a field empty to keep it out of the repository.
-- **XML.** The XML export (issue #296) does not include contact fields yet.
+- **XML.** The XML export (issue #296) carries the same contact fields as the JSON: `<contact>` with `<contactFormUrl>` and `<calendarUrl>` when shown, and no `<contact>` element when neither is. Email and phone are never in it. See [api/exports-and-qr-v5.md](api/exports-and-qr-v5.md).
 
 ## Source
 `packages/core/src/profile-contact.ts`, `packages/core/src/profile-header.ts`, `packages/core/src/profile-export.ts`, `apps/delivery/src/routes/profile.ts`, `apps/delivery/src/routes/img.ts`, `apps/web/app/account/profile/`, `apps/web/app/p/[handle]/page.tsx`.
