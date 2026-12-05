@@ -23,8 +23,34 @@
           "socialLinks": { "type": "array", "maxLength": 10, "description": "Other accounts and sites the person owns, in display order. https only. Self-declared, not verified.", "items": { "type": "ref", "ref": "#socialLink" } },
           "wallets": { "type": "array", "maxLength": 10, "description": "Self-declared wallet addresses. Never verified. An entry shows publicly only when visible is true.", "items": { "type": "ref", "ref": "#wallet" } },
           "hiddenSections": { "type": "array", "maxLength": 6, "description": "Sections kept off the public profile and every export. Known values: links, languages, wallets, interests, gallery, verifiedAccounts. Readers ignore other values. Absent means every section shows.", "items": { "type": "string", "maxLength": 32, "knownValues": ["links", "languages", "wallets", "interests", "gallery", "verifiedAccounts"] } },
+          "headerImage": { "type": "ref", "ref": "#headerImage", "description": "Header image for the top of the public profile. Shown only for plans that include galleries." },
+          "contact": { "type": "ref", "ref": "#contactInfo", "description": "Contact details. Each value shows publicly only when its own Shown flag is true. Records in an atproto repository are public to any client that reads them, so a value kept here with its flag off is hidden by BlueyVatar only." },
           "createdAt": { "type": "string", "format": "datetime" }
         }
+      }
+    },
+    "headerImage": {
+      "type": "object",
+      "description": "A 3:1 header image. The web app crops it to 3:1, scales it to at most 1500 by 500 pixels, removes photo metadata, and checks it before it writes the blob.",
+      "required": ["image", "alt"],
+      "properties": {
+        "image": { "type": "blob", "accept": ["image/png", "image/jpeg"], "maxSize": 1000000 },
+        "alt": { "type": "string", "minLength": 1, "maxGraphemes": 300, "maxLength": 3000, "description": "Text description of the image. Required." },
+        "labels": { "type": "union", "refs": ["com.atproto.label.defs#selfLabels"], "description": "Self-labels, the same rating rules as avatars." },
+        "textColor": { "type": "string", "maxLength": 7, "description": "Hex color of text drawn over the image, set only when it reached a 4.5 to 1 contrast ratio against the lower part of the image at upload. Absent means text goes below the image." }
+      }
+    },
+    "contactInfo": {
+      "type": "object",
+      "properties": {
+        "phone": { "type": "string", "maxLength": 20, "description": "E.164 phone number, such as +15551234567." },
+        "phoneShown": { "type": "boolean", "default": false },
+        "email": { "type": "string", "maxLength": 254, "description": "Email address." },
+        "emailShown": { "type": "boolean", "default": false },
+        "contactFormUrl": { "type": "string", "format": "uri", "maxLength": 2048, "description": "https URL of a contact form." },
+        "contactFormShown": { "type": "boolean", "default": false },
+        "calendarUrl": { "type": "string", "format": "uri", "maxLength": 2048, "description": "https URL of a booking or calendar page." },
+        "calendarShown": { "type": "boolean", "default": false }
       }
     },
     "language": {

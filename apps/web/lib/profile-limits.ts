@@ -25,9 +25,29 @@ export type RowList = 'languages' | 'socialLinks' | 'wallets'
 export const SECTION_IDS = ['links', 'languages', 'wallets', 'interests', 'gallery', 'verifiedAccounts'] as const
 export type SectionId = (typeof SECTION_IDS)[number]
 
+// Contact info (issue #290). Mirrors lexicons/com/blueyvatar/profile.json and packages/core/src/profile-contact.ts (a test keeps them in step).
+export const MAX_PHONE_INPUT_LENGTH = 40
+export const MAX_EMAIL_LENGTH = 254
+export const MAX_CONTACT_URL_LENGTH = 2048
+export const CONTACT_TEXT_FIELDS = ['phone', 'email', 'contactFormUrl', 'calendarUrl'] as const
+export type ContactTextField = (typeof CONTACT_TEXT_FIELDS)[number]
+/** The four values and their own "shown publicly" switches. Every switch starts off. */
+export type ContactValues = Record<ContactTextField, string> & Record<`${'phone' | 'email' | 'contactForm' | 'calendar'}Shown`, boolean>
+export const EMPTY_CONTACT: ContactValues = {
+  phone: '', phoneShown: false, email: '', emailShown: false, contactFormUrl: '', contactFormShown: false, calendarUrl: '', calendarShown: false,
+}
+/** Shown-switch key for each value. */
+export const CONTACT_SHOWN: Record<ContactTextField, keyof ContactValues> = {
+  phone: 'phoneShown', email: 'emailShown', contactFormUrl: 'contactFormShown', calendarUrl: 'calendarShown',
+}
+
+// Header image (issue #289). Mirrors packages/core/src/profile-header.ts (a test keeps them in step).
+export const HEADER_ALT_MAX = 300
+export const HEADER_MAX_BYTES = 1_000_000
+
 export type ProfileField = 'jobTitle' | 'company' | 'location' | 'pronouns' | 'pronunciation' | 'timezone' | 'interests' | 'backgroundColor' | RowList
 /** Row problems use keys like `wallets.2.address`. List-level problems use the list name. */
-export type ProfileErrorKey = ProfileField | `${RowList}.${number}.${string}`
+export type ProfileErrorKey = ProfileField | `${RowList}.${number}.${string}` | `contact.${ContactTextField}`
 export type ProfileErrors = Partial<Record<ProfileErrorKey, string>>
 
 export type ProfileTextField = Exclude<ProfileField, RowList>
@@ -36,6 +56,7 @@ export type ProfileValues = Record<ProfileTextField, string> & {
   languages: LanguageRow[]
   socialLinks: SocialLinkRow[]
   wallets: WalletRow[]
+  contact: ContactValues
   /** Sections the owner hid. Everything else shows. */
   hiddenSections: SectionId[]
 }
