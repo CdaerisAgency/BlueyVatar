@@ -18,6 +18,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "date-holidays": "3.39.2",
     "uqr": "0.1.3"
   }
 }

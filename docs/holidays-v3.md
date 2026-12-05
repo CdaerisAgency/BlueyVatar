@@ -1,6 +1,6 @@
-# Holiday avatars (v2)
+# Holiday avatars (v3)
 
-Issue #220, extended in #218 slice 4 (v2 adds Australia checks and the cultural and religious observances). Page: `/account/avatars/holidays` ("Holiday avatars", linked from the avatar calendar page). Plus plan, like the calendar. Built on the calendar in `docs/calendar-v1.md`.
+Issue #220, extended in #218 slice 4 (v2 added Australia checks and the cultural and religious observances; v3 moves the holiday data into `packages/core` so the indexer can read it). Page: `/account/avatars/holidays` ("Holiday avatars", linked from the avatar calendar page). Plus plan, like the calendar. Built on the calendar in `docs/calendar-v1.md`.
 
 ## How it works
 - **One country, optional region.** The user picks a country (and a state or province where the library lists any). Changing the country removes the picks for country holidays and keeps observance picks; changing the region keeps them all. Choosing no country turns holidays off and removes every pick.
@@ -14,7 +14,7 @@ Issue #220, extended in #218 slice 4 (v2 adds Australia checks and the cultural 
 `date-holidays` types each holiday. Types `public` and `bank` are listed by default. `observance` and `optional` days (Halloween, Mother's Day, Christmas Eve) are labelled "popular" and shown when the user ticks "Also show popular days". School days are never listed. A "substitute day" (a day off moved to a weekday) is not listed: the holiday's own date is used. The id of a holiday is its English name in lowercase with hyphens (`thanksgiving-day`), so a rename in a later library version turns a pick into "no longer on the country list" (the page offers Remove). Lunar and religious dates inside a country list are whatever the library computes; they can differ by a day from local announcements.
 
 ## Cultural and religious observances
-Lunar New Year, Diwali, Eid al-Fitr and Eid al-Adha follow lunar or lunisolar calendars, so no simple rule gives them. They are an opt-in group ("Also show cultural and religious observances" on the page, query `observances=1`), the same for every country, because the people who mark them live everywhere. The group fits the existing model with no schema change: a pick is still `{ id, image, daysBefore, daysAfter }` in the same `holidays` column, and `occurrenceSource` (apps/web/lib/holidays/data.ts) answers observance ids from the tables, so the resolver, `nextOccurrence`, the scheduler tick and pick validation all see them. A country is still required, because `parseHolidaySettings` keeps picks only with a country.
+Lunar New Year, Diwali, Eid al-Fitr and Eid al-Adha follow lunar or lunisolar calendars, so no simple rule gives them. They are an opt-in group ("Also show cultural and religious observances" on the page, query `observances=1`), the same for every country, because the people who mark them live everywhere. The group fits the existing model with no schema change: a pick is still `{ id, image, daysBefore, daysAfter }` in the same `holidays` column, and `occurrenceSource` (packages/core/src/holiday-data.ts) answers observance ids from the tables, so the resolver, `nextOccurrence`, the scheduler tick and pick validation all see them. A country is still required, because `parseHolidaySettings` keeps picks only with a country.
 
 - **Data:** `packages/core/src/observances.ts`, imported by subpath (`@blueyvatar/core/observances`), not through the barrel. One table per observance with its convention, the source URLs and the date they were read. Ids start with `obs-` so they never match a library id (library ids come from English names).
 - **Only checked dates.** A year goes in only when its sources give it. A year outside a table returns nothing, so a pick then does nothing and the page lists it under picks with no date ahead.
@@ -35,7 +35,7 @@ Yearly update: when a source publishes a new year, read it, add the date, update
 The tables are dates we looked up, not copied from the date-holidays data, so the CC BY-SA terms below do not cover them.
 
 ## Australia
-Australia comes from date-holidays like every other country, with all eight states and territories as regions. `apps/web/lib/holidays/data.test.ts` pins it against the official [data.gov.au 2025 list](https://data.gov.au/data/dataset/b1bc6077-dadd-4f61-9f8c-002ab2cdff10) for every jurisdiction and against the 2026 lists of [NSW](https://www.nsw.gov.au/about-nsw/public-holidays) and [Queensland](https://www.qld.gov.au/recreation/travel/holidays/public). Every statewide day matches. Known differences, left as the library has them:
+Australia comes from date-holidays like every other country, with all eight states and territories as regions. `packages/core/src/holiday-data.test.ts` pins it against the official [data.gov.au 2025 list](https://data.gov.au/data/dataset/b1bc6077-dadd-4f61-9f8c-002ab2cdff10) for every jurisdiction and against the 2026 lists of [NSW](https://www.nsw.gov.au/about-nsw/public-holidays) and [Queensland](https://www.qld.gov.au/recreation/travel/holidays/public). Every statewide day matches. Known differences, left as the library has them:
 - Local days are missing: Northern Territory show days and the Brisbane-only Royal Queensland Show.
 - With no region chosen, the library lists Easter Saturday and Easter Sunday as national, but they are not public holidays in every state (Tasmania has neither, Western Australia has only Easter Sunday). Pick a state for exact days.
 - Tasmania's Easter Tuesday (public service only) is typed optional, so it shows as popular.
@@ -46,7 +46,7 @@ Australia comes from date-holidays like every other country, with all eight stat
 When more than one pick applies on a local date: a holiday whose own span contains the date wins, then the closest span, then an upcoming holiday over one just past, then the pick that comes first in the list. Occurrences are read for the year before, the year of, and the year after, so a window can cross New Year. Code: `resolveHoliday`.
 
 ## Data source, license and attribution
-Holiday data comes from the [`date-holidays`](https://github.com/commenthol/date-holidays) npm package, pinned to exactly 3.39.2 in `apps/web/package.json`. npm lists its license as `(ISC AND CC-BY-SA-4.0)`. From its LICENSE file (read at that version):
+Holiday data comes from the [`date-holidays`](https://github.com/commenthol/date-holidays) npm package, pinned to exactly 3.39.2 in `packages/core/package.json`. npm lists its license as `(ISC AND CC-BY-SA-4.0)`. From its LICENSE file (read at that version):
 
 - The data in `holidays.yaml` "is available under CC BY-SA 4.0 ... as the data obtained relies on wikipedia articles. The required attribution can be found inside the file."
 - All other code is Copyright (c) 2015 commenthol under ISC. The ISC notice must stay with copies of the code, which it does as the package ships its LICENSE.

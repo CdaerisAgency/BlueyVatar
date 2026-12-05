@@ -1,6 +1,6 @@
-# Warming the next scheduled avatar
+# Warming the next scheduled avatar (v2)
 
-Part of issue #218 ("Flip burst"). When a scheduled change makes another image the default (an avatar calendar entry starts or ends, or out-of-office ends), the indexer warms that image's signed `/img` URLs a few minutes before the change, so the first viewers after the flip do not each pay a resize. It uses the same warmer, sizes, formats, and caps as [CDN cache warming](cdn-warming-v1.md).
+Part of issue #218 ("Flip burst"). When a scheduled change makes another image the default (an avatar calendar entry starts or ends, or out-of-office ends), the indexer warms that image's signed `/img` URLs a few minutes before the change, so the first viewers after the flip do not each pay a resize. v2: holiday days are warmed too, now that the holiday data is in `packages/core`. It uses the same warmer, sizes, formats, and caps as [CDN cache warming](cdn-warming-v1.md).
 
 ## How much it adds
 
@@ -8,14 +8,17 @@ The flip itself writes the new default image record, and the indexer already war
 
 ## What it warms
 
-- **Avatar calendar** (`avatar_schedule.next_change_at`): the image the calendar tick will make the default, worked out with the same rules as `tickSchedule` in `apps/web/lib/schedule/flow.ts` (date entry, then weekly entry, or the previous default when no entry applies).
+- **Avatar calendar** (`avatar_schedule.next_change_at`): the image the calendar tick will make the default, worked out with the same rules as `tickSchedule` and `holidayHook` in `apps/web/lib/schedule/flow.ts` (date entry, then a picked holiday, then weekly entry, or the previous default when no entry applies). Holiday dates come from `@blueyvatar/core/holiday-data`, the same module the web app reads (see [Holiday avatars](../holidays-v3.md)). One difference from the tick: the tick applies entries only for Plus accounts and this job does not check the plan, so an account that left Plus can get one warm it does not need.
 - **Out-of-office ending** (`avatar_effects`, state `active`, `away_end_at`): the previous default that comes back.
 
 ## What it skips
 
 - Flips onto an image that does not exist yet. Out-of-office switch-on and a calendar flip while a frame or filter look is in force both render a new image at flip time, so there is nothing to warm in advance. That image is warmed when the indexer sees the new record, as for any upload.
-- A calendar day that a picked holiday could decide, unless a date entry for that day wins. The holiday dates come from a library that only `apps/web` has.
 - Accounts with an inactive repository, a hidden profile, an active moderation label, or an app push turned on (the push purges and re-warms the account's images anyway), and images that are blocked.
+
+## Memory
+
+The indexer now loads the holiday data set (the pinned `date-holidays` library) when it starts. Measured locally: about 0.35 seconds and about 33 MB more resident memory, paid at startup even when `WARM_NEXT_LOOK` is `off`. The first lookup for a country and year takes about 10 to 40 ms and is cached. Check the indexer's memory on Fly after the deploy.
 
 ## Timing
 

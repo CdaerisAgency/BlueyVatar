@@ -2,7 +2,7 @@ import { applyFrame } from '../effects/flow'
 import { liveDeps as effectsDeps } from '../effects/live'
 import { getEffectsStore } from '../effects/store'
 import type { ScheduleDeps } from './flow'
-import { liveHolidayData } from '../holidays/data'
+import { liveHolidayData } from '@blueyvatar/core/holiday-data'
 import { getScheduleStore } from './store'
 
 /** Real dependencies for one account. Throws RepoError when the stored sign-in is gone. */

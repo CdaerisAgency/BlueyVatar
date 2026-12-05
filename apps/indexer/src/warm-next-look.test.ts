@@ -101,10 +101,13 @@ describe('predictCalendar', () => {
   it('skips when out-of-office is still on at the flip', () => {
     expect(predictCalendar(calRow({ away_state: 'active', away_end_at: new Date('2026-12-06T00:00:00Z') }))).toBeNull()
   })
-  it('skips days a picked holiday could decide, unless a date entry wins', () => {
+  it('predicts the weekly entry on a day no picked holiday covers', () => {
     const holidays = { country: 'US', region: '', picks: [{ id: 'christmas-day', image: 'sat', daysBefore: 0, daysAfter: 0 }] }
-    expect(predictCalendar(calRow({ holidays }))).toBeNull()
-    expect(predictCalendar(calRow({ holidays, schedule: { dates: [{ date: '2026-12-05', image: 'main2' }], weekly: [] }, rkeys: ['main', 'main2'] }))).toBe('main2')
+    expect(predictCalendar(calRow({ holidays }))).toBe('sat')
+  })
+  it('predicts the weekly entry when the holiday data has no occurrences for the pick', () => {
+    const holidays = { country: 'US', region: '', picks: [{ id: 'not-a-holiday', image: 'xmas', daysBefore: 14, daysAfter: 14 }] }
+    expect(predictCalendar(calRow({ holidays, rkeys: ['main', 'sat', 'xmas'] }))).toBe('sat')
   })
   it('skips an entry whose image is gone or is a render', () => {
     expect(predictCalendar(calRow({ rkeys: ['main'] }))).toBeNull()
@@ -118,6 +121,67 @@ describe('predictCalendar', () => {
   })
   it('skips an invalid time zone', () => {
     expect(predictCalendar(calRow({ timezone: 'Not/AZone' }))).toBeNull()
+  })
+})
+
+/** 2026-12-25 (US Christmas Day) is a Friday. Holiday dates come from the real data in @blueyvatar/core/holiday-data. */
+describe('predictCalendar with holiday picks', () => {
+  const XMAS = new Date('2026-12-25T00:00:00Z')
+  const pick = (over: Partial<{ id: string; image: string; daysBefore: number; daysAfter: number }> = {}) =>
+    ({ id: 'christmas-day', image: 'xmas', daysBefore: 0, daysAfter: 0, ...over })
+  const hol = (...picks: ReturnType<typeof pick>[]) => ({ country: 'US', region: '', picks })
+  const xRow = (over: Partial<CalendarRow> = {}) => calRow({ next_change_at: XMAS, holidays: hol(pick()), rkeys: ['main', 'sat', 'xmas'], ...over })
+
+  it('predicts the picked holiday image on the holiday', () => {
+    expect(predictCalendar(xRow())).toBe('xmas')
+  })
+  it('a holiday outranks a weekly entry, and a date entry outranks a holiday', () => {
+    const weekly = { dates: [], weekly: [{ weekday: 5, image: 'fri' }] }
+    expect(predictCalendar(xRow({ schedule: weekly, rkeys: ['main', 'fri', 'xmas'] }))).toBe('xmas')
+    const dated = { dates: [{ date: '2026-12-25', image: 'main2' }], weekly: [] }
+    expect(predictCalendar(xRow({ schedule: dated, rkeys: ['main', 'main2', 'xmas'] }))).toBe('main2')
+  })
+  it('covers the days before and after, and not one day more', () => {
+    const holidays = hol(pick({ daysBefore: 2, daysAfter: 1 }))
+    const schedule = { dates: [], weekly: [{ weekday: 2, image: 'tue' }, { weekday: 6, image: 'sat' }] }
+    const at = (d: string) => predictCalendar(xRow({ holidays, schedule, next_change_at: new Date(`${d}T00:00:00Z`), rkeys: ['main', 'tue', 'sat', 'xmas'] }))
+    expect(at('2026-12-22')).toBe('tue')
+    expect(at('2026-12-23')).toBe('xmas')
+    expect(at('2026-12-26')).toBe('xmas')
+    // 2026-12-27 is a Sunday with no weekly entry and nothing applied: no change.
+    expect(at('2026-12-27')).toBeNull()
+  })
+  it('uses the owner time zone for the holiday date', () => {
+    // 2026-12-25T05:00Z is local midnight in New York; 2026-12-25T00:00Z is still Christmas Eve there.
+    expect(predictCalendar(xRow({ timezone: 'America/New_York', next_change_at: new Date('2026-12-25T05:00:00Z') }))).toBe('xmas')
+    expect(predictCalendar(xRow({ timezone: 'America/New_York' }))).toBeNull()
+    // 2026-12-24T11:00Z is already midnight on the 25th in Auckland (UTC+13).
+    expect(predictCalendar(xRow({ timezone: 'Pacific/Auckland', next_change_at: new Date('2026-12-24T11:00:00Z') }))).toBe('xmas')
+  })
+  it('resolves observance picks from the core tables', () => {
+    // Diwali 2026 is 2026-11-08 in packages/core/src/observances.ts.
+    const holidays = hol(pick({ id: 'obs-diwali', image: 'lamp' }))
+    expect(predictCalendar(xRow({ holidays, next_change_at: new Date('2026-11-08T00:00:00Z'), rkeys: ['main', 'lamp'] }))).toBe('lamp')
+  })
+  it('skips a holiday whose image is gone or is a render, as the tick does (no fall-through to the weekly entry)', () => {
+    const schedule = { dates: [], weekly: [{ weekday: 5, image: 'fri' }] }
+    expect(predictCalendar(xRow({ schedule, rkeys: ['main', 'fri'] }))).toBeNull()
+    expect(predictCalendar(xRow({ schedule, away_image_rkey: 'xmas', rkeys: ['main', 'fri', 'xmas'] }))).toBeNull()
+  })
+  it('ignores picks without a country', () => {
+    const schedule = { dates: [], weekly: [{ weekday: 5, image: 'fri' }] }
+    expect(predictCalendar(xRow({ schedule, holidays: { country: '', region: '', picks: [pick()] }, rkeys: ['main', 'fri', 'xmas'] }))).toBe('fri')
+  })
+  it('predicts the restore of the previous default when the holiday ends', () => {
+    const restore = { applied_image: 'xmas', applied_default: 'xmas', default_rkey: 'xmas', prev_default: 'main', rkeys: ['main', 'xmas'] }
+    // 2026-12-27 is a Sunday: no weekly entry, the holiday is over.
+    expect(predictCalendar(xRow({ ...restore, schedule: { dates: [], weekly: [] }, next_change_at: new Date('2026-12-27T00:00:00Z') }))).toBe('main')
+  })
+  it('reads the holiday data it is given', () => {
+    const occurrences = vi.fn(() => (id: string, year: number) => (id === 'fake' && year === 2026 ? [{ start: '2026-12-05', days: 1 }] : []))
+    const holidays = { country: 'GB', region: 'ENG', picks: [pick({ id: 'fake' })] }
+    expect(predictCalendar(calRow({ holidays, rkeys: ['main', 'sat', 'xmas'] }), { occurrences })).toBe('xmas')
+    expect(occurrences).toHaveBeenCalledWith('GB', 'ENG')
   })
 })
 

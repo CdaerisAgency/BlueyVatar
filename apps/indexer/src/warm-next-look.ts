@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type pg from 'pg'
-import { activeEntryForDate, isValidTimeZone, localDate, parseHolidaySettings, parseSchedule } from '@blueyvatar/core'
+import { activeEntryForDate, holidayLookup, isValidTimeZone, localDate, parseHolidaySettings, parseSchedule } from '@blueyvatar/core'
+import { liveHolidayData } from '@blueyvatar/core/holiday-data'
 import { log } from './obs.js'
 import { job as defineJob, type JobDef } from './jobs/schedule.js'
 
@@ -13,9 +14,9 @@ import { job as defineJob, type JobDef } from './jobs/schedule.js'
  * (WARM_SIZES x WARM_FORMATS) through the same CacheWarmer that warms uploads, a few minutes before the flip.
  *
  * Only flips onto an image that already exists can be warmed. Skipped, because the image is rendered at flip time:
- * out-of-office switch-on, and a calendar flip while a frame or filter look is in force. Also skipped: a calendar day
- * that could fall on a picked holiday (the holiday data is in apps/web only), accounts whose new default is pushed to
- * another app (the push purges and re-warms anyway), and hidden, inactive, labeled or blocked accounts and images.
+ * out-of-office switch-on, and a calendar flip while a frame or filter look is in force. Also skipped: accounts whose
+ * new default is pushed to another app (the push purges and re-warms anyway), and hidden, inactive, labeled or blocked
+ * accounts and images. Holiday picks are resolved with the same data as the web app (@blueyvatar/core/holiday-data).
  *
  * Each account warms at `flip - lead + jitter`, where jitter is 0 to 300 seconds from a hash of the DID, so accounts
  * that flip at the same local midnight do not all warm in the same second. A warm is done once per (DID, flip, CID).
@@ -128,23 +129,27 @@ export interface CalendarRow {
   rkeys: string[] | null
 }
 
+/** The holiday data predictCalendar reads (ScheduleDeps.holidays in the web app). Tests can pass a fake. */
+export type HolidayOccurrences = Pick<typeof liveHolidayData, 'occurrences'>
+
 /**
- * The image the calendar tick will make the default at `next_change_at`, mirroring tickSchedule in
- * apps/web/lib/schedule/flow.ts. Null when nothing will change or the new default cannot be known in advance.
+ * The image the calendar tick will make the default at `next_change_at`, mirroring tickSchedule and holidayHook in
+ * apps/web/lib/schedule/flow.ts: a date entry, then a picked holiday, then a weekly entry. Null when nothing will
+ * change or the new default cannot be known in advance.
  */
-export function predictCalendar(row: CalendarRow): string | null {
+export function predictCalendar(row: CalendarRow, holidayData: HolidayOccurrences = liveHolidayData): string | null {
   const at = row.next_change_at
   if (!isValidTimeZone(row.timezone)) return null
   // Out-of-office still on at the flip: the tick waits.
   if (row.away_state === 'active' && row.away_end_at && row.away_end_at > at) return null
   const date = localDate(at, row.timezone)
   const schedule = parseSchedule(row.schedule)
-  const hasDateEntry = schedule.dates.some((d) => d.date === date)
-  // A date entry outranks a holiday; without one, a picked holiday might apply and its dates are not known here.
-  if (!hasDateEntry && parseHolidaySettings(row.holidays).picks.length > 0) return null
+  // Same hook as holidayHook in the web app: none without a country or picks.
+  const h = parseHolidaySettings(row.holidays)
+  const holiday = h.country && h.picks.length > 0 ? holidayLookup(h, holidayData.occurrences(h.country, h.region)) : undefined
   const rkeys = new Set(row.rkeys ?? [])
   const isRender = (k: string) => k === row.frame_image_rkey || k === row.away_image_rkey
-  const entry = activeEntryForDate(schedule, date)
+  const entry = activeEntryForDate(schedule, date, { holiday })
   const desired = entry && rkeys.has(entry.image) && !isRender(entry.image) ? entry.image : null
   if (desired === row.applied_image) return null
   if (desired) {

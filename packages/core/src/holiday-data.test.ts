@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { activeEntry, holidayLookup, resolveHoliday } from '@blueyvatar/core'
-import { countryNames, hasCountry, hasRegion, holidayId, holidaysOf, nextOccurrence, observancesOf, occurrenceSource, regionsOf } from './data'
+import { activeEntry } from './schedule.js'
+import { holidayLookup, resolveHoliday } from './holidays.js'
+import { countryNames, hasCountry, hasRegion, holidayId, holidaysOf, nextOccurrence, observancesOf, occurrenceSource, regionsOf } from './holiday-data.js'
 
 describe('holiday data from date-holidays', () => {
   it('lists countries and regions', () => {
