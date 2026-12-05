@@ -21,10 +21,14 @@ concurrency:
 # Shared setup (per-job pnpm home and store, Node, install, lexicon types, library builds) lives in
 # .github/actions/setup so a version bump or a new library package is one edit.
 
+# Runners: jobs run on the runners named by the repository variable CI_RUNNER, or on GitHub-hosted runners
+# when it is unset. A pull request from a fork always runs on GitHub-hosted runners, so code from outside
+# the repository never runs on the owner's machines. Job names stay the same, so required checks still apply.
+
 jobs:
   check:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     services:
       postgres:
@@ -73,7 +77,7 @@ jobs:
   # PHP lint and unit test for the WordPress plugin in integrations/wordpress.
   wordpress-plugin:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
@@ -90,7 +94,7 @@ jobs:
   # Warns (never fails) when a pull request touches apps/ without a changelog fragment.
   changelog:
     if: github.event_name == 'pull_request' && !github.event.pull_request.draft
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
@@ -106,7 +110,7 @@ jobs:
 
   docker:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -118,7 +122,7 @@ jobs:
   # services are called. Runs beside `check`, so it does not lengthen it.
   e2e:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     services:
       postgres:

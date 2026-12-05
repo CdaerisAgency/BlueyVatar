@@ -81,10 +81,14 @@ Add a new numbered file to `db/migrations`. The runner applies files in filename
 
 ## Pull requests
 
-- Branch from `main` and open the PR against `main`.
+- Branch from `main` and open the PR against `main`. Keep each PR to what its issue needs.
+- Open the PR as a draft. Draft PRs do not run CI. Mark it ready for review when the work is finished, so CI runs once.
+- Run the typecheck and the tests for the files you changed before you push.
 - CI must pass (typecheck, tests, web build, browser tests, Docker build).
-- Use merge commits. Do not rebase. If `main` moves, merge `origin/main` into your branch.
-- Put `Closes #N` in the PR description for the issue it finishes, or `Refs #N` when it only contributes.
+- `main` requires a linear history, so PRs are squash merged. If `main` moves, merge `origin/main` into your branch. Do not rewrite history on a shared branch.
+- Put `Closes #N` in the PR description for the issue it finishes, or `Part of #N` when it only contributes.
+- When you revise a document under `docs/`, add or increment its version suffix (`-v1`, `-v2`) and update links to the old name in the same PR.
+- PRs from forks need approval from a maintainer before CI runs, and their jobs run on GitHub-hosted runners.
 - Write U.S. English and do not use em-dashes.
 - Never commit secrets or a filled-in `.env`.
 
