@@ -1,0 +1,7 @@
+services:
+    cdaeris.blueyvatar.listener:
+        class: cdaeris\blueyvatar\event\listener
+        arguments:
+            - '@config'
+        tags:
+            - { name: event.listener }

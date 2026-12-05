@@ -1,0 +1,86 @@
+<?php
+/**
+ * Pure helpers for building BlueyVatar avatar URLs. No phpBB classes or functions are used, so the
+ * PHPUnit test (tests/url_builder_test.php) can load this file on its own. It mirrors
+ * integrations/wordpress/includes/url.php and docs/api/hashing-v1.md.
+ *
+ * @package cdaeris/blueyvatar
+ * @license Apache-2.0
+ */
+
+namespace cdaeris\blueyvatar\core;
+
+class url_builder
+{
+	const DEFAULT_BASE_URL = 'https://img.blueyvatar.com';
+	const DEFAULT_STYLE = 'identicon';
+	const MAX_SIZE = 2048;
+	const STYLES = ['404', 'mp', 'identicon', 'monsterid', 'wavatar', 'retro', 'robohash', 'pagan', 'initials', 'blank'];
+
+	/**
+	 * Trim and lowercase an email the same way the API and @blueyvatar/avatar do.
+	 */
+	public static function normalize_email(string $email): string
+	{
+		$trimmed = preg_replace('/^\s+|\s+$/u', '', $email);
+		if ($trimmed === null)
+		{
+			$trimmed = trim($email);
+		}
+		return function_exists('mb_strtolower') ? mb_strtolower($trimmed, 'UTF-8') : strtolower($trimmed);
+	}
+
+	/**
+	 * SHA-256 of the normalized email as 64 lowercase hex characters. The raw email never leaves this method.
+	 */
+	public static function email_hash(string $email): string
+	{
+		return hash('sha256', self::normalize_email($email));
+	}
+
+	/**
+	 * True for an absolute https URL with a host and no query, fragment, or credentials.
+	 */
+	public static function is_valid_base_url(string $base_url): bool
+	{
+		$parts = parse_url(trim($base_url));
+		if ($parts === false || !isset($parts['scheme'], $parts['host']))
+		{
+			return false;
+		}
+		return strtolower($parts['scheme']) === 'https'
+			&& !isset($parts['query'], $parts['fragment'], $parts['user'], $parts['pass']);
+	}
+
+	/**
+	 * Build the avatar URL for a hash. Values outside the allowed lists are dropped, never sent.
+	 *
+	 * @param string $base_url Delivery origin, for example https://img.blueyvatar.com.
+	 * @param string $hash     64 hex characters from email_hash().
+	 * @param array  $opts     size (int), style (string).
+	 * @throws \InvalidArgumentException when the hash or base URL is invalid.
+	 */
+	public static function avatar_url(string $base_url, string $hash, array $opts = []): string
+	{
+		if (preg_match('/^[0-9a-f]{64}$/', $hash) !== 1)
+		{
+			throw new \InvalidArgumentException('hash must be 64 lowercase hex characters');
+		}
+		if (!self::is_valid_base_url($base_url))
+		{
+			throw new \InvalidArgumentException('base URL must be an absolute https URL');
+		}
+		$query = [];
+		$size = isset($opts['size']) ? (int) $opts['size'] : 0;
+		if ($size >= 1)
+		{
+			$query['s'] = min($size, self::MAX_SIZE);
+		}
+		if (isset($opts['style']) && in_array($opts['style'], self::STYLES, true))
+		{
+			$query['d'] = $opts['style'];
+		}
+		$url = rtrim(trim($base_url), '/') . '/avatar/' . $hash;
+		return $query ? $url . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : $url;
+	}
+}
