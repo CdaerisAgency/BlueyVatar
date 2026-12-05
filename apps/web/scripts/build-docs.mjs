@@ -10,7 +10,7 @@ const integrationsDir = `${root}docs/integrations/`
 const out = fileURLToPath(new URL('../lib/docs.generated.ts', import.meta.url))
 
 const INTEGRATIONS = ['html', 'wordpress', 'ghost', 'discourse', 'gitlab', 'gitea', 'forgejo', 'redmine']
-const ORDER = ['README', 'examples', 'hashing', 'json-mode', 'format-quality', 'cache-ttl', 'exports-and-qr', 'usage', 'gravatar-differences', 'errors']
+const ORDER = ['README', 'examples', 'hashing', 'json-mode', 'format-quality', 'cache-ttl', 'exports-and-qr', 'verified-account-search', 'usage', 'gravatar-differences', 'errors']
 const slugOf = (file) => file.replace(/-v\d+\.md$/, '')
 const urlOf = (slug) => (slug === 'README' ? '/docs' : `/docs/${slug}`)
 
@@ -62,14 +62,14 @@ export function build() {
       const md = readFileSync(`${dir}${f}`, 'utf8')
       const title = /^# (.+)$/m.exec(md)?.[1] ?? key
       const { html, headings } = render(key, md)
-      return { group: 'api', slug: key === 'README' ? '' : key, title: key === 'README' ? 'API reference' : title.replace(/ \(v1\)$/, ''), html, headings }
+      return { group: 'api', slug: key === 'README' ? '' : key, title: key === 'README' ? 'API reference' : title.replace(/ \(v\d+\)$/, ''), html, headings }
     })
     .sort((a, b) => ORDER.indexOf(a.slug || 'README') - ORDER.indexOf(b.slug || 'README'))
   const guides = INTEGRATIONS.map((name) => {
     const md = readFileSync(`${integrationsDir}${name}-v1.md`, 'utf8')
     const { html, headings } = render(`integrations-${name}`, md)
     const title = /^# (.+)$/m.exec(md)?.[1] ?? name
-    return { slug: `integrations-${name}`, title: title.replace(/ \(v1\)$/, ''), html, headings, group: 'integrations' }
+    return { slug: `integrations-${name}`, title: title.replace(/ \(v\d+\)$/, ''), html, headings, group: 'integrations' }
   })
   const extra = readdirSync(integrationsDir).filter((f) => /-v\d+\.md$/.test(f) && !INTEGRATIONS.includes(slugOf(f)))
   if (extra.length) throw new Error(`docs/integrations page missing from INTEGRATIONS in build-docs.mjs: ${extra.join(', ')}`)

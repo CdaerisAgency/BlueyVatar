@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import {
-  QR_CENTER_OPTIONS, QrOptionError, qrLayout, qrSvgForLayout, type CenterImage, type QrCenter, type QrLayout, CANONICAL_QUALITY, ParamError, parseAvatarParams, parseIdentifier, pickCandidate, qrSvg, type AvatarParams,
+  QR_CENTER_OPTIONS, QR_STYLES, QrOptionError, type QrStyle, qrLayout, qrSvgForLayout, type CenterImage, type QrCenter, type QrLayout, CANONICAL_QUALITY, ParamError, parseAvatarParams, parseIdentifier, pickCandidate, qrSvg, type AvatarParams,
 } from '@blueyvatar/core'
 import type { Hono } from 'hono'
 import { gateProfile, type Ctx } from '../context.js'
@@ -14,6 +14,9 @@ import { labelBlocksBlob } from '../label-block.js'
 const QR_DEFAULT_SIZE = 256
 
 const PLATFORM_SLUG = /^[a-z0-9-]+$/
+
+/** Gravatar's `version` values for the QR style (issue #293): 1 is standard, 3 is small dots. */
+const GRAVATAR_VERSION_STYLES: Record<string, QrStyle> = { '1': 'square', '3': 'dots' }
 
 /** The site's circle logo, read once. apps/web/public/logo.jpg sits three levels up from both src/routes/ and dist/routes/. */
 let logoFile: Promise<Uint8Array | null> | undefined
@@ -64,7 +67,7 @@ export function mountQr(app: Hono, ctx: Ctx): void {
 
   // QR code for the profile URL. Available on every plan (issue #242). The response depends on the
   // caller's rate window, so it is private to the browser, like the redirects.
-  // Options: s (size), center=none|logo|avatar, quiet (quiet zone in modules), to (a verified platform).
+  // Options: s (size), center=none|logo|avatar, quiet (quiet zone in modules), style=square|dots (or Gravatar version=1|3), to (a verified platform).
   app.get('/qr/:file', async (c) => {
     const e = await entitle(c)
     if (!e.ok) return fail(c, e.status, e.code, e.message)
@@ -91,6 +94,14 @@ export function mountQr(app: Hono, ctx: Ctx): void {
     if (!(QR_CENTER_OPTIONS as readonly string[]).includes(center)) return fail(c, 400, 'invalid_qr_option', 'center must be none, logo, or avatar')
     const quietRaw = c.req.query('quiet')
     if (quietRaw !== undefined && !/^\d{1,2}$/.test(quietRaw)) return fail(c, 400, 'invalid_qr_option', 'quiet must be a whole number of modules')
+    // style=square|dots. Gravatar's version=1 (standard) and version=3 (small dots) are aliases.
+    const styleRaw = c.req.query('style')?.toLowerCase()
+    const versionRaw = c.req.query('version')
+    if (styleRaw !== undefined && !(QR_STYLES as readonly string[]).includes(styleRaw)) return fail(c, 400, 'invalid_qr_option', 'style must be square or dots')
+    if (versionRaw !== undefined && !Object.hasOwn(GRAVATAR_VERSION_STYLES, versionRaw)) return fail(c, 400, 'invalid_qr_option', 'version must be 1 (square) or 3 (dots)')
+    const versionStyle = versionRaw === undefined ? undefined : GRAVATAR_VERSION_STYLES[versionRaw]
+    if (styleRaw !== undefined && versionStyle !== undefined && styleRaw !== versionStyle) return fail(c, 400, 'invalid_qr_option', 'style and version disagree; send only one')
+    const style = (styleRaw ?? versionStyle ?? 'square') as QrStyle
 
     const identity0 = await findIdentity(id)
     if (e.licenseId) await deps.usage.add(e.licenseId, 'origin_resolution')
@@ -103,19 +114,20 @@ export function mountQr(app: Hono, ctx: Ctx): void {
     const target = to ? `${base}/go/${encodeURIComponent(identity.handle)}/${to}` : `${base}/p/${identity.handle}`
     let body: Uint8Array | string
     try {
-      if (ext === 'svg' && center === 'none' && quietRaw === undefined) {
+      if (ext === 'svg' && center === 'none' && quietRaw === undefined && style === 'square') {
         // The plain SVG keeps its original shape (level M, size as asked).
         body = qrSvg(target, p.size)
       } else {
         let image: CenterImage | null = null
-        let layout: QrLayout = qrLayout(target, { size: p.size, quiet: quietRaw === undefined ? undefined : Number(quietRaw), center: center !== 'none' })
+        let layout: QrLayout = qrLayout(target, { size: p.size, quiet: quietRaw === undefined ? undefined : Number(quietRaw), center: center !== 'none', style })
         if (center !== 'none') {
           const innerPx = Math.max(1, (layout.plate!.size - 2) * layout.modulePx)
           image = center === 'logo' ? await logoImage() : await avatarImage(identity, id.value, innerPx)
           // No usable logo: draw a plain code at level M instead of a blank plate.
-          if (!image) layout = qrLayout(target, { size: p.size, quiet: quietRaw === undefined ? undefined : Number(quietRaw), center: false })
+          if (!image) layout = qrLayout(target, { size: p.size, quiet: quietRaw === undefined ? undefined : Number(quietRaw), center: false, style })
         }
         const svg = qrSvgForLayout(target, layout, image ?? undefined)
+        c.header('x-qr-style', layout.style)
         c.header('x-qr-version', String(layout.version))
         c.header('x-qr-modules', String(layout.modules))
         c.header('x-qr-pixels', String(layout.pixels))

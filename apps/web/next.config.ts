@@ -6,6 +6,10 @@ const config: NextConfig = {
   transpilePackages: ['@blueyvatar/core'],
   // Image uploads are up to 5 MiB (MAX_BLOB_BYTES in lib/records.ts) plus form overhead.
   experimental: { serverActions: { bodySizeLimit: '6mb' } },
+  // /p/{handle}.card is an alias of /p/{handle}/card (issue #288). afterFiles rewrites run before dynamic routes, so /p/[handle] never sees it.
+  async rewrites() {
+    return [{ source: '/p/:handle([^/]+)\\.card', destination: '/p/:handle/card' }]
+  },
   async headers() {
     return [
       { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Cache-Control', value: 'no-store' }] },
