@@ -1,0 +1,33 @@
+<!-- INCLUDE overall_header.html -->
+
+<h1>{{ lang('ACP_BLUEYVATAR_TITLE') }}</h1>
+<p>{{ lang('ACP_BLUEYVATAR_EXPLAIN') }}</p>
+
+<form id="cdaeris_blueyvatar" method="post" action="{U_ACTION}">
+	<fieldset>
+		<legend>{{ lang('ACP_BLUEYVATAR_SETTINGS') }}</legend>
+		<dl>
+			<dt><label for="cdaeris_blueyvatar_base_url">{{ lang('ACP_BLUEYVATAR_BASE_URL') }}{{ lang('COLON') }}</label><br /><span>{{ lang('ACP_BLUEYVATAR_BASE_URL_EXPLAIN') }}</span></dt>
+			<dd><input type="url" id="cdaeris_blueyvatar_base_url" name="cdaeris_blueyvatar_base_url" size="40" maxlength="255" value="{BLUEYVATAR_BASE_URL}" placeholder="{BLUEYVATAR_DEFAULT_BASE_URL}" /></dd>
+		</dl>
+		<dl>
+			<dt><label for="cdaeris_blueyvatar_default">{{ lang('ACP_BLUEYVATAR_DEFAULT') }}{{ lang('COLON') }}</label><br /><span>{{ lang('ACP_BLUEYVATAR_DEFAULT_EXPLAIN') }}</span></dt>
+			<dd>
+				<select id="cdaeris_blueyvatar_default" name="cdaeris_blueyvatar_default">
+					<!-- BEGIN styles -->
+					<option value="{styles.VALUE}"<!-- IF styles.SELECTED --> selected="selected"<!-- ENDIF -->>{styles.VALUE}</option>
+					<!-- END styles -->
+				</select>
+			</dd>
+		</dl>
+	</fieldset>
+
+	<fieldset class="submit-buttons">
+		<legend>{{ lang('SUBMIT') }}</legend>
+		<input class="button1" type="submit" id="submit" name="submit" value="{{ lang('SUBMIT') }}" />&nbsp;
+		<input class="button2" type="reset" id="reset" name="reset" value="{{ lang('RESET') }}" />
+		{S_FORM_TOKEN}
+	</fieldset>
+</form>
+
+<!-- INCLUDE overall_footer.html -->

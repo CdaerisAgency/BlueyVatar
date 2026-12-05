@@ -171,7 +171,7 @@ export function ProfileForm({ initial, hasColor }: { initial: ProfileValues; has
       />
       <RowList
         id="profile-wallets" legend="Wallets" noun="wallet" max={MAX_WALLETS} rows={wallets} setRows={setWallets} blank={{ chain: '', address: '', label: '', visible: false }} error={err('wallets')}
-        help={<>Up to {MAX_WALLETS} wallet addresses. Each one stays hidden unless you check Show on my public profile. Anyone can type any address, so your page labels shown wallets as not verified. Double-check each address before you save. {wallets.length} of {MAX_WALLETS} wallets.</>}
+        help={<>Up to {MAX_WALLETS} wallet addresses. BlueyVatar shows a wallet only when you check Show on my public profile, but every address you add is saved in your atproto repository, where any app can read it. Leave out any address you want to keep private. Anyone can type any address, so your page labels shown wallets as not verified. Double-check each address before you save. {wallets.length} of {MAX_WALLETS} wallets.</>}
         row={(row, i, update) => {
           const ck: ProfileErrorKey = `wallets.${i}.chain`
           const ak: ProfileErrorKey = `wallets.${i}.address`
