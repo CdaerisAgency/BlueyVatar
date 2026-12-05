@@ -43,6 +43,37 @@ describe('contact info on /profile (issue #290)', () => {
     expect(json.contact).toEqual({ contactFormUrl: FORM, calendarUrl: CAL })
   })
 
+  it('puts the same contact fields in the XML export as in the JSON, and never email or phone', async () => {
+    const s = setup()
+    withOwn(s, allShown)
+    const json = await (await s.app.request('/profile/alice.test.json')).json()
+    for (const path of ['/profile/alice.test.xml', '/profile/alice.test?format=xml']) {
+      const res = await s.app.request(path)
+      expect(res.status, path).toBe(200)
+      const xml = await res.text()
+      expect(xml, path).not.toContain(EMAIL)
+      expect(xml, path).not.toContain('alice.private')
+      expect(xml, path).not.toContain('5551230000')
+      expect(xml, path).not.toContain('555')
+      expect(xml, path).not.toMatch(/<(email|phone)\b/)
+      const block = xml.match(/ {2}<contact>\n([\s\S]*?) {2}<\/contact>\n/)
+      expect(block, path).not.toBeNull()
+      const fields = Object.fromEntries([...block![1].matchAll(/<(\w+)>([^<]*)<\/\1>/g)].map((m) => [m[1], m[2]]))
+      expect(fields, path).toEqual(json.contact)
+    }
+  })
+
+  it('leaves the XML contact element out when the JSON has no contact', async () => {
+    const s = setup()
+    withOwn(s, contact({ phone: PHONE, phoneShown: true, email: EMAIL, emailShown: true }))
+    const json = await (await s.app.request('/profile/alice.test.json')).json()
+    expect(json.contact).toBeUndefined()
+    const xml = await (await s.app.request('/profile/alice.test.xml')).text()
+    expect(xml).not.toContain('<contact')
+    expect(xml).not.toContain(EMAIL)
+    expect(xml).not.toContain('5551230000')
+  })
+
   it('puts the shown phone and email, with the form and calendar links, in the vCard', async () => {
     const s = setup()
     withOwn(s, allShown)
@@ -56,7 +87,7 @@ describe('contact info on /profile (issue #290)', () => {
   it('shows nothing, anywhere, for a field whose switch is off', async () => {
     const s = setup()
     withOwn(s, contact({ phone: PHONE, phoneShown: false, email: EMAIL, calendarUrl: CAL, calendarShown: false, contactFormUrl: FORM, contactFormShown: true }))
-    for (const path of ['/profile/alice.test', '/profile/alice.test.md', '/profile/alice.test.json', '/profile/alice.test.vcf']) {
+    for (const path of ['/profile/alice.test', '/profile/alice.test.md', '/profile/alice.test.json', '/profile/alice.test.vcf', '/profile/alice.test.xml']) {
       const text = await (await s.app.request(path)).text()
       expect(text, path).not.toContain(EMAIL)
       expect(text, path).not.toContain('5551230000')
