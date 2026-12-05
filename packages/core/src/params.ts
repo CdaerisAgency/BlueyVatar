@@ -8,9 +8,14 @@ export const DEFAULT_STYLES = [
 ] as const
 export type DefaultStyle = (typeof DEFAULT_STYLES)[number]
 
+export const ROBOHASH_SETS = ['set1', 'set2', 'set3'] as const
+export type RobohashSet = (typeof ROBOHASH_SETS)[number]
+
 export interface AvatarParams {
   size: number
   default: { kind: 'style'; style: DefaultStyle } | { kind: 'url'; url: string } | { kind: 'service' }
+  /** Robohash drawing. Always set1 unless d=robohash and robohash=set2|set3 were sent. */
+  robohashSet: RobohashSet
   forceDefault: boolean
   rating: Rating
   format: OutputFormat
@@ -94,6 +99,13 @@ export function parseAvatarParams(q: URLSearchParams, opts: ParseOptions): Avata
     }
   }
 
+  // Like Libravatar, robohash=set1|set2|set3 counts only with d=robohash. Other values and other defaults ignore it.
+  let robohashSet: RobohashSet = 'set1'
+  if (def.kind === 'style' && def.style === 'robohash') {
+    const rs = q.get('robohash')
+    if (rs !== null && (ROBOHASH_SETS as readonly string[]).includes(rs)) robohashSet = rs as RobohashSet
+  }
+
   const f = q.get('f') ?? q.get('forcedefault')
   const forceDefault = f === 'y'
 
@@ -133,6 +145,7 @@ export function parseAvatarParams(q: URLSearchParams, opts: ParseOptions): Avata
   return {
     size,
     default: def,
+    robohashSet,
     forceDefault,
     rating: r,
     format,
