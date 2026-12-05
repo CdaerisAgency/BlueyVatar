@@ -33,6 +33,7 @@ All links are at commit `a33a3a5`.
 - Adds `GRAVATAR_URL`, default `https://secure.gravatar.com/avatar/`. The value is everything before the hash, through `/avatar/`. A missing trailing slash is tolerated.
 - With the default value, every URL Zulip builds is byte for byte what it builds today.
 - When `GRAVATAR_URL` is set to anything else, the server skips the `client_gravatar` shortcut and sends the full avatar URL. Without this step, the Zulip web app would receive `null` and build a `secure.gravatar.com` URL itself ([`web/src/people.ts` lines 696 to 724](https://github.com/zulip/zulip/blob/a33a3a58753c403ebdc16a9bccdd30c64e17ce90/web/src/people.ts#L696-L724)), and the setting would have no effect in the web app.
+- Other server paths that set `client_gravatar` (`zerver/lib/message_cache.py` lines 214 to 290, `zerver/lib/users.py` lines 629 to 705 and 1146 to 1154, `zerver/lib/message.py` line 313) pass it on or force it to false, so none of them returns `null` on its own. I read these call sites but did not trace every caller.
 - The two `startswith("https://secure.gravatar.com/")` checks in [`zerver/lib/events.py` (lines 1203 and 1281 to 1283)](https://github.com/zulip/zulip/blob/a33a3a58753c403ebdc16a9bccdd30c64e17ce90/zerver/lib/events.py#L1203) are not changed. A custom URL does not match them, so the full URL is kept, which is the wanted result.
 
 ## What the patch does not change
@@ -43,7 +44,7 @@ These still name `secure.gravatar.com` at `a33a3a5`. I left them out to keep the
 - [`templates/zerver/app/index.html` line 27](https://github.com/zulip/zulip/blob/a33a3a58753c403ebdc16a9bccdd30c64e17ce90/templates/zerver/app/index.html#L27): a `dns-prefetch` hint for `secure.gravatar.com`, shown whenever `enable_gravatar` is true. It only warms DNS, but it means the browser still looks up the Gravatar host.
 - `tools/fetch-contributor-data`: a developer tool for Zulip's own website.
 - Tests: Zulip's tests in `zerver/tests/test_upload.py`, `test_event_system.py`, and `web/tests/people.test.cjs` use the default URL and should still pass, but I did not run them. Upstream will want new tests for a custom `GRAVATAR_URL`.
-- Medium-size avatars: the browser adds `s=500` only for the `secure.gravatar.com` origin. With a custom host it takes the next branch in `medium_avatar_url_for_person`. I did not trace that branch to confirm the result.
+- Medium-size avatars: the browser adds `s=500` only for the `secure.gravatar.com` origin ([`web/src/people.ts` lines 727 to 742](https://github.com/zulip/zulip/blob/a33a3a58753c403ebdc16a9bccdd30c64e17ce90/web/src/people.ts#L727-L742)). With a custom host it falls through to `/avatar/{user_id}/medium?version=N` on the Zulip server. That server endpoint is not read here, so whether it redirects to the custom host is Unknown.
 
 ## Hash Zulip uses
 
@@ -57,12 +58,20 @@ Does BlueyVatar accept it? Yes, with limits ([`docs/api/hashing-v1.md`](../../do
 - The extra `version` parameter is not described in the BlueyVatar docs. Unknown whether it is ignored. A live test against `https://img.blueyvatar.com` should confirm it before anyone relies on this.
 - The default organization icon hashes the realm's subdomain string, not an email, so BlueyVatar will return the default image for it.
 
+## When the setting has an effect
+
+Zulip only builds Gravatar URLs for people whose avatar source is Gravatar. The organization setting "Default profile pictures for new users" decides this for new accounts, and the default is Jdenticon, not Gravatar ([`zerver/models/realms.py` lines 753 to 762](https://github.com/zulip/zulip/blob/a33a3a58753c403ebdc16a9bccdd30c64e17ce90/zerver/models/realms.py#L753-L762), [help page](https://github.com/zulip/zulip/blob/a33a3a58753c403ebdc16a9bccdd30c64e17ce90/starlight_help/src/content/docs/configure-default-profile-pictures.mdx)). So an administrator needs all of these:
+
+- `ENABLE_GRAVATAR` is `True` (the default).
+- The organization's default profile pictures for new users is set to Gravatar, an organization administrator choice under Onboarding in organization settings.
+- The person has not uploaded a picture and has Gravatar as their source. I did not read how existing accounts get or change their source, so for people who already have an account this is Unknown.
+
 ## How an administrator applies it to a self-hosted Zulip
 
 Zulip's own docs say a production install upgrades by creating a new copy of the code under `/home/zulip/deployments/` ([upgrade guide](https://github.com/zulip/zulip/blob/a33a3a58753c403ebdc16a9bccdd30c64e17ce90/docs/production/upgrade.md)), and that a patched install needs extra care when upgrading ([modify guide](https://github.com/zulip/zulip/blob/a33a3a58753c403ebdc16a9bccdd30c64e17ce90/docs/production/modify.md)). Read both before you start. Back up first.
 
 1. Download `zulip-configurable-gravatar-url.patch` to the server.
-2. Check that it applies, as the `zulip` user, from the current deployment:
+2. Check that it applies, as the `zulip` user (`su zulip`), from the current deployment:
 
    ```sh
    cd /home/zulip/deployments/current
@@ -71,21 +80,25 @@ Zulip's own docs say a production install upgrades by creating a new copy of the
 
    Stop here if any hunk fails. The Zulip version differs from `a33a3a5` and the patch needs porting.
 3. Apply it with the same command without `--dry-run`.
-4. In `/etc/zulip/settings.py`, add:
+4. As root, in `/etc/zulip/settings.py`, add:
 
    ```python
    GRAVATAR_URL = "https://img.blueyvatar.com/avatar/"
    ```
 
-5. Restart:
+5. Restart, as root:
 
    ```sh
    su zulip -c '/home/zulip/deployments/current/scripts/restart-server'
    ```
 
-6. Check: with a test user whose email is verified on BlueyVatar and who has not uploaded a Zulip avatar, open the Zulip web app and look at the avatar image address. It should start with the URL above.
+6. Check: set the organization's default profile pictures for new users to Gravatar, create a test user whose email is verified on BlueyVatar, open the Zulip web app as that user, and look at the avatar image address. It should start with the URL above.
 
 Until this is merged upstream, the patch is a local change to the deployment directory. The next upgrade creates a new deployment directory without it (see risks). For a long-lived setup, Zulip documents [maintaining a fork](https://github.com/zulip/zulip/blob/a33a3a58753c403ebdc16a9bccdd30c64e17ce90/docs/production/modify.md) and upgrading from it with `upgrade-zulip-from-git`, which is the better home for this change.
+
+## Prior upstream discussion
+
+Zulip issue [#15123, "Custom Gravatar URL"](https://github.com/zulip/zulip/issues/15123) asked for this and is closed. I read it on 2026-12-04. A maintainer suggested patching `zerver/lib/avatar.py` on a self-hosted server. A later comment from the same maintainer asks whether a project offers third-party Gravatar format URLs as a general feature, and says a one-line fork looks right for a single installation. The same comment says the team is working on replacing Gravatar as the default avatar source (Zulip issue #36522) and expects to keep Gravatar as an option. The requester said they would still like a configuration option. So a submission has a real chance of being declined unless it shows more than one service that uses the format. BlueyVatar and Libravatar are two candidates. The owner decides whether to submit.
 
 ## Risks
 
