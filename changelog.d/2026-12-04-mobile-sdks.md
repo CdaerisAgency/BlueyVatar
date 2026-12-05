@@ -1,0 +1,2 @@
+### Added
+- Swift and Kotlin SDKs in `integrations/sdk-swift` and `integrations/sdk-kotlin`. Both build avatar and profile URLs and hash emails the same way as `@blueyvatar/avatar`, with no third-party dependencies (CryptoKit on Apple platforms, `MessageDigest` on the JVM). The Swift package also has an optional SwiftUI `AvatarView`. Both are source only for now and are not published to a package registry yet. Their tests share vectors generated from the TypeScript package in `integrations/sdk-test-vectors.json`.

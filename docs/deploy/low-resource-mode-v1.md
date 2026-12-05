@@ -25,7 +25,7 @@ The delivery `release_command` still runs the migrations on each deploy, which w
 
 ### Resize concurrency cap (delivery)
 
-Every cold `/img` variant, `/default` avatar, and QR PNG forks one sharp worker. The local load test (`docs/research/load-test-v1.md`) measured about 65 to 70 MB resident per worker, and an uncapped run reached 37 workers (2.5 GB) at 50 rps and 88 workers (6.3 GB) at 200 rps. On the 512 MB VM that would be an out-of-memory kill, so delivery caps the number of workers at once (`limitedResizer` in `apps/delivery/src/resize.ts`).
+Every cold `/img` variant, `/default` avatar, and QR PNG forks one sharp worker. The local load test (`docs/research/load-test-v2.md`) measured about 65 to 70 MB resident per worker, and an uncapped run reached 37 workers (2.5 GB) at 50 rps and 88 workers (6.3 GB) at 200 rps. On the 512 MB VM that would be an out-of-memory kill, so delivery caps the number of workers at once (`limitedResizer` in `apps/delivery/src/resize.ts`).
 
 | Variable | Default | Meaning |
 | --- | --- | --- |

@@ -16,6 +16,7 @@ This page is an index. Each topic lives in its own file under `docs/deploy/`. A 
 - [Bug reports](deploy/bug-reports-v1.md)
 - [Email routing and notification emails](deploy/email-v1.md)
 - [CDN cache warming](deploy/cdn-warming-v1.md)
+- [Warming the next scheduled avatar](deploy/warm-next-look-v1.md)
 - [Upload screening and atproto labels](deploy/upload-screening-v1.md)
 - [Blocking an image and the web admin page](deploy/blocking-images-v1.md)
 - [Stripe billing](deploy/stripe-v1.md)
@@ -31,3 +32,5 @@ This page is an index. Each topic lives in its own file under `docs/deploy/`. A 
 - [Account data deletion and billing retention](deploy/account-data-deletion-v1.md)
 - [Avatar push permission](deploy/avatar-push-permission-v1.md)
 - [TOKEN_ENCRYPTION_KEY and sign-outs](deploy/token-encryption-key-v1.md)
+- [Load-test fixture resolver (staging only)](deploy/loadtest-fixture-resolver-v1.md)
+- [WordPress.org submission and releases](deploy/wordpress-org-submission-v1.md)

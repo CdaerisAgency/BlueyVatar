@@ -9,7 +9,7 @@ The delivery API serves avatars and profile JSON. The delivery host is `https://
 | [format-quality-v1.md](format-quality-v1.md) | The `fmt` and `q` parameters, tier limits, image path format, the square-only size decision, and how the crop and the original size work |
 | [cache-ttl-v1.md](cache-ttl-v1.md) | The `ttl` parameter, tier limits, and CDN interaction |
 | [gravatar-differences-v2.md](gravatar-differences-v2.md) | Where the API matches Gravatar and where it departs on purpose |
-| [exports-and-qr-v4.md](exports-and-qr-v4.md) | Profile downloads (JSON, Markdown, vCard, XML) and QR codes with a logo, an avatar, or small dots |
+| [exports-and-qr-v5.md](exports-and-qr-v5.md) | Profile downloads (JSON, Markdown, vCard, XML) and QR codes with a logo, an avatar, or small dots |
 | [verified-account-search-v1.md](verified-account-search-v1.md) | `GET /verified-accounts/services` and `GET /profiles/search/by-verified-account`: list the services and find a profile by verified account |
 | [usage-v2.md](usage-v2.md) | `GET /usage`: current period, per-meter counts, and history for a server key |
 | [examples-v2.md](examples-v2.md) | Copy-paste examples in curl, JavaScript, and an HTML `<img>` tag |
