@@ -19,7 +19,7 @@ export async function saveProfile(_prev: ProfileFormState, form: FormData): Prom
       const existing = await getProfile(session)
       // Replace the editable fields, keep everything else (defaultImage, createdAt, future fields).
       const kept: ProfileRecord = { ...(existing?.value ?? { createdAt: new Date().toISOString() }) }
-      for (const k of [...PROFILE_FIELDS, ...PROFILE_LIST_FIELDS, 'hiddenSections']) delete kept[k as keyof ProfileRecord]
+      for (const k of [...PROFILE_FIELDS, ...PROFILE_LIST_FIELDS, 'hiddenSections', 'contact']) delete kept[k as keyof ProfileRecord]
       await putProfile(session, { ...kept, ...fields }, existing?.cid)
       // Drop the cached public page so a hidden or restored section changes right away.
       const handle = await repoHandle(session).catch(() => null)

@@ -9,6 +9,7 @@ import { getEffectsStore } from '../../../lib/effects/store'
 import { FreeEffectsSection } from '../../../components/FreeEffectsSection'
 import { myOffers } from '../../../lib/effects/my-offers'
 import { cancelAway, deleteFrame, saveAway, saveFrame } from './actions'
+import { SignedInAs } from '../../../components/SignedInAs'
 
 
 const STATE_TEXT = {
@@ -47,6 +48,7 @@ export default async function EffectsPage({ searchParams }: { searchParams: Prom
   return (
     <PageMain>
       <PageHeader title="Effects" intro="Add a frame, a filter, or an out-of-office badge to your avatar. Each look is saved as a new image." />
+      <SignedInAs did={did} />
       <Notices error={error} done={done} loadError={loadError} />
       <Note>
         <p>Effects are drawn from your original image and saved to your Bluesky account like any upload, so they are public, count toward your image limit, and go through the same checks. Your original stays as it is.</p>
