@@ -33,6 +33,16 @@ profileUrl({ id: 'alice.example.com', key: 'pk_...' }) // profile JSON endpoint
 
 Options: `hash` (SHA-256 or MD5 hex), `handle`, `did` (exactly one), `size` (1 to 2048), `default` (a style or an HTTPS URL), `forceDefault`, `rating` (`g`, `pg`, `r`, `x`), `format` (`png`, `jpeg`, `webp`), `quality` (1 to 100), `key`, `name`, `baseUrl` (default `https://img.blueyvatar.com`). Raw email addresses are never sent: hash them first.
 
+### DNS SRV discovery (Node only)
+
+```js
+import { discoverAvatarServer, emailDomain } from '@blueyvatar/avatar/srv'
+
+const { baseUrl } = await discoverAvatarServer(emailDomain('ada@example.com'))
+```
+
+Looks up `_avatars-sec._tcp` then `_avatars._tcp` for the domain, uses the highest-priority records with weighted selection, caches for at least one day, rejects non-public targets, and falls back to the BlueyVatar origin. It needs Node (`node:dns`), so it is a separate subpath. Setup and API: `docs/avatar-srv-discovery-v1.md`.
+
 ### React
 
 ```jsx
