@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { DAILY_METERS, effectiveTier, isRating, parseCrop, plusEntitled, type CropParams, type IndexedLinkRecord, type SubjectLabel, type SubscriptionStatus, type Tier } from '@blueyvatar/core'
 import pg from 'pg'
 import type { ApiKey, License, LicenseStore, RateLimiter, RateWindow } from './licenses.js'
-import { PUBLIC_VISIBILITY, type IndexedImage, type IndexStore, type VerifiedAccount, type Visibility } from './store.js'
+import { PUBLIC_VISIBILITY, type AccountQuery, type IndexedImage, type IndexStore, type VerifiedAccount, type VerifiedAccountMatch, type Visibility } from './store.js'
 import type { AlertLedger, AlertThreshold } from './alerts.js'
 import type { Meter, ServiceMeter, UsageMeter, UsageSnapshot } from './usage.js'
 
@@ -150,6 +150,30 @@ export class PgIndexStore implements IndexStore {
       [did],
     )
     return rows.map((r) => ({ platform: r.platform, uri: r.uri, verifiedAt: r.verified_at.toISOString(), hidden: r.hidden }))
+  }
+
+  async searchVerifiedAccounts(queries: AccountQuery[], limit: number, offset: number): Promise<VerifiedAccountMatch[]> {
+    if (!queries.length) return []
+    // Exact match on the canonical uri, same attestation rule as verifiedAccounts, hidden claims excluded.
+    // Without an index on claims (platform, lower(uri)) this reads the claims table; see the PR notes.
+    const { rows } = await this.pool.query<{ did: string; platform: string; uri: string }>(
+      `SELECT c.did, c.platform, c.uri
+         FROM claims c
+         JOIN unnest($1::text[], $2::text[], $3::boolean[]) AS q(platform, uri, ci)
+           ON q.platform = c.platform AND (CASE WHEN q.ci THEN lower(c.uri) = lower(q.uri) ELSE c.uri = q.uri END)
+         JOIN LATERAL (
+           SELECT result, claim_uri FROM attestations
+            WHERE claim_did = c.did AND claim_rkey = c.rkey
+            ORDER BY created_at DESC LIMIT 1
+         ) a ON true
+        WHERE a.result = 'verified'
+          AND (a.claim_uri IS NULL OR a.claim_uri = c.uri)
+          AND NOT coalesce((c.record->>'hidden')::boolean, false)
+        ORDER BY c.did, c.rkey
+        LIMIT $4 OFFSET $5`,
+      [queries.map((q) => q.platform), queries.map((q) => q.uri), queries.map((q) => q.ci), limit, offset],
+    )
+    return rows
   }
 }
 

@@ -10,9 +10,10 @@ The delivery API serves avatars and profile JSON. The delivery host is `https://
 | [cache-ttl-v1.md](cache-ttl-v1.md) | The `ttl` parameter, tier limits, and CDN interaction |
 | [gravatar-differences-v1.md](gravatar-differences-v1.md) | Where the API matches Gravatar and where it departs on purpose |
 | [exports-and-qr-v4.md](exports-and-qr-v4.md) | Profile downloads (JSON, Markdown, vCard, XML) and QR codes with a logo, an avatar, or small dots |
+| [verified-account-search-v1.md](verified-account-search-v1.md) | `GET /verified-accounts/services` and `GET /profiles/search/by-verified-account`: list the services and find a profile by verified account |
 | [usage-v2.md](usage-v2.md) | `GET /usage`: current period, per-meter counts, and history for a server key |
 | [examples-v2.md](examples-v2.md) | Copy-paste examples in curl, JavaScript, and an HTML `<img>` tag |
-| [errors-v2.md](errors-v2.md) | Error codes, rate limit headers, and other response headers |
+| [errors-v3.md](errors-v3.md) | Error codes, rate limit headers, and other response headers |
 
 The OpenAPI 3.1 description is served at `/openapi.json` on the delivery host and lives in `apps/delivery/src/openapi.ts`.
 

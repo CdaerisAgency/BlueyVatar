@@ -28,7 +28,7 @@ Gravatar source for all Gravatar cells in this section: [OpenAPI spec](https://a
 | --- | --- | --- | --- |
 | Display name, bio | `display_name`, `description` | None published | From `app.bsky.actor.profile`; shown on `/p/{handle}` (`apps/web/app/p/[handle]/page.tsx`) |
 | Links | `links` (label, url), auth | None published | Read from `app.bsky.actor.profile#links` (max 10, https only); shown on the page; no editor on `/account/profile` (`packages/core/src/links.ts`, `apps/web/app/account/profile/page.tsx`) |
-| Verified accounts | `verified_accounts`, capped at 4 unauthenticated | None published | Yes: attested claims, hide flag, Free JSON cap of 4 (`apps/delivery/src/app.ts`, `packages/core/src/tiers.ts`). Services supported: Unknown (not enumerated in files read) |
+| Verified accounts | `verified_accounts`, capped at 4 unauthenticated | None published | Yes: attested claims, hide flag, Free JSON cap of 4 (`apps/delivery/src/app.ts`, `packages/core/src/tiers.ts`). Services listed at `GET /verified-accounts/services` (`docs/api/verified-account-search-v1.md`) |
 | Wallet and crypto addresses | `payments.crypto_wallets` (label, address) and `payments.links`, auth | None published | None. Spec lists "Later" (`docs/spec/blueyvatar-product-spec-v13.md` line 306) |
 | Languages | `languages` (code, name, is_primary, order), auth | None published | None. No field in `lexicons/com/blueyvatar/profile.json` |
 | Pronouns | `pronouns` | None published | Yes (`lexicons/com/blueyvatar/profile.json`) |
@@ -87,9 +87,9 @@ Note: the OpenAPI spec defines no export endpoints ([OpenAPI](https://api.gravat
 | --- | --- | --- | --- |
 | Profile API | REST v3, `GET /profiles/{id}`, OpenAPI published ([REST docs](https://docs.gravatar.com/rest/api-data/)) | None published | `GET /profile/:id`, OpenAPI at `/openapi.json` (`apps/delivery/src/app.ts`, `docs/api/README-v3.md`) |
 | Write API | `PATCH /me/profile`, avatar upload endpoints, OAuth ([OpenAPI](https://api.gravatar.com/v3/openapi)) | Unknown | Writes go to the person's atproto repo through atproto scopes (spec section 10.1); no write REST API |
-| Search by verified account | `/profiles/search/by-verified-account` ([OpenAPI](https://api.gravatar.com/v3/openapi)) | None published | None found |
+| Search by verified account | `/profiles/search/by-verified-account` ([OpenAPI](https://api.gravatar.com/v3/openapi)) | None published | `/profiles/search/by-verified-account` with `username`, `service`, and `page`, key required on every plan, 30 searches per minute per key, exact match on attested and non-hidden claims (`docs/api/verified-account-search-v1.md`) |
 | Rate limits | 1,000 requests per hour per API key for Profiles; avatars not limited ([REST docs](https://docs.gravatar.com/rest/api-data/)) | Unknown | Anonymous 100 per day per IP; Free keyed 1,000 per day; paid monthly caps (`packages/core/src/tiers.ts`) |
-| Error format | `error` and `code` fields | Unknown | `errorBody` with code and message (`docs/api/errors-v2.md`) |
+| Error format | `error` and `code` fields | Unknown | `errorBody` with code and message (`docs/api/errors-v3.md`) |
 
 ## 7. Federation and lookup
 
