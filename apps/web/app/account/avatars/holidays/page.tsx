@@ -7,7 +7,8 @@ import { RepoError, blobUrl, listImages, pdsUrl, repoSession, type StoredImage }
 import { resolvePlan } from '../../../../lib/plan'
 import { getEffectsStore } from '../../../../lib/effects/store'
 import { getScheduleStore } from '../../../../lib/schedule/store'
-import { holidaysOf, countryNames, regionsOf, nextOccurrence } from '../../../../lib/holidays/data'
+import { holidaysOf, countryNames, regionsOf, nextOccurrence, observancesOf } from '../../../../lib/holidays/data'
+import { observanceById } from '@blueyvatar/core/observances'
 import { isValidTimeZone, localDate, windowOf, MAX_WINDOW_DAYS, resolveHoliday, type HolidayOccurrence } from '@blueyvatar/core'
 import { occurrenceSource } from '../../../../lib/holidays/data'
 import { removeHolidayPickAction, saveHolidayCountry, saveHolidayPick } from './actions'
@@ -18,10 +19,18 @@ import { SignedInAs } from '../../../../components/SignedInAs'
 
 const imageName = (i: StoredImage | undefined) => (i ? i.value.alt || `Image from ${i.value.createdAt.slice(0, 10)}` : 'Image missing')
 
-export default async function HolidaysPage({ searchParams }: { searchParams: Promise<{ error?: string; done?: string; popular?: string }> }) {
+export default async function HolidaysPage({ searchParams }: { searchParams: Promise<{ error?: string; done?: string; popular?: string; observances?: string }> }) {
   const did = await requireDid('/account/avatars/holidays')
-  const { error, done, popular: popularParam } = await searchParams
+  const { error, done, popular: popularParam, observances: observancesParam } = await searchParams
   const showPopular = popularParam === '1'
+  const showObservances = observancesParam === '1'
+  // Carries the list toggles through each form's redirect (actions.ts reads them).
+  const toggles = (
+    <>
+      {showPopular && <input type="hidden" name="popular" value="1" />}
+      {showObservances && <input type="hidden" name="observances" value="1" />}
+    </>
+  )
   const plan = await resolvePlan(did)
   const [row, effects] = await Promise.all([getScheduleStore().get(did), getEffectsStore().get(did)])
   let images: StoredImage[] = []
@@ -47,18 +56,25 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
   const regions = country ? Object.entries(regionsOf(country)).sort((a, b) => a[1].localeCompare(b[1], 'en')) : []
   const picks = new Map((settings?.picks ?? []).map((p) => [p.id, p]))
 
-  // Every holiday that still has a date ahead, soonest first. Picked holidays always show, popular ones only on request.
+  // Every holiday that still has a date ahead, soonest first. Picked holidays always show; popular days and the
+  // cultural and religious observances (not tied to the country) only on request.
   const list = zoneOk && country
     ? (() => {
         const year = Number(today.slice(0, 4))
-        const seen = new Map<string, { id: string; name: string; popular: boolean; next: HolidayOccurrence }>()
+        const seen = new Map<string, { id: string; name: string; popular: boolean; observance: boolean; next: HolidayOccurrence }>()
         for (const y of [year, year + 1]) {
           for (const h of holidaysOf(country, settings!.region, y)) {
             if (seen.has(h.id) || h.start < today) continue
-            seen.set(h.id, { id: h.id, name: h.name, popular: h.popular, next: { start: h.start, days: h.days } })
+            seen.set(h.id, { id: h.id, name: h.name, popular: h.popular, observance: false, next: { start: h.start, days: h.days } })
+          }
+          for (const h of observancesOf(y)) {
+            if (seen.has(h.id) || h.start < today) continue
+            seen.set(h.id, { id: h.id, name: h.name, popular: false, observance: true, next: { start: h.start, days: h.days } })
           }
         }
-        return [...seen.values()].filter((h) => picks.has(h.id) || showPopular || !h.popular).sort((a, b) => (a.next.start < b.next.start ? -1 : 1))
+        return [...seen.values()]
+          .filter((h) => picks.has(h.id) || (h.observance ? showObservances : showPopular || !h.popular))
+          .sort((a, b) => (a.next.start < b.next.start ? -1 : 1))
       })()
     : []
   const lost = (settings?.picks ?? []).filter((p) => zoneOk && !list.some((h) => h.id === p.id) && !nextOccurrence(country, settings!.region, p.id, today))
@@ -92,9 +108,9 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
               You need a default avatar before you can pick holidays. It shows whenever no holiday is active. <Link href="/account/avatars">Set a default avatar</Link>.
             </p>
           )}
-          <Section title="Country" intro="Holidays are listed for one country. Changing the country removes your picks.">
+          <Section title="Country" intro="Holidays are listed for one country. Changing the country removes the picks for its holidays. Picks for cultural and religious observances stay.">
             <form action={saveHolidayCountry}>
-              {showPopular && <input type="hidden" name="popular" value="1" />}
+              {toggles}
               <Field prefix="holiday" name="country" label="Country">
                 <select name="country" id="holiday-country" defaultValue={country}>
                   <option value="">No country (holidays off)</option>
@@ -118,10 +134,13 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
               <Section title="Right now">
                 <p>{showingToday ? `Today (${today}) shows ${imageName(byRkey.get(showingToday.image))} for a holiday. A day entry on the calendar can still beat it.` : `No holiday applies today (${today}).`}</p>
               </Section>
-              <Section title={`Holidays in ${names[country] ?? country}`} intro="Public holidays are listed first. Popular days are observances and optional days that are widely marked without a day off.">
+              <Section title={`Holidays in ${names[country] ?? country}`} intro="Public holidays are listed first. Popular days are observances and optional days that are widely marked without a day off. Cultural and religious observances (Lunar New Year, Diwali, Eid al-Fitr, Eid al-Adha) are the same in every country, and their dates can differ by a day where you live.">
                 <form method="get">
                   <label>
                     <input type="checkbox" name="popular" value="1" defaultChecked={showPopular} /> Also show popular days
+                  </label>{' '}
+                  <label>
+                    <input type="checkbox" name="observances" value="1" defaultChecked={showObservances} /> Also show cultural and religious observances
                   </label>{' '}
                   <Button type="submit" variant="secondary">Update list</Button>
                 </form>
@@ -148,12 +167,14 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
                         <li key={h.id}>
                           <form action={saveHolidayPick}>
                             <input type="hidden" name="id" value={h.id} />
-                            {showPopular && <input type="hidden" name="popular" value="1" />}
+                            {toggles}
                             <fieldset>
                               <legend>
                                 {h.name}
                                 {h.popular ? ' (popular)' : ''}
+                                {h.observance ? ' (cultural or religious observance)' : ''}
                               </legend>
+                              {h.observance && <p>{observanceById(h.id)?.convention}</p>}
                               <p>
                                 Next: <time dateTime={h.next.start}>{longDate(h.next.start)}</time>
                                 {h.next.days > 1 ? ` for ${h.next.days} days` : ''}
@@ -183,7 +204,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
                           {pick && (
                             <form action={removeHolidayPickAction}>
                               <input type="hidden" name="id" value={h.id} />
-                              {showPopular && <input type="hidden" name="popular" value="1" />}
+                              {toggles}
                               <Button type="submit" variant="danger" aria-label={`Remove ${h.name}`}>Remove</Button>
                             </form>
                           )}
@@ -194,7 +215,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
                 )}
                 {lost.length > 0 && (
                   <>
-                    <p>These picks are no longer on the country list and do nothing:</p>
+                    <p>These picks have no date ahead on the list and do nothing:</p>
                     <ul>
                       {lost.map((p) => (
                         <li key={p.id}>
