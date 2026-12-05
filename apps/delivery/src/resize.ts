@@ -11,6 +11,8 @@ export interface ResizeJob {
   quality: number
   /** Square region of the original to show (spec section 5). Absent means the center crop. */
   crop?: CropParams
+  /** Output height for a header image (issue #289). The output is size by height with a cover fit, and the crop is ignored. */
+  height?: number
 }
 
 export type Resizer = (job: ResizeJob) => Promise<Uint8Array>
@@ -54,6 +56,7 @@ export function sandboxedResizer(opts: SandboxOptions = {}): Resizer {
         format: job.format,
         quality: job.quality,
         crop: job.crop,
+        height: job.height,
       })
     })
 }

@@ -19,6 +19,7 @@ import { mountProfile } from './routes/profile.js'
 import { mountQr } from './routes/qr.js'
 import { mountService } from './routes/service.js'
 import { mountUsage } from './routes/usage.js'
+import { mountVerifiedAccounts } from './routes/verified-accounts.js'
 import type { IndexStore } from './store.js'
 import type { UsageMeter } from './usage.js'
 
@@ -117,6 +118,7 @@ export function createApp(deps: AppDeps) {
   mountAvatar(app, ctx)
   mountProfile(app, ctx)
   mountQr(app, ctx)
+  mountVerifiedAccounts(app, ctx)
   mountGo(app, ctx)
   mountImg(app, ctx)
   mountOverLimit(app, ctx)

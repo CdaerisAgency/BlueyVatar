@@ -1,3 +1,4 @@
+import { headerImagePath } from '@blueyvatar/core/profile-header'
 import { createLogger, restrictedScope, imagePath, Metrics, type ImageFormat, type Logger, type parseIdentifier } from '@blueyvatar/core'
 import type { Context } from 'hono'
 import type { AppDeps } from './app.js'
@@ -28,7 +29,7 @@ export interface Ctx {
   isCrossOrigin: (c: Context) => boolean
   /** The visibility rules when this caller may fetch the avatar (spec section 10.2), else null. */
   visibilityAllows: (c: Context, did: string, e: Ok) => Promise<Visibility | null>
-  signedPath: (c: Context, e: Ok, v: Visibility, did: string, cid: string, size: number, format: ImageFormat, quality?: number) => string
+  signedPath: (c: Context, e: Ok, v: Visibility, did: string, cid: string, size: number, format: ImageFormat, quality?: number, header?: boolean) => string
   findIdentity: (id: ParsedId) => Promise<Identity | null>
 }
 
@@ -83,11 +84,12 @@ export function createCtx(deps: AppDeps): Ctx {
   // key id or the allowed origin host plus a day bucket, so they cache per caller per day and a
   // leaked URL dies by the end of the next day. The size and format are signed, so a caller
   // only gets the sizes the redirect route granted under its tier.
-  function signedPath(c: Context, e: Ok, v: Visibility, did: string, cid: string, size: number, format: ImageFormat, quality?: number) {
+  function signedPath(c: Context, e: Ok, v: Visibility, did: string, cid: string, size: number, format: ImageFormat, quality?: number, header = false) {
     const scope = isRestricted(v)
       ? restrictedScope(e.licenseId ? `k:${e.licenseId}` : `d:${originHost(c) ?? ''}`, deps.now?.())
       : ''
-    return imagePath(deps.imgSigningSecret, did, cid, size, format, quality, scope)
+    // A header image (issue #289) has its own file name, h{width}, and is served 3:1.
+    return header ? headerImagePath(deps.imgSigningSecret, did, cid, size, format, quality, scope) : imagePath(deps.imgSigningSecret, did, cid, size, format, quality, scope)
   }
 
   async function findIdentity(id: ParsedId): Promise<Identity | null> {

@@ -6,7 +6,9 @@ import {
   MAX_INTERESTS, MAX_INTEREST_CHARS, INTERESTS_BOX_MAX_LENGTH, MAX_LANGUAGES, MAX_SOCIAL_LINKS, MAX_SOCIAL_LABEL_GRAPHEMES, MAX_SOCIAL_URL_LENGTH,
   MAX_WALLETS, MAX_WALLET_CHAIN_GRAPHEMES, MAX_WALLET_ADDRESS_GRAPHEMES, MAX_WALLET_LABEL_GRAPHEMES,
   SECTION_IDS, type SectionId, type ProfileField, type ProfileErrors, type LanguageRow, type SocialLinkRow, type WalletRow,
+  CONTACT_SHOWN, CONTACT_TEXT_FIELDS, type ContactTextField, type ContactValues,
 } from './profile-limits'
+import { normalizeContactUrl, normalizeEmail, normalizePhone } from '@blueyvatar/core/profile-contact'
 import { MAX_BLOB_BYTES, MAX_BLOB_MESSAGE, MAX_LONG_EDGE } from './upload-limits'
 import { ENTITLEMENTS, RATINGS, isPlusDid, normalizeBackgroundColor, normalizeLanguageTag, parseCrop, type CropParams, type Rating } from '@blueyvatar/core'
 
@@ -230,6 +232,7 @@ export type ProfileInput = {
   languages?: LanguageRow[]
   socialLinks?: SocialLinkRow[]
   wallets?: WalletRow[]
+  contact?: ContactValues
   hiddenSections?: SectionId[]
 }
 
@@ -245,8 +248,11 @@ export type ProfileFields = {
   languages?: { tag: string; primary?: boolean }[]
   socialLinks?: { label?: string; url: string }[]
   wallets?: { chain: string; address: string; label?: string; visible: boolean }[]
+  /** Only values that were filled in, each with its own shown flag. Absent when every value is blank. */
+  contact?: Partial<Record<ContactTextField, string>> & Partial<Record<ContactShownKey, boolean>>
   hiddenSections?: SectionId[]
 }
+type ContactShownKey = 'phoneShown' | 'emailShown' | 'contactFormShown' | 'calendarShown'
 
 /**
  * IANA zone check. Accepts any name the runtime knows, including alias names such as Asia/Kolkata,
@@ -312,8 +318,41 @@ export function validateProfileAll(input: ProfileInput): { ok: true; value: Prof
     else out.backgroundColor = normalized
   }
   checkRows(input, out, errors)
+  checkContact(input.contact, out, errors)
   if (input.hiddenSections?.length) out.hiddenSections = SECTION_IDS.filter((s) => input.hiddenSections!.includes(s))
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value: out }
+}
+
+const CONTACT_LABELS: Record<ContactTextField, { noun: string; bad: string }> = {
+  phone: { noun: 'phone number', bad: 'Enter the phone number with a plus sign and country code, such as +15551234567.' },
+  email: { noun: 'email address', bad: 'Enter a valid email address, such as name@example.com.' },
+  contactFormUrl: { noun: 'contact form address', bad: 'Enter a full address that starts with https://.' },
+  calendarUrl: { noun: 'calendar address', bad: 'Enter a full address that starts with https://.' },
+}
+const CONTACT_NORMALIZE: Record<ContactTextField, (v: string) => string | null> = {
+  phone: normalizePhone, email: normalizeEmail, contactFormUrl: normalizeContactUrl, calendarUrl: normalizeContactUrl,
+}
+
+/** Contact info (issue #290). Blank values are dropped. A value is shown only when its own switch is on, and a shown switch needs a value. */
+function checkContact(contact: ContactValues | undefined, out: ProfileFields, errors: ProfileErrors): void {
+  if (!contact) return
+  const rec: NonNullable<ProfileFields['contact']> = {}
+  for (const f of CONTACT_TEXT_FIELDS) {
+    const raw = (contact[f] ?? '').trim()
+    const shown = contact[CONTACT_SHOWN[f]] === true
+    if (!raw) {
+      if (shown) errors[`contact.${f}`] = `Enter your ${CONTACT_LABELS[f].noun}, or turn off showing it.`
+      continue
+    }
+    const norm = CONTACT_NORMALIZE[f](raw)
+    if (!norm) {
+      errors[`contact.${f}`] = CONTACT_LABELS[f].bad
+      continue
+    }
+    rec[f] = norm
+    rec[CONTACT_SHOWN[f] as ContactShownKey] = shown
+  }
+  if (Object.keys(rec).length) out.contact = rec
 }
 
 const CONTROL = /[\p{Cc}\p{Cf}\u2028\u2029]/u

@@ -34,6 +34,12 @@ export function readProfileForm(form: FormData): ProfileValues {
     label: str(form, `wallets.${i}.label`),
     visible: form.get(`wallets.${i}.visible`) === 'on',
   }))
+  values.contact = {
+    phone: str(form, 'contact.phone'), phoneShown: form.get('contact.phoneShown') === 'on',
+    email: str(form, 'contact.email'), emailShown: form.get('contact.emailShown') === 'on',
+    contactFormUrl: str(form, 'contact.contactFormUrl'), contactFormShown: form.get('contact.contactFormShown') === 'on',
+    calendarUrl: str(form, 'contact.calendarUrl'), calendarShown: form.get('contact.calendarShown') === 'on',
+  }
   values.hiddenSections = form.get(SECTIONS_MARKER) === '1' ? SECTION_IDS.filter((s) => form.get(`showSection.${s}`) !== 'on') : []
   values.clearBackgroundColor = form.get('clearBackgroundColor') === 'on'
   return values

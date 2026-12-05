@@ -36,6 +36,20 @@ export interface VerifiedAccount {
   hidden: boolean
 }
 
+/** One exact account to look for: the claim's platform and its canonical uri. `ci` makes the uri comparison case-insensitive. */
+export interface AccountQuery {
+  platform: string
+  uri: string
+  ci: boolean
+}
+
+/** A claim found by account, before the route checks the profile's own rules. */
+export interface VerifiedAccountMatch {
+  did: string
+  platform: string
+  uri: string
+}
+
 /** What the indexer maintains in Postgres. */
 export interface IndexStore {
   /** Takes a SHA256 (64 hex) or MD5 (32 hex) email hash. Unlinked and opted-out hashes both return null. */
@@ -55,6 +69,13 @@ export interface IndexStore {
   labelsFor(did: string): Promise<SubjectLabel[]>
   /** Claims whose latest attestation is verified and still matches the claim's uri, oldest first. */
   verifiedAccounts(did: string): Promise<VerifiedAccount[]>
+  /**
+   * Attested, non-hidden claims that equal one of `queries` exactly (no prefix or substring
+   * matching), ordered by DID then record key, `limit` rows after skipping `offset`. The same
+   * attestation rule as verifiedAccounts. Profile-level rules (hidden profile, hidden sections,
+   * visibility) are the caller's job.
+   */
+  searchVerifiedAccounts(queries: AccountQuery[], limit: number, offset: number): Promise<VerifiedAccountMatch[]>
   /** Indexed app.bsky.actor.link records of a repo, for resolving the profile's links strongRefs. */
   profileLinks(did: string): Promise<IndexedLinkRecord[]>
   /** True when the DID has a Plus subscription that entitles Plus at `now` (active, trialing, or past due inside the grace period). Manual PLUS_DIDS grants are checked separately. */
@@ -87,6 +108,16 @@ export class MemoryIndexStore implements IndexStore {
   async isBlocked(did: string, cid: string) { return this.blocked.has(`${did}/${cid}`) }
   async labelsFor(did: string) { return this.labels.get(did) ?? [] }
   async verifiedAccounts(did: string) { return this.accounts.get(did) ?? [] }
+  async searchVerifiedAccounts(queries: AccountQuery[], limit: number, offset: number): Promise<VerifiedAccountMatch[]> {
+    const out: VerifiedAccountMatch[] = []
+    for (const [did, list] of [...this.accounts].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+      for (const a of list) {
+        if (a.hidden) continue
+        if (queries.some((q) => q.platform === a.platform && (q.ci ? q.uri.toLowerCase() === a.uri.toLowerCase() : q.uri === a.uri))) out.push({ did, platform: a.platform, uri: a.uri })
+      }
+    }
+    return out.slice(offset, offset + limit)
+  }
   async profileLinks(did: string) { return this.linkRecords.get(did) ?? [] }
   async hasPlusSubscription(did: string) { return this.plusSubscribers.has(did) }
 }
