@@ -164,7 +164,7 @@ export function fromGravatarUrl(url: string | URL, base: { baseUrl?: string; key
     const rr = r.toLowerCase()
     if (RATINGS.includes(rr)) {
       options.rating = rr as Rating
-      notes.push('Ratings differ: Gravatar rates images by its own rules, while BlueyVatar derives the rating from atproto self-labels. The same image can rate differently (docs/api/gravatar-differences-v1.md).')
+      notes.push('Ratings differ: Gravatar rates images by its own rules, while BlueyVatar derives the rating from atproto self-labels. The same image can rate differently (docs/api/gravatar-differences-v2.md).')
     } else notes.push(`Dropped rating "${r}": expected g, pg, r, or x.`)
   }
   return { options, notes }

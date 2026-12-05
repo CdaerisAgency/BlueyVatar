@@ -33,6 +33,10 @@
     "./react": {
       "types": "./dist/react.d.ts",
       "default": "./dist/react.js"
+    },
+    "./srv": {
+      "types": "./dist/srv.d.ts",
+      "default": "./dist/srv.js"
     }
   },
   "sideEffects": false,
