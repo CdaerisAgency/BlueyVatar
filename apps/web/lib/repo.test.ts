@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+// React's cache() is request scoped inside Next. Here one Map stands in for the request, cleared per test.
+const requestMemo = new Map<unknown, unknown>()
+vi.mock('react', () => ({
+  cache: (fn: () => unknown) => () => {
+    if (!requestMemo.has(fn)) requestMemo.set(fn, fn())
+    return requestMemo.get(fn)
+  },
+}))
 const restore = vi.fn()
 vi.mock('./auth', () => ({ oauthClient: async () => ({ restore }) }))
 const warn = vi.fn()
@@ -13,6 +21,7 @@ describe('repoSession', () => {
   beforeEach(() => {
     restore.mockReset()
     warn.mockReset()
+    requestMemo.clear()
   })
 
   it('throws SessionExpiredError when restore rejects', async () => {
@@ -41,6 +50,28 @@ describe('repoSession', () => {
     expect(err).not.toBeInstanceOf(SessionExpiredError)
     expect((err as Error).message).toBe(COPY.session.busy)
     expect(warn).toHaveBeenCalledWith('oauth lock unavailable', { did: 'did:plc:x' })
+  })
+
+  it('does not wait on the lock again for the same account later in the same request', async () => {
+    restore.mockRejectedValue(new Error('wrapped', { cause: new OAuthLockUnavailableError('lock', new Error('lock timeout')) }))
+    await repoSession('did:plc:x').catch(() => {})
+    expect(restore).toHaveBeenCalledTimes(1)
+    const err = await repoSession('did:plc:x').catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(RepoError)
+    expect((err as Error).message).toBe(COPY.session.busy)
+    expect(restore).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledTimes(1)
+    // Another account, and the next request, still try.
+    restore.mockResolvedValue({ did: 'other' })
+    await expect(repoSession('did:plc:y')).resolves.toEqual({ did: 'other' })
+    requestMemo.clear()
+    await expect(repoSession('did:plc:x')).resolves.toEqual({ did: 'other' })
+  })
+
+  it('does not remember a session that is gone, so a later restore in the request can still succeed', async () => {
+    restore.mockRejectedValueOnce(new Error('gone')).mockResolvedValueOnce({ did: 'x' })
+    await repoSession('did:plc:x').catch(() => {})
+    await expect(repoSession('did:plc:x')).resolves.toEqual({ did: 'x' })
   })
 
   it('logs the class name, cause class, status and OAuth code, never the message', async () => {

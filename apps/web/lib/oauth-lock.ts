@@ -5,11 +5,13 @@ import { getLockPool } from './pool'
 const g = globalThis as { __bvOauthLocks?: Map<string, Promise<unknown>> }
 
 /**
- * How long to wait for another holder of the same lock. The OAuth client holds it for at most 30 s (its refresh
- * timeout), so 35 s means a waiter never gives up on a live holder. Running without the lock is not an option: the
- * client then refreshes with a token another caller just used, gets invalid_grant, and deletes the stored session.
+ * How long to wait for another holder of the same lock, in milliseconds. A holder only keeps the lock for the
+ * session read or one refresh round trip to the token endpoint, normally well under a second, so 5 s covers a slow
+ * refresh. The client's own refresh timeout is 30 s, but a person must not stare at a page that long (issue #420).
+ * Running without the lock is not an option: the client then refreshes with a token another caller just used, gets
+ * invalid_grant, and deletes the stored session. A waiter that gives up throws instead, and the session stays intact.
  */
-const LOCK_WAIT = '35s'
+export const LOCK_WAIT_MS = 5000
 
 /** The lock could not be had (pool busy or holder stuck). The session is fine, and fn was not run. */
 export class OAuthLockUnavailableError extends Error {
@@ -36,7 +38,12 @@ function inProcess<T>(name: string, fn: () => T | PromiseLike<T>): Promise<T> {
 
 type Held = { client: pg.PoolClient; broken: () => boolean; detach: () => void }
 
-/** Takes a session level advisory lock on a client from the dedicated lock pool. Throws OAuthLockUnavailableError. */
+/**
+ * Opens a transaction on a client from the dedicated lock pool and takes a transaction level advisory lock in it.
+ * The lock lives and dies with that transaction, which a pooler (PgBouncer in transaction mode, Neon `-pooler`) keeps
+ * on one backend, so the lock cannot be left behind on a different backend than the one that took it. `SET LOCAL`
+ * scopes lock_timeout to the same transaction. Throws OAuthLockUnavailableError.
+ */
 async function acquire(pool: pg.Pool, key: string): Promise<Held> {
   let client: pg.PoolClient
   try {
@@ -53,8 +60,9 @@ async function acquire(pool: pg.Pool, key: string): Promise<Held> {
   client.on('error', onError)
   const held: Held = { client, broken: () => failed, detach: () => client.removeListener('error', onError) }
   try {
-    await client.query(`SET lock_timeout = '${LOCK_WAIT}'`)
-    await client.query('SELECT pg_advisory_lock(hashtext($1))', [key])
+    await client.query('BEGIN')
+    await client.query(`SET LOCAL lock_timeout = '${LOCK_WAIT_MS}ms'`)
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key])
     return held
   } catch (err) {
     held.detach()
@@ -63,18 +71,18 @@ async function acquire(pool: pg.Pool, key: string): Promise<Held> {
   }
 }
 
-async function release(held: Held, key: string): Promise<void> {
+/** Ends the transaction, which frees the lock. A client that fails to end it is destroyed, which also frees it. */
+async function release(held: Held): Promise<void> {
   const { client } = held
   let destroy = held.broken()
   if (!destroy) {
     try {
-      await client.query('SELECT pg_advisory_unlock(hashtext($1))', [key])
+      await client.query('COMMIT')
     } catch {
       destroy = true
     }
   }
   held.detach()
-  // A session level lock must not stay on a pooled connection, so a failed or broken one is dropped, which frees it.
   client.release(destroy)
 }
 
@@ -83,7 +91,7 @@ async function release(held: Held, key: string): Promise<void> {
  * each authenticated request) and around token refresh, with the library's name `@atproto-oauth-client-<did>`.
  * Refresh tokens are single use, so two machines refreshing one account at once can revoke the stored session.
  *
- * With a database the lock is a Postgres advisory lock named `oauth-lock:<library name>`, shared by every machine.
+ * With a database the lock is a Postgres transaction level advisory lock named `oauth-lock:<library name>`, shared by every machine.
  * It is taken on a dedicated small pool (OAUTH_LOCK_POOL_MAX), so a holder never uses a connection the session
  * store needs. If the lock cannot be had in time, this throws OAuthLockUnavailableError and does not run `fn`.
  * Without a database the lock serializes within this process.
@@ -96,6 +104,6 @@ export const oauthRequestLock: RuntimeLock = async <T>(name: string, fn: () => T
   try {
     return await fn()
   } finally {
-    await release(held, key)
+    await release(held)
   }
 }

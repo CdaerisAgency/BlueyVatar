@@ -5,17 +5,20 @@ vi.mock('./pool', () => ({ getLockPool: () => getLockPool() }))
 const warn = vi.fn()
 vi.mock('./obs', () => ({ log: { warn: (...a: unknown[]) => warn(...a) } }))
 
-import { OAuthLockUnavailableError, oauthRequestLock } from './oauth-lock'
+import { LOCK_WAIT_MS, OAuthLockUnavailableError, oauthRequestLock } from './oauth-lock'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-/** A fake pg.Pool: `max` connections, connect() waits for a free one, session advisory locks per key. */
+/** A fake pg.Pool: `max` connections, connect() waits for a free one, transaction level advisory locks per key
+ * (freed by COMMIT or ROLLBACK, or when the client is destroyed) and a lock_timeout that fails a waiter. */
 function fakePool(max: number, opts: { connectFails?: boolean; lockFails?: boolean } = {}) {
   let used = 0
   const waiting: (() => void)[] = []
   const held = new Map<string, Promise<void>>()
   const released: boolean[] = []
   const queries: string[] = []
+  /** Statements per client, in order of connect(). */
+  const perClient: string[][] = []
   const clients: { emit: (e: string) => void; listeners: () => number }[] = []
   const pool = {
     connect: async () => {
@@ -23,18 +26,40 @@ function fakePool(max: number, opts: { connectFails?: boolean; lockFails?: boole
       while (used >= max) await new Promise<void>((r) => waiting.push(r))
       used++
       const mine: (() => void)[] = []
+      const mySql: string[] = []
+      perClient.push(mySql)
+      let inTx = false
+      let timeoutMs = Infinity
       const handlers = new Set<() => void>()
       const client = {
         on: (_e: string, h: () => void) => handlers.add(h),
         removeListener: (_e: string, h: () => void) => handlers.delete(h),
         query: async (sql: string, params?: unknown[]) => {
           queries.push(sql)
+          mySql.push(sql)
           const key = String(params?.[0])
-          if (sql.includes('pg_advisory_unlock')) {
+          if (sql === 'BEGIN') {
+            inTx = true
+          } else if (sql.startsWith('SET LOCAL lock_timeout')) {
+            if (!inTx) throw new Error('SET LOCAL outside a transaction')
+            timeoutMs = Number(/'(\d+)ms'/.exec(sql)![1])
+          } else if (sql === 'COMMIT' || sql === 'ROLLBACK') {
+            inTx = false
             mine.pop()?.()
-          } else if (sql.includes('pg_advisory_lock')) {
+          } else if (sql.includes('pg_advisory_xact_lock')) {
+            if (!inTx) throw new Error('xact lock outside a transaction')
             if (opts.lockFails) throw new Error('canceling statement due to lock timeout')
-            while (held.has(key)) await held.get(key)
+            while (held.has(key)) {
+              let timer: ReturnType<typeof setTimeout> | undefined
+              const timedOut = new Promise<never>((_, rej) => {
+                timer = setTimeout(() => rej(new Error('canceling statement due to lock timeout')), timeoutMs)
+              })
+              try {
+                await Promise.race([held.get(key), timedOut])
+              } finally {
+                clearTimeout(timer)
+              }
+            }
             held.set(key, new Promise<void>((r) => mine.push(() => (held.delete(key), r()))))
           }
           return { rows: [] }
@@ -50,7 +75,7 @@ function fakePool(max: number, opts: { connectFails?: boolean; lockFails?: boole
       return client
     },
   }
-  return { pool, released, queries, clients, inUse: () => used }
+  return { pool, released, queries, perClient, clients, inUse: () => used }
 }
 
 describe('oauthRequestLock without a pool', () => {
@@ -103,15 +128,58 @@ describe('oauthRequestLock with a Postgres pool', () => {
     warn.mockReset()
   })
 
-  it('takes an advisory lock and releases it', async () => {
+  it('takes a transaction level advisory lock and releases it', async () => {
     const f = fakePool(2)
     getLockPool.mockReturnValue(f.pool)
     await expect(oauthRequestLock('@atproto-oauth-client-did:plc:x', () => 'v')).resolves.toBe('v')
-    expect(f.queries.some((q) => q.includes('lock_timeout'))).toBe(true)
-    expect(f.queries.filter((q) => q.includes('pg_advisory_lock'))).toHaveLength(1)
-    expect(f.queries.filter((q) => q.includes('pg_advisory_unlock'))).toHaveLength(1)
+    expect(f.queries.some((q) => q.includes(`'${LOCK_WAIT_MS}ms'`))).toBe(true)
+    expect(f.queries.filter((q) => q.includes('pg_advisory_xact_lock'))).toHaveLength(1)
+    expect(f.queries.some((q) => q.includes('pg_advisory_lock') || q.includes('pg_advisory_unlock'))).toBe(false)
     expect(f.released).toEqual([false])
     expect(f.inUse()).toBe(0)
+  })
+
+  it('takes and frees the lock inside one transaction on one client, so a pooler cannot split them', async () => {
+    const f = fakePool(4)
+    getLockPool.mockReturnValue(f.pool)
+    await Promise.all(['a', 'b'].map((k) => oauthRequestLock(k, async () => sleep(5))))
+    expect(f.perClient).toHaveLength(2)
+    for (const sql of f.perClient) {
+      expect(sql[0]).toBe('BEGIN')
+      expect(sql[1]).toMatch(/^SET LOCAL lock_timeout/)
+      expect(sql[2]).toContain('pg_advisory_xact_lock')
+      expect(sql[3]).toBe('COMMIT')
+      expect(sql).toHaveLength(4)
+    }
+  })
+
+  it('makes a waiter fail at the lock wait while another holder keeps the lock, then lets the holder finish', async () => {
+    vi.useFakeTimers()
+    try {
+      const f = fakePool(4)
+      getLockPool.mockReturnValue(f.pool)
+      let finish!: () => void
+      const holder = oauthRequestLock('k', () => new Promise<string>((r) => (finish = () => r('held'))))
+      await vi.advanceTimersByTimeAsync(0)
+      const fn = vi.fn(async () => 'ran')
+      const waiter = oauthRequestLock('k', fn)
+      const outcome = Promise.resolve(waiter).then(
+        () => 'ok',
+        (e: unknown) => e,
+      )
+      await vi.advanceTimersByTimeAsync(LOCK_WAIT_MS - 1)
+      expect(f.released).toEqual([])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(await outcome).toBeInstanceOf(OAuthLockUnavailableError)
+      expect(fn).not.toHaveBeenCalled()
+      expect(f.released).toEqual([true])
+      finish()
+      await expect(holder).resolves.toBe('held')
+      expect(f.released).toEqual([true, false])
+      expect(f.inUse()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('serializes concurrent calls for the same key across the pool', async () => {
@@ -187,7 +255,7 @@ describe('oauthRequestLock with a Postgres pool', () => {
         throw new Error('boom')
       }),
     ).rejects.toThrow('boom')
-    expect(f.queries.filter((q) => q.includes('pg_advisory_unlock'))).toHaveLength(1)
+    expect(f.queries.at(-1)).toBe('COMMIT')
     expect(f.released).toEqual([false])
     expect(f.inUse()).toBe(0)
     await expect(oauthRequestLock('k', () => 'again')).resolves.toBe('again')
