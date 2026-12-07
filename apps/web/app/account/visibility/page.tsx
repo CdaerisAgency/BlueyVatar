@@ -5,6 +5,8 @@ import { getDashboardStore } from '../../../lib/dashboard-store'
 import { isPublic, PUBLIC_DATA_NOTICE } from '../../../lib/visibility'
 import { VisibilityForm } from './VisibilityForm'
 
+export const metadata = { title: 'Visibility' }
+
 
 export default async function VisibilityPage() {
   const did = await requireDid('/account/visibility')

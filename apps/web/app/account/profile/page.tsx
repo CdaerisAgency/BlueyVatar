@@ -13,6 +13,8 @@ import { repoHandle } from '../../../lib/claims-repo'
 import { siteUrl } from '../../../lib/site'
 import { SignedInAs } from '../../../components/SignedInAs'
 
+export const metadata = { title: 'Profile' }
+
 const DELIVERY_URL = process.env.DELIVERY_URL ?? 'http://localhost:3001'
 const PUBLIC_DELIVERY_URL = process.env.PUBLIC_DELIVERY_URL || DELIVERY_URL
 

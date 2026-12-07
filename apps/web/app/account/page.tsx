@@ -21,6 +21,8 @@ import { LinkedEmailsSection } from './LinkedEmailsSection'
 import GallerySection from './GallerySection'
 import { ShareSection } from './ShareSection'
 
+export const metadata = { title: 'Overview' }
+
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ error?: string; qr?: string; galleryError?: string; galleryDone?: string }> }) {
   const did = await requireDid('/account')
