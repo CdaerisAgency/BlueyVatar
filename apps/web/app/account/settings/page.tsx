@@ -8,6 +8,8 @@ import { displayName } from '../../../lib/viewer-core'
 import { DANGER_ZONE, SETTINGS_GROUPS } from '../../../lib/settings-hub'
 import { signOutEverywhere, signOutSession } from './actions'
 
+export const metadata = { title: 'Sign-out options' }
+
 
 const when = (d: Date) => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
 

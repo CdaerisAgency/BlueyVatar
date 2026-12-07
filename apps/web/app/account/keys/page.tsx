@@ -13,6 +13,8 @@ import { getOrganization } from '../../../lib/orgs/store'
 import { getPool } from '../../../lib/store'
 import { CreateKeyForm, KeyActions } from './KeyControls'
 
+export const metadata = { title: 'API keys' }
+
 /** Reads live admin settings; per request like every settings reader (lib/settings-pages-dynamic.test.ts). */
 export const dynamic = 'force-dynamic'
 

@@ -9,6 +9,8 @@ import { limited } from '../../../../lib/rate-guard'
 import { ImportForm } from './ImportForm'
 import { SignedInAs } from '../../../../components/SignedInAs'
 
+export const metadata = { title: 'Import an avatar' }
+
 
 
 export default async function ImportPage({ searchParams }: { searchParams: Promise<{ source?: string; error?: string }> }) {

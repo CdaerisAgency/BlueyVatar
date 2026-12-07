@@ -8,6 +8,8 @@ import { requireDid } from '../../../lib/auth'
 import { getStore } from '../../../lib/store'
 import { SignedInAs } from '../../../components/SignedInAs'
 
+export const metadata = { title: 'Verify' }
+
 
 export default async function VerifyPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const did = await requireDid('/account/verify')

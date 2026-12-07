@@ -11,6 +11,8 @@ import { myOffers } from '../../../lib/effects/my-offers'
 import { cancelAway, deleteFrame, saveAway, saveFrame } from './actions'
 import { SignedInAs } from '../../../components/SignedInAs'
 
+export const metadata = { title: 'Effects' }
+
 
 const STATE_TEXT = {
   off: 'Out-of-office is off.',

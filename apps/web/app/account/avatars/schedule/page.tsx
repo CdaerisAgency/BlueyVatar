@@ -15,6 +15,8 @@ import { TimezoneInput } from './TimezoneInput'
 import { longDate } from '../../../../components/longDate'
 import { SignedInAs } from '../../../../components/SignedInAs'
 
+export const metadata = { title: 'Avatar calendar' }
+
 
 const WEEKDAYS = [
   { n: 1, label: 'Monday' }, { n: 2, label: 'Tuesday' }, { n: 3, label: 'Wednesday' }, { n: 4, label: 'Thursday' },
