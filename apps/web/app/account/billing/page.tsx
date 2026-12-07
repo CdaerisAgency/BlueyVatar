@@ -16,6 +16,8 @@ import { PlanList } from './PlanList'
 import { NOTICE, PLAN_NAME, UNAVAILABLE } from './notices'
 import { cancelPlanChange, cancelSubscription, openPortal, resumeSubscription, switchPlan } from './actions'
 
+export const metadata = { title: 'Plan and billing' }
+
 
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; error?: string; done?: string; change?: string; org?: string }> }) {
   const did = await requireDid('/account/billing')

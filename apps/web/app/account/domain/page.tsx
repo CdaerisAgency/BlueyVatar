@@ -11,6 +11,8 @@ import { DomainForm } from './DomainForm'
 import { PollRefresh } from './PollRefresh'
 import { SignedInAs } from '../../../components/SignedInAs'
 
+export const metadata = { title: 'Custom profile domain' }
+
 
 export default async function DomainPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const did = await requireDid('/account/domain')

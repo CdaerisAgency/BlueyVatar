@@ -20,6 +20,8 @@ import LinkedEmail from '../LinkedEmail'
 import { makeDefault, removeImage, uploadImage } from './actions'
 import { SignedInAs } from '../../../components/SignedInAs'
 
+export const metadata = { title: 'Avatars' }
+
 
 export default async function AvatarsPage({ searchParams }: { searchParams: Promise<{ error?: string; done?: string }> }) {
   const did = await requireDid('/account/avatars')

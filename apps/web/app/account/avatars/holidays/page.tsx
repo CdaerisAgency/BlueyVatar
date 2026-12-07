@@ -16,6 +16,8 @@ import { HolidayCredit } from './HolidayCredit'
 import { longDate } from '../../../../components/longDate'
 import { SignedInAs } from '../../../../components/SignedInAs'
 
+export const metadata = { title: 'Holiday avatars' }
+
 
 const imageName = (i: StoredImage | undefined) => (i ? i.value.alt || `Image from ${i.value.createdAt.slice(0, 10)}` : 'Image missing')
 
