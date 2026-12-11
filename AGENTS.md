@@ -26,7 +26,7 @@ Rules for AI agents and people working in this repository. `CLAUDE.md` points he
 ## Deploying
 - The runbook index is `docs/deploy.md`, with one topic file each under `docs/deploy/`. Read the topics that apply before any deploy-related work.
 - Agents may deploy, run `fly` commands, change Fly secrets, and run migrations against staging or production, but only when the owner asks for that specific action in the current conversation. Never deploy on your own initiative, never deploy automatically (for example after a merge), and treat one approval as covering only the action named. Say what will be deployed and where, then wait for the go-ahead.
-- CI deploys are opt-in. `.github/workflows/deploy.yml` runs on push to `main` only when the repository variable `FLY_DEPLOY_ENABLED` is `true`. Merging a PR can trigger a deploy, and any migration in it, when that variable is on, so say so in the PR when it adds a migration.
+- CI deploys are opt-in. `.github/workflows/deploy.yml` runs on manual workflow dispatch from `main` when the repository variable `FLY_DEPLOY_ENABLED` is `true`. Each dispatch requires the owner to trigger it through the Actions tab or the GitHub Actions API. Say so in the PR when it adds a migration, since migrations run as part of a deploy triggered by hand after the PR is merged.
 - Staging comes first. Test risky changes on staging with the owner before production.
 
 ## Files that many pull requests touch

@@ -105,10 +105,12 @@ public fun avatarUrl(o: AvatarUrlOptions): String {
         require(isHexHash(h)) { "hash must be 64 (SHA-256) or 32 (MD5) hex characters; use emailHash(email)" }
         path = "/avatar/$h"
     } else {
-        val id = stripAt(jsTrim(o.did ?: o.handle ?: ""))
-        require(o.did == null || isDid(id)) { "did must look like did:plc:... or did:web:..." }
-        require(o.handle == null || isHandle(id)) { "handle contains invalid characters" }
-        path = "/u/" + encodeUriComponent(if (o.did != null) id else id.lowercase())
+        val did = o.did?.takeIf { it.isNotEmpty() }
+        val handle = o.handle?.takeIf { it.isNotEmpty() }
+        val id = stripAt(jsTrim(did ?: handle ?: ""))
+        require(did == null || isDid(id)) { "did must look like did:plc:... or did:web:..." }
+        require(handle == null || isHandle(id)) { "handle contains invalid characters" }
+        path = "/u/" + encodeUriComponent(if (did != null) id else id.lowercase())
     }
     val qs = q.joinToString("&") { (k, v) -> formEncode(k) + "=" + formEncode(v) }
     return origin(o.baseUrl) + path + (if (qs.isEmpty()) "" else "?$qs")

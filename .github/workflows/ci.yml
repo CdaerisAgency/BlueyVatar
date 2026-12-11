@@ -68,6 +68,10 @@ jobs:
       - name: Require the Postgres test database
         run: node tools/check-test-db.mjs
 
+      # apps/web's lib/wordpress-plugin.test.ts runs the WordPress plugin's PHP.
+      - name: Ensure PHP and mbstring are installed
+        run: bash .github/scripts/ensure-php.sh
+
       - name: Test
         run: pnpm test
 
@@ -91,11 +95,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Ensure PHP is installed
-        run: |
-          if ! command -v php >/dev/null; then
-            bash .github/scripts/with-apt-lock.sh sh -c 'sudo apt-get -o DPkg::Lock::Timeout=300 update && sudo apt-get -o DPkg::Lock::Timeout=300 install -y php-cli'
-          fi
+      - name: Ensure PHP and mbstring are installed
+        run: bash .github/scripts/ensure-php.sh
 
       - name: Lint
         run: find integrations/wordpress -name '*.php' -print0 | xargs -0 -n1 php -l

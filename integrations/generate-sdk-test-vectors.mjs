@@ -53,6 +53,7 @@ const avatarCases = [
   ['did web', { did: 'did:web:example.com' }],
   ['did with @ and whitespace', { did: ' @did:plc:abc123 ' }],
   ['empty hash with handle uses the handle', { hash: '', handle: 'alice.example.com' }],
+  ['empty did with handle uses the handle', { did: '', handle: 'alice.example.com' }],
   ['no identity', {}],
   ['empty identity', { hash: '' }],
   ['two identities', { hash: ADA, handle: 'a.example.com' }],
@@ -103,6 +104,35 @@ function run(fn, options) {
   }
 }
 
+// Plugin base URL rule (WordPress, phpBB, Flarum, NodeBB, Discourse). It is not in packages/avatar, so the expected
+// values are written out here. expected null means the plugin rejects the input and uses its default base URL.
+const baseUrlCases = [
+  ['plain origin', 'https://img.blueyvatar.com', 'https://img.blueyvatar.com'],
+  ['uppercase scheme and host', 'HTTPS://Img.BlueyVatar.com', 'https://img.blueyvatar.com'],
+  ['trailing slashes', 'https://img.blueyvatar.com///', 'https://img.blueyvatar.com'],
+  ['surrounding spaces', '  https://img.example.org  ', 'https://img.example.org'],
+  ['port', 'https://avatars.example.org:8443/', 'https://avatars.example.org:8443'],
+  ['highest port', 'https://h.example:65535', 'https://h.example:65535'],
+  ['port zero', 'https://h.example:0', null],
+  ['port too large', 'https://h.example:65536', null],
+  ['dangling colon', 'https://h.example:', null],
+  ['path kept, case kept', 'https://avatars.example.org/Prefix/', 'https://avatars.example.org/Prefix'],
+  ['nested path', 'https://h.example/a/b//', 'https://h.example/a/b'],
+  ['query', 'https://h.example/?a=1', null],
+  ['empty query marker', 'https://h.example/x?', null],
+  ['fragment', 'https://h.example/#x', null],
+  ['credentials', 'https://user:pw@h.example', null],
+  ['user only', 'https://user@h.example', null],
+  ['http', 'http://img.blueyvatar.com', null],
+  ['protocol relative', '//img.blueyvatar.com', null],
+  ['javascript', 'javascript:alert(1)', null],
+  ['empty', '', null],
+  ['no host', 'https://', null],
+  ['dot dot host', 'https://..', null],
+  ['empty label', 'https://a..example.org', null],
+  ['space in path', 'https://h.example/a b', null],
+]
+
 const vectors = {
   description:
     'Shared test vectors for the BlueyVatar Swift and Kotlin SDKs. Generated from packages/avatar by integrations/generate-sdk-test-vectors.mjs. Do not edit by hand.',
@@ -110,6 +140,7 @@ const vectors = {
   emailHash: await Promise.all(emails.map(async (input) => ({ input, expected: await emailHash(input) }))),
   avatarUrl: avatarCases.map(([name, options]) => ({ name, options, ...run(avatarUrl, options) })),
   profileUrl: profileCases.map(([name, options]) => ({ name, options, ...run(profileUrl, options) })),
+  baseUrl: baseUrlCases.map(([name, input, expected]) => ({ name, input, expected })),
 }
 
 const json = JSON.stringify(vectors, null, 2) + '\n'

@@ -25,7 +25,7 @@ Admin, Settings, search for `blueyvatar`.
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `blueyvatar_avatars_enabled` | off | Turns the plugin on. |
-| `blueyvatar_base_url` | `https://img.blueyvatar.com` | The delivery host. Must be `https://`, a host name, and an optional port, with no path. Change it only if you self-host. |
+| `blueyvatar_base_url` | `https://img.blueyvatar.com` | The delivery host. Must be `https://`, a host name, an optional port, and an optional path, with no query or fragment. Change it only if you self-host. |
 | `blueyvatar_default_image` | `404` | What to fetch when a member has no BlueyVatar avatar. `404` keeps the Discourse letter avatar. Any other style (`mp`, `identicon`, `monsterid`, `wavatar`, `retro`, `robohash`, `pagan`, `blank`) is downloaded and stored as that member's avatar, so it replaces the letter avatar. |
 
 ## Install

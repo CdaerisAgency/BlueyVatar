@@ -76,11 +76,11 @@ RSpec.describe "BlueyVatar avatar download" do
       expect(SiteSetting.blueyvatar_default_image).to eq("404")
     end
 
-    it "rejects a base URL that is not an https origin" do
+    it "rejects a base URL that is not https or has a query" do
       expect { SiteSetting.blueyvatar_base_url = "http://img.blueyvatar.com" }.to raise_error(
         Discourse::InvalidParameters,
       )
-      expect { SiteSetting.blueyvatar_base_url = "https://img.blueyvatar.com/x" }.to raise_error(
+      expect { SiteSetting.blueyvatar_base_url = "https://img.blueyvatar.com/?x=1" }.to raise_error(
         Discourse::InvalidParameters,
       )
     end

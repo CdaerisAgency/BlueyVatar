@@ -39,7 +39,8 @@ class main_module
 			{
 				$base_url = url_builder::DEFAULT_BASE_URL;
 			}
-			if (!url_builder::is_valid_base_url($base_url))
+			$normalized = url_builder::normalize_base_url($base_url);
+			if ($normalized === null)
 			{
 				trigger_error($user->lang('ACP_BLUEYVATAR_BAD_URL') . adm_back_link($this->u_action), E_USER_WARNING);
 			}
@@ -48,7 +49,7 @@ class main_module
 				trigger_error($user->lang('ACP_BLUEYVATAR_BAD_STYLE') . adm_back_link($this->u_action), E_USER_WARNING);
 			}
 
-			$config->set('cdaeris_blueyvatar_base_url', rtrim($base_url, '/'));
+			$config->set('cdaeris_blueyvatar_base_url', $normalized);
 			$config->set('cdaeris_blueyvatar_default', $style);
 			trigger_error($user->lang('ACP_BLUEYVATAR_SAVED') . adm_back_link($this->u_action));
 		}
