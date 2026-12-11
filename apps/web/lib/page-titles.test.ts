@@ -20,7 +20,8 @@ function routeFiles(dir = APP, rel = ''): string[] {
 }
 
 /** True when the file sets a title: generateMetadata, a `metadata` with `title`, or the pageMetadata helper. */
-function setsTitle(src: string): boolean {
+function setsTitle(raw: string): boolean {
+  const src = raw.replace(/\r\n/g, '\n')
   if (/export\s+(async\s+)?function\s+generateMetadata\b/.test(src)) return true
   const m = /export\s+const\s+metadata\b[^=]*=\s*([\s\S]*?)\n(?:\n|export|const|function)/.exec(src)
   return /\btitle\s*:|pageMetadata\(/.test(m?.[1] ?? '')
@@ -46,9 +47,9 @@ describe('page titles', () => {
     }
   })
 
-  it('sets the error page title from the client, since error.tsx cannot export metadata', () => {
+  it('renders a title element on the error page, since error.tsx cannot export metadata', () => {
     const src = readFileSync(`${APP}/error.tsx`, 'utf8')
-    expect(src).toMatch(/document\.title\s*=\s*ERROR_TITLE/)
+    expect(src).toContain('<title>{ERROR_TITLE}</title>')
     expect(src).toContain('`${COPY.error.title} | BlueyVatar`')
   })
 })
