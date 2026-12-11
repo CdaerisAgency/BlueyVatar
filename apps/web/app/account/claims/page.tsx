@@ -100,10 +100,12 @@ export default async function ClaimsPage({ searchParams }: { searchParams: Promi
     const session = await repoSession(did)
     ;[claims, handle, apps] = await Promise.all([
       listClaims(session),
+      // The handle is optional here: the claims list still loads without it.
       repoHandle(session).catch(() => null),
       // No sign-in needed: the DID is already proven, so records in an app's collection mean the same identity.
       xrpc<{ collections?: unknown }>(session, 'GET', 'com.atproto.repo.describeRepo', { params: { repo: did } })
         .then((r) => (Array.isArray(r.collections) ? detectAtprotoApps(r.collections) : []))
+        // An unreachable PDS is expected here: no apps are detected.
         .catch(() => [] as AtprotoApp[]),
     ])
   } catch (err) {

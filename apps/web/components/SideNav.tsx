@@ -25,6 +25,7 @@ export default function SideNav({ groups }: { groups: NavGroup[] }) {
     try {
       setOpen(openGroupIds(path, parseStoredOpen(localStorage.getItem(NAV_STORAGE_KEY)), groups))
     } catch {
+      // Storage blocked or unreadable: open the default groups.
       setOpen(openGroupIds(path, null, groups))
     }
   }, [path, groups])

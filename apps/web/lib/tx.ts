@@ -24,6 +24,7 @@ export async function inTx<T>(
     await c.query('COMMIT')
     return out
   } catch (err) {
+    // A failed rollback is secondary: the original error is returned or rethrown below.
     await c.query('ROLLBACK').catch(() => {})
     if (err instanceof Abort) return err.value as T
     throw err

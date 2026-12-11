@@ -35,6 +35,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   try {
     const session = await repoSession(did)
     ;[images, pds] = await Promise.all([listImages(session), pdsUrl(session)])
+    // Optional: without the profile time zone, the default zone is kept.
     const tz = (await getProfile(session).catch(() => null))?.value.timezone
     if (typeof tz === 'string' && tz) profileZone = tz
   } catch (err) {

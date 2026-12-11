@@ -130,6 +130,7 @@ export async function xrpc<T>(session: OAuthSession, method: 'GET' | 'POST', nsi
       throw err
     })
   if (!res.ok) {
+    // A non-JSON error body has no message: the status message below is used.
     const err = (await res.json().catch(() => ({}))) as { error?: string; message?: string }
     throw new RepoError(err.error ?? `Your Bluesky account's home server returned an error (${res.status})`)
   }
@@ -173,6 +174,7 @@ export async function getProfile(session: OAuthSession): Promise<{ cid: string; 
     `/xrpc/com.atproto.repo.getRecord?${new URLSearchParams({ repo: session.did, collection: PROFILE_COLLECTION, rkey: 'self' })}`,
   )
   if (res.ok) return (await res.json()) as { cid: string; value: ProfileRecord }
+  // A non-JSON error body has no code: the status message below is used.
   const err = (await res.json().catch(() => ({}))) as { error?: string }
   if (err.error === 'RecordNotFound') return null
   throw new RepoError(err.error ?? `Your Bluesky account's home server returned an error (${res.status})`)

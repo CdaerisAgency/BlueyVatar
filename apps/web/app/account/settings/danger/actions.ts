@@ -34,6 +34,7 @@ export async function deleteMyData(form: FormData): Promise<void> {
     console.error('account deletion failed', err instanceof Error ? err.message : 'unknown')
     return back('Something went wrong and your data was not deleted. Try again.')
   }
+  // Data is already deleted: the revoke is best effort and must not block the redirect.
   await (await oauthClient()).revoke(did).catch(() => undefined)
   await clearSessionCookie()
   return redirect('/data-deleted')

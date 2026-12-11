@@ -29,6 +29,7 @@ export async function GET(req: Request) {
           ? await linkFromSession(session)
           : { kind: 'error', message: 'Sign in again before linking an email.' }
       } finally {
+        // Sign-out is best effort; the sign-in outcome does not depend on it.
         await session.signOut().catch(() => undefined)
       }
     }

@@ -50,9 +50,11 @@ async function readProfile(server: HomeServer, app: PushApp): Promise<Read> {
     return 'home_server'
   }
   if (res.ok) {
+    // A non-JSON body reads as no profile, which the check below reports as home_server.
     const body = (await res.json().catch(() => null)) as { cid?: string; value?: ProfileValue } | null
     return body?.cid && body.value && typeof body.value === 'object' ? { cid: body.cid, value: body.value } : 'home_server'
   }
+  // A non-JSON error body has no code: the status below decides.
   const err = (await res.json().catch(() => ({}))) as { error?: string }
   if (err.error === 'RecordNotFound') return 'none'
   return res.status === 401 || res.status === 403 ? 'no_permission' : 'home_server'
@@ -77,6 +79,7 @@ async function writeAvatar(server: HomeServer, app: PushApp, current: { cid: str
     return fail(app, 'home_server')
   }
   if (res.ok) return { ok: true, avatar: next, previous: previous ?? null, created: false }
+  // A non-JSON error body has no code: the status below decides.
   const err = (await res.json().catch(() => ({}))) as { error?: string }
   if (err.error === 'InvalidSwap') return fail(app, 'conflict')
   if (err.error === 'InvalidBlob' || err.error === 'BlobNotFound') return fail(app, 'blob_gone')
@@ -101,6 +104,7 @@ async function createProfile(server: HomeServer, app: PushApp, next: BlobRef): P
     return fail(app, 'home_server')
   }
   if (res.ok) return { ok: true, avatar: next, previous: null, created: true }
+  // A non-JSON error body has no code: the status below decides.
   const err = (await res.json().catch(() => ({}))) as { error?: string }
   if (err.error === 'InvalidSwap' || err.error === 'RecordAlreadyExists') return fail(app, 'conflict')
   if (err.error === 'InvalidBlob' || err.error === 'BlobNotFound') return fail(app, 'blob_gone')

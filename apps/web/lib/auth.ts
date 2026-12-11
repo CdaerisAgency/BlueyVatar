@@ -30,6 +30,7 @@ async function buildClient(sessionStore: NodeOAuthClientOptions['sessionStore'])
 
 export function oauthClient(): Promise<NodeOAuthClient> {
   g.__bvClient ??= buildClient(getStore().oauthSession)
+  // Callers receive the rejection; this only clears the memo so the next call retries.
   g.__bvClient.catch(() => {
     g.__bvClient = undefined
   })
