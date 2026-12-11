@@ -23,6 +23,7 @@ metrics.describe('delivery_rate_limit_rejections_total', 'Requests rejected with
 metrics.describe('settings_refresh_failures_total', 'Failed refreshes of the admin settings snapshot (the last good snapshot stays in use)')
 metrics.describe('delivery_postgres_errors_total', 'Postgres pool errors and failed batched counter flushes')
 metrics.describe('delivery_readyz_failures_total', 'Failed /readyz probes')
+metrics.describe('delivery_metering_failures_total', 'Metering writes that failed and were skipped, by op')
 
 const BLOB_OK = new Set(['ok', 'cache_hit'])
 

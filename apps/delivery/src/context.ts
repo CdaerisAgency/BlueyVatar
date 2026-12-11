@@ -18,9 +18,10 @@ export function isRestricted(v: Visibility): boolean {
 }
 
 /** Metering never blocks a response: a failed write is logged and yields null, and delivery goes on. */
-export async function meter<T>(logger: Logger, op: string, write: Promise<T>): Promise<T | null> {
+export async function meter<T>(ctx: Pick<Ctx, 'logger' | 'metrics'>, op: string, write: Promise<T>): Promise<T | null> {
   return write.catch((err: unknown) => {
-    logger.warn('metering write failed; delivery continues', { op, err })
+    ctx.metrics.inc('delivery_metering_failures_total', { op })
+    ctx.logger.warn('metering write failed; delivery continues', { op, err })
     return null
   })
 }
@@ -168,6 +169,6 @@ export async function gateProfile(
 /** Resolves the identity, meters the origin resolution, then runs the profile gate. /go and /qr use it. */
 export async function resolveGated(c: Context, ctx: Ctx, id: ParsedId, e: Ok, opts: { visibility?: boolean } = {}): Promise<GateResult<HandledIdentity>> {
   const identity = await ctx.findIdentity(id)
-  if (e.licenseId) await meter(ctx.logger, 'origin_resolution', ctx.deps.usage.add(e.licenseId, 'origin_resolution'))
+  if (e.licenseId) await meter(ctx, 'origin_resolution', ctx.deps.usage.add(e.licenseId, 'origin_resolution'))
   return gateProfile(c, ctx, id, e, identity, { requireHandle: true, visibility: opts.visibility })
 }

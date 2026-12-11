@@ -20,7 +20,7 @@ function memoPerDid<T>(f: (did: string) => Promise<T>): (did: string) => Promise
 }
 
 export function mountAvatar(app: Hono<AppEnv>, ctx: Ctx): void {
-  const { deps, logger, metrics, entitle, visibilityAllows, signedPath } = ctx
+  const { deps, metrics, entitle, visibilityAllows, signedPath } = ctx
 
   function respondDefault(c: Context, p: AvatarParams, seed: string, initials: string) {
     c.header('cache-control', `private, max-age=${p.ttlSeconds}`)
@@ -97,7 +97,7 @@ export function mountAvatar(app: Hono<AppEnv>, ctx: Ctx): void {
     const identity = await lookup(gate)
     metrics.inc('delivery_resolutions_total', { route: 'avatar', result: identity ? 'found' : 'miss' })
     if (e.licenseId) {
-      const used = await meter(logger, 'origin_resolution', deps.usage.add(e.licenseId, 'origin_resolution'))
+      const used = await meter(ctx, 'origin_resolution', deps.usage.add(e.licenseId, 'origin_resolution'))
       if (used !== null) await deps.alerts?.check(e.licenseId, e.tier, used, deps.settings.current())
     }
     // With json=true every miss answers in JSON with found: false, and every miss body is the

@@ -60,13 +60,13 @@ export function mountProfile(app: Hono<AppEnv>, ctx: Ctx): void {
     if (!id) return fail(c, 400, 'invalid_identifier', 'Expected a hash, handle, or DID')
     if (identity === undefined) identity = await findIdentity(id)
     metrics.inc('delivery_resolutions_total', { route: 'profile', result: identity ? 'found' : 'miss' })
-    if (e.licenseId) await meter(logger, 'profile_json', deps.usage.add(e.licenseId, 'profile_json'))
+    if (e.licenseId) await meter(ctx, 'profile_json', deps.usage.add(e.licenseId, 'profile_json'))
     const gate = await gateProfile(c, ctx, id, e, identity)
     if (!gate.ok) return gate.res
     identity = gate.identity
     const vis = gate.vis
     // Same condition as the profile_json meter, so the keyed-call count has one source of truth. Never blocks the response.
-    if (e.licenseId) await meter(logger, 'profile_call', deps.usage.addProfileCall(identity.did))
+    if (e.licenseId) await meter(ctx, 'profile_call', deps.usage.addProfileCall(identity.did))
 
     let ownReadFailed = false
     let bskyReadFailed = false

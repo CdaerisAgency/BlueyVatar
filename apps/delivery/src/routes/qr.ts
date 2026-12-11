@@ -18,16 +18,23 @@ const PLATFORM_SLUG = /^[a-z0-9-]+$/
 /** Gravatar's `version` values for the QR style (issue #293): 1 is standard, 3 is small dots. */
 const GRAVATAR_VERSION_STYLES: Record<string, QrStyle> = { '1': 'square', '3': 'dots' }
 
-/** The site's circle logo, read once. A failed read is not cached, so the next request tries again. apps/web/public/logo.jpg sits three levels up from both src/routes/ and dist/routes/. */
-let logoFile: Promise<Uint8Array> | undefined
-function readLogoFile(): Promise<Uint8Array> {
-  logoFile ??= readFile(new URL('../../../web/public/logo.jpg', import.meta.url))
-    .then((b) => new Uint8Array(b))
-    .catch((err: unknown) => {
-      logoFile = undefined
-      throw err
-    })
-  return logoFile
+/** A failed logo read is remembered this long, so a missing file is not re-read and logged on every request. */
+const LOGO_FAILURE_TTL_MS = 60_000
+
+/**
+ * The site's circle logo for QR codes. A successful read is kept for the life of the process; a failed one is
+ * kept for LOGO_FAILURE_TTL_MS. Each call returns the same promise until its entry expires.
+ */
+export function cachedLogo(read: () => Promise<Uint8Array>, now: () => number = Date.now): () => Promise<Uint8Array> {
+  let entry: { bytes: Promise<Uint8Array>; expires: number } | undefined
+  return () => {
+    if (!entry || entry.expires <= now()) {
+      const bytes = read()
+      entry = { bytes, expires: Infinity }
+      bytes.catch(() => { entry = { bytes, expires: now() + LOGO_FAILURE_TTL_MS } })
+    }
+    return entry.bytes
+  }
 }
 
 function dataUri(bytes: Uint8Array, mime: 'image/png' | 'image/jpeg'): string {
@@ -37,12 +44,16 @@ const isPng = (b: Uint8Array) => b.length > 8 && b[0] === 0x89 && b[1] === 0x50 
 
 export function mountQr(app: Hono<AppEnv>, ctx: Ctx): void {
   const { deps, logger, profileBase, entitleOrFail } = ctx
+  // apps/web/public/logo.jpg sits three levels up from both src/routes/ and dist/routes/.
+  const readLogo = cachedLogo(() => readFile(new URL('../../../web/public/logo.jpg', import.meta.url))
+    .then((b) => new Uint8Array(b))
+    .catch((err: unknown) => {
+      logger.warn('qr logo unreadable; sending the plain code', { err })
+      throw err
+    }))
 
   async function logoImage(): Promise<CenterImage | null> {
-    const bytes = deps.qrLogo ?? (await readLogoFile().catch((err: unknown) => {
-      logger.warn('qr logo unreadable; sending the plain code', { err })
-      return null
-    }))
+    const bytes = deps.qrLogo ?? (await readLogo().catch(() => null))
     if (!bytes) return null
     return { dataUri: dataUri(bytes, isPng(bytes) ? 'image/png' : 'image/jpeg'), shape: 'round' }
   }

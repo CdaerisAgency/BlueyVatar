@@ -83,8 +83,8 @@ export function mountImg(app: Hono<AppEnv>, ctx: Ctx): void {
     const warm = c.req.header(WARM_HEADER)
     const isWarm = !!deps.warmSecret && !!warm && secretsEqual(warm, deps.warmSecret)
     if (!isWarm) {
-      await meter(logger, 'transform', deps.usage.addService(did, 'transform'))
-      await meter(logger, 'bytes_delivered', deps.usage.addService(did, 'bytes_delivered', bytes.byteLength))
+      await meter(ctx, 'transform', deps.usage.addService(did, 'transform'))
+      await meter(ctx, 'bytes_delivered', deps.usage.addService(did, 'bytes_delivered', bytes.byteLength))
     }
     return c.body(bytes as Uint8Array<ArrayBuffer>, 200, {
       'content-type': `image/${format}`,
