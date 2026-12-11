@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+// Next's own matcher, so the header test uses the same path syntax as next.config.ts without a new dependency.
+// @ts-expect-error Next ships no types for its compiled copy of path-to-regexp
+import { pathToRegexp } from 'next/dist/compiled/path-to-regexp'
 import config from '../next.config'
 import { FRAME_PROTECTED_SOURCE } from './chrome'
 import { GET as card } from '../app/p/[handle]/card/route'
@@ -137,6 +140,24 @@ describe('card and oEmbed routes', () => {
   })
 
   describe('clickjacking headers from next.config', () => {
+    // Next compiles each header source with this matcher (strict, case-insensitive), as buildCustomRoute does.
+    const matches = (source: string, path: string) => pathToRegexp(source, [], { strict: true, sensitive: false, delimiter: '/' }).test(path)
+    // The frame headers next.config sends for a path, keyed by lowercase header name.
+    const framing = async (path: string) => {
+      const out: Record<string, string> = {}
+      for (const r of (await config.headers!()).filter((r) => matches(r.source, path))) {
+        for (const h of r.headers) if (/^(content-security-policy|x-frame-options)$/i.test(h.key)) out[h.key.toLowerCase()] = h.value
+      }
+      return out
+    }
+
+    it.each(['/', '/admin', '/account', '/login', '/oauth/callback', '/p/foocard', '/p/foo'])('%s allows only this site to frame it', async (path) => {
+      expect(await framing(path), path).toEqual({ 'content-security-policy': "frame-ancestors 'self'", 'x-frame-options': 'SAMEORIGIN' })
+    })
+    it.each(['/p/foo/card', '/p/foo/card/', '/p/foo.card'])('%s gets no next.config framing header, so the card route governs it', async (path) => {
+      expect(await framing(path), path).toEqual({})
+    })
+
     it('send one frame-ancestors policy per page: no other rule sets a CSP or X-Frame-Options', async () => {
       const rules = (await config.headers!()).filter((r) => r.headers.some((h) => /^(content-security-policy|x-frame-options)$/i.test(h.key)))
       expect(rules.map((r) => r.source)).toEqual([FRAME_PROTECTED_SOURCE])
