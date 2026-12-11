@@ -1,5 +1,5 @@
 import type pg from 'pg'
-import { LOCK_MINUTES, SKIP_HOURS, type QueueName } from '@blueyvatar/core/moderation'
+import { LOCK_MINUTES, SKIP_HOURS, canViewChildSafety, type QueueName } from '@blueyvatar/core/moderation'
 import type { Q } from './moderation'
 import { ORDER_BY, QUEUE_WHERE } from './review-queue'
 import { inTx } from '../tx'
@@ -34,6 +34,7 @@ export async function skipCase(q: Q, id: number, actor: string): Promise<void> {
  * oldest case nobody holds that they have not skipped. Two reviewers never receive the same case.
  */
 export async function nextCase(pool: pg.Pool, queue: QueueName, actor: string, now: Date = new Date()): Promise<number | null> {
+  if (queue === 'child_safety' && !canViewChildSafety(actor)) return null
   const skipSince = new Date(now.getTime() - SKIP_HOURS * 3_600_000)
   return inTx(pool, async (c) => {
     const { rows } = await c.query<{ id: number }>(
