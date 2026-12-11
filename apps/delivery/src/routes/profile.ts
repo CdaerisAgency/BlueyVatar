@@ -82,7 +82,7 @@ export function mountProfile(app: Hono, ctx: Ctx): void {
     ])
     // The !no-unauthenticated self-label hides the whole account. A failed read cannot rule it out, so it hides too.
     if (bskyReadFailed || selfLabelHidesAccount(bsky)) return fail(c, 404, 'not_found', 'Profile unavailable')
-    const picked = pickCandidate(await deps.resolver.candidates(identity), 'g', false)
+    const picked = pickCandidate(await deps.resolver.candidates(identity, bsky), 'g', false)
     // Attested claims only. The Free tier cap applies to the JSON (spec section 11.1); the
     // oldest verifications are kept. Hidden accounts stay in the list with hidden: true.
     const cap = entitlementsFor(e.tier, deps.settings.current()).maxVerifiedAccountsInJson
@@ -93,7 +93,7 @@ export function mountProfile(app: Hono, ctx: Ctx): void {
     // are signed /img paths. The page shows at most GALLERY_MAX.
     const plus = isPlusDid(identity.did, deps.plusDids) || (await deps.index.hasPlusSubscription(identity.did, new Date(deps.now?.() ?? Date.now())))
     const gallery = plus
-      ? (await deps.resolver.galleryItems(identity))
+      ? (await deps.resolver.galleryItems(identity, bsky))
           .filter((g) => ratingAllowed(g.rating, 'g'))
           .slice(0, GALLERY_MAX)
           .map((g) => ({ url: signedPath(c, e, vis, identity.did, g.cid, 512, 'png'), caption: g.caption }))

@@ -154,6 +154,15 @@ describe.skipIf(!url)('postgres stores', () => {
     expect(await index.isBlocked(DID, 'bafyone')).toBe(false)
   })
 
+  it('returns only the active blocks among the requested CIDs', async () => {
+    const index = new PgIndexStore(pool)
+    const did = 'did:plc:blocker'
+    await pool.query(`INSERT INTO blocked_images (did, cid) VALUES ($1, 'bafyhit'), ($1, 'bafygone')`, [did])
+    await pool.query(`UPDATE blocked_images SET unblocked_at = now() WHERE did = $1 AND cid = 'bafygone'`, [did])
+    expect(await index.blockedAmong(did, ['bafyhit', 'bafygone', 'bafymiss'])).toEqual(new Set(['bafyhit']))
+    expect(await index.blockedAmong(did, [])).toEqual(new Set())
+  })
+
   it('reads the crop saved with an image and treats a missing or partial crop as the center crop', async () => {
     const index = new PgIndexStore(pool)
     const did = 'did:plc:cropper'

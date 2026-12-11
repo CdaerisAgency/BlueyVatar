@@ -30,6 +30,13 @@ describe('UsageAlerts', () => {
     expect(sent[0]).toMatchObject({ licenseId: 'L1', included: 50_000, period: '2026-11-01' })
   })
 
+  it('asks the ledger once per threshold, not on every request past it', async () => {
+    const ledger = { claim: vi.fn(async () => true) }
+    const alerts = new UsageAlerts({ send: async () => {} }, ledger, () => new Date('2026-11-15T00:00:00Z'))
+    for (const used of [40_000, 41_000, 42_000, 49_000]) await alerts.check('L1', 'plus', used)
+    expect(ledger.claim).toHaveBeenCalledTimes(1)
+  })
+
   it('skips tiers without a monthly allowance', async () => {
     const { sent, alerts } = setup()
     await alerts.check('F1', 'free', 5_000)

@@ -87,6 +87,8 @@ export function reachedThresholds(used: number, included: number | null): AlertT
 }
 
 export class UsageAlerts {
+  /** Highest threshold this process has claimed per license and period, so later requests skip the ledger. */
+  private claimed = new Map<string, { period: string; threshold: AlertThreshold }>()
   constructor(private sink: AlertSink, private ledger: AlertLedger, private now: () => Date = () => new Date()) {}
 
   /** Call after an origin resolution raised a license's counter to `used`. Never throws. */
@@ -94,10 +96,14 @@ export class UsageAlerts {
     const included = entitlementsFor(tier, settings).keyedMonthly
     const period = periodStart(this.now())
     try {
+      const seen = this.claimed.get(licenseId)
+      const floor = seen?.period === period ? seen.threshold : 0
       for (const threshold of reachedThresholds(used, included)) {
+        if (threshold <= floor) continue
         if (await this.ledger.claim(licenseId, period, threshold)) {
           await this.sink.send({ licenseId, threshold, used, included: included!, period })
         }
+        this.claimed.set(licenseId, { period, threshold })
       }
     } catch (err) {
       log.error('usage alert failed', { err })

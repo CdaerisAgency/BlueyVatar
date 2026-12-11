@@ -124,6 +124,11 @@ export class PgIndexStore implements IndexStore {
     return (rowCount ?? 0) > 0
   }
 
+  async blockedAmong(did: string, cids: string[]): Promise<Set<string>> {
+    const { rows } = await this.pool.query<{ cid: string }>('SELECT cid FROM blocked_images WHERE did = $1 AND cid = ANY($2) AND unblocked_at IS NULL', [did, cids])
+    return new Set(rows.map((r) => r.cid))
+  }
+
   async labelsFor(did: string): Promise<SubjectLabel[]> {
     const { rows } = await this.pool.query<SubjectLabel>(
       'SELECT subject, val FROM moderation_labels WHERE subject_did = $1 AND (exp IS NULL OR exp > now())',

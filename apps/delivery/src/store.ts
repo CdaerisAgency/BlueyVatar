@@ -65,6 +65,7 @@ export interface IndexStore {
   imageCrop(did: string, cid: string): Promise<CropParams | null>
   /** Images removed from delivery after a report, keyed by blob CID. */
   isBlocked(did: string, cid: string): Promise<boolean>
+  blockedAmong(did: string, cids: string[]): Promise<Set<string>>
   /** Active enforced labels (not expired) on the DID and on its records, from the configured labelers. Issue #207. */
   labelsFor(did: string): Promise<SubjectLabel[]>
   /** Claims whose latest attestation is verified and still matches the claim's uri, oldest first. */
@@ -106,6 +107,9 @@ export class MemoryIndexStore implements IndexStore {
   async visibility(did: string) { return this.rules.get(did) ?? PUBLIC_VISIBILITY }
   async isRepoActive(did: string) { return !this.inactive.has(did) }
   async isBlocked(did: string, cid: string) { return this.blocked.has(`${did}/${cid}`) }
+  async blockedAmong(did: string, cids: string[]) {
+    return new Set(cids.filter((cid) => this.blocked.has(`${did}/${cid}`)))
+  }
   async labelsFor(did: string) { return this.labels.get(did) ?? [] }
   async verifiedAccounts(did: string) { return this.accounts.get(did) ?? [] }
   async searchVerifiedAccounts(queries: AccountQuery[], limit: number, offset: number): Promise<VerifiedAccountMatch[]> {

@@ -6,6 +6,19 @@ import { fail } from '../http.js'
 import { cleanInitials, initialsFromName } from '../defaults.js'
 import type { Identity } from '../resolver.js'
 
+/** Runs `f` once per DID for the life of the returned function, sharing the in-flight promise. */
+function memoPerDid<T>(f: (did: string) => Promise<T>): (did: string) => Promise<T> {
+  const seen = new Map<string, Promise<T>>()
+  return (did) => {
+    let p = seen.get(did)
+    if (!p) {
+      p = f(did)
+      seen.set(did, p)
+    }
+    return p
+  }
+}
+
 export function mountAvatar(app: Hono, ctx: Ctx): void {
   const { deps, metrics, entitle, visibilityAllows, signedPath } = ctx
 
@@ -77,7 +90,10 @@ export function mountAvatar(app: Hono, ctx: Ctx): void {
     }
     if (p.adjusted.length) c.header('x-adjusted-params', p.adjusted.join(','))
 
-    const gate = async (did: string) => (await deps.index.isRepoActive(did)) && (await visibilityAllows(c, did, e)) !== null
+    // The gate and the response check the same account, so each query runs once per request.
+    const active = memoPerDid((did) => deps.index.isRepoActive(did))
+    const visible = memoPerDid((did) => visibilityAllows(c, did, e))
+    const gate = async (did: string) => (await active(did)) && (await visible(did)) !== null
     const identity = await lookup(gate)
     metrics.inc('delivery_resolutions_total', { route: 'avatar', result: identity ? 'found' : 'miss' })
     if (e.licenseId) {
@@ -87,8 +103,8 @@ export function mountAvatar(app: Hono, ctx: Ctx): void {
     // With json=true every miss answers in JSON with found: false, and every miss body is the
     // same, so a hash lookup cannot tell an unlinked hash from a hidden or restricted one.
     const miss = () => (p.json ? respondJsonMiss(c, p) : respondDefault(c, p, seed, initials))
-    if (!identity || !(await deps.index.isRepoActive(identity.did))) return miss()
-    const vis = await visibilityAllows(c, identity.did, e)
+    if (!identity || !(await active(identity.did))) return miss()
+    const vis = await visible(identity.did)
     if (!vis) return miss()
 
     const picked = pickCandidate(await deps.resolver.candidates(identity), p.rating, p.forceDefault)
