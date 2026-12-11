@@ -191,7 +191,7 @@ jobs:
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     env:
-      # The Zulip commit the patch was prepared against (integrations/zulip/README-v1.md).
+      # The Zulip commit the patch was prepared against (integrations/zulip/README-v2.md).
       ZULIP_REF: a33a3a58753c403ebdc16a9bccdd30c64e17ce90
       PATCH: integrations/zulip/zulip-configurable-gravatar-url.patch
     steps:
