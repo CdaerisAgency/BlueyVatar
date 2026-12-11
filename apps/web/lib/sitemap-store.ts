@@ -64,6 +64,7 @@ export async function saveLabelChecks(pool: pg.Pool, results: Map<string, boolea
   await pool.query(
     `INSERT INTO sitemap_label_checks (did, listed, checked_at)
      SELECT did, listed, now() FROM unnest($1::text[], $2::boolean[]) AS t(did, listed)
+     ORDER BY did
      ON CONFLICT (did) DO UPDATE SET listed = EXCLUDED.listed, checked_at = EXCLUDED.checked_at`,
     [[...results.keys()], [...results.values()]],
   )
