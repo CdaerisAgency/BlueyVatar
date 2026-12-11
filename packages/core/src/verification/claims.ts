@@ -4,7 +4,6 @@
  * entered two ways produces one claim.
  */
 import { isPublicHostname, parseSafeHttpsUrl } from './safe-url.js'
-import { isDid } from '../did.js'
 
 export const CLAIM_COLLECTION = 'com.blueyvatar.claim'
 export const ATTESTATION_COLLECTION = 'com.blueyvatar.attestation'
@@ -43,6 +42,7 @@ const THREADS_USER = INSTAGRAM_USER
 const TWITCH_USER = /^[a-z0-9_]{4,25}$/i
 const YOUTUBE_CHANNEL = /^UC[\w-]{22}$/
 const BSKY_HANDLE = /^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+const BSKY_DID = /^(?:did:plc:[a-z2-7]{24}|did:web:[a-z0-9.-]+)$/
 
 const tryUrl = (s: string): URL | null => {
   try {
@@ -118,7 +118,7 @@ export function normalizeClaim(platform: string, input: string): Check<{ platfor
     case 'bluesky': {
       const prof = /^(?:https?:\/\/)?(?:www\.)?bsky\.app\/profile\/([^/?#]+)/i.exec(raw)
       const name = (prof?.[1] ?? raw).replace(/^@/, '').toLowerCase()
-      if (!BSKY_HANDLE.test(name) && !isDid(name)) return fail('Enter a Bluesky handle like name.bsky.social or a bsky.app profile URL.')
+      if (!BSKY_HANDLE.test(name) && !BSKY_DID.test(name)) return fail('Enter a Bluesky handle like name.bsky.social or a bsky.app profile URL.')
       return ok({ platform, uri: `https://bsky.app/profile/${name}` })
     }
     case 'domain': {

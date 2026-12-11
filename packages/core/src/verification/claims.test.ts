@@ -10,4 +10,10 @@ describe('normalizeClaim', () => {
     expect(() => normalizeClaim('github', 'https://github.com/%E0%A4%A')).not.toThrow()
     expect(normalizeClaim('github', 'https://github.com/%E0%A4%A').ok).toBe(false)
   })
+
+  it('refuses a Bluesky DID that is not the strict did:plc or did:web form', () => {
+    expect(normalizeClaim('bluesky', 'did:plc:x').ok).toBe(false)
+    expect(normalizeClaim('bluesky', 'did:plc:' + 'a'.repeat(24)).ok).toBe(true)
+    expect(normalizeClaim('bluesky', 'did:web:example.com').ok).toBe(true)
+  })
 })
