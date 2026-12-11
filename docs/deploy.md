@@ -1,6 +1,6 @@
 # Deploy runbook
 
-Covers staging and production on Fly.io with Neon Postgres, behind Cloudflare's free plan (spec sections 14 and 14.1). Primary region is `iad`. Staging has been deployed; production awaits the owner's setup work. Items marked **unconfirmed** were not verified against a source.
+Covers staging and production on Fly.io with Neon Postgres, behind Cloudflare's free plan (spec sections 14 and 14.1). Primary region is `iad`. Staging has been deployed; [provisioned-resources-v1.md](deploy/provisioned-resources-v1.md) lists what runs there. Items marked **unconfirmed** were not verified against a source.
 
 This page is an index. Each topic lives in its own file under `docs/deploy/`. A new feature adds its own file there (named `<topic>-v1.md`) and one line below, instead of editing a shared file.
 

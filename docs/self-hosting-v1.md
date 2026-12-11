@@ -1,6 +1,6 @@
 # Self-hosting guide (v1)
 
-This guide covers running BlueyVatar on your own infrastructure (issue #39, spec section 3 row 30). It collects what the repository already documents in [deploy.md](deploy.md), `.env.example` (shared variables) with `apps/*/.env.example` (per app), and the `fly/` configs. Licensed per component; see [docs/licensing-v2.md](../licensing-v2.md) and the `LICENSE` file in each directory. Anything the repo does not document is marked "not yet documented".
+This guide covers running BlueyVatar on your own infrastructure (issue #39, spec section 3 row 30). It collects what the repository already documents in [deploy.md](deploy.md), `.env.example` (shared variables) with `apps/*/.env.example` (per app), and the `fly/` configs. Licensed per component; see [licensing-v2.md](licensing-v2.md) and the `LICENSE` file in each directory. Anything the repo does not document is marked "not yet documented".
 
 Nothing here has been run as a self-hosted install by the maintainers. The Fly.io and Neon setup in [deploy.md](deploy.md) is the reference deployment.
 
