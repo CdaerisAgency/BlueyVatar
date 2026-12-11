@@ -283,7 +283,7 @@ function suite(name: string, make: () => Promise<{ store: Store; age?: (ms: numb
       const H = 'did:plc:deleted'
       await store.links.link(h(401), H, 'code')
       await store.links.link(h(402), H, 'code')
-      await store.codes.put(newPending(H, h(403), 'm', '123456', Date.now()))
+      await store.codes.put(newPending(H, h(403), 'm', '123456', Date.now(), 'b'.repeat(32), 'v1:test', 'example.com'))
       expect(await store.links.releaseAll(H)).toBe(2)
       expect(await store.links.list(H)).toHaveLength(0)
       expect(await store.codes.get(H)).toBeUndefined()

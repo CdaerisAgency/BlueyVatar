@@ -42,7 +42,7 @@ export async function sendCode(
   })
   // The encrypted address lives in the pending row for at most the life of this code. Confirming stores it as
   // the primary email for notices (when it becomes primary) and uses it to tell a previous owner of a move.
-  await store.codes.put(newPending(did, hash, masked, code, now, emailMd5(email), encryptJson(email.trim()), emailDomain(email) ?? undefined))
+  await store.codes.put(newPending(did, hash, masked, code, now, emailMd5(email), encryptJson(email.trim()), emailDomain(email)))
   return { kind: 'code_sent', masked }
 }
 
@@ -53,7 +53,7 @@ export async function confirmLink(
   store: Store = getStore(),
   sender: EmailSender = emailSender(),
 ): Promise<LinkOutcome> {
-  const d = await store.links.link(pending.emailHash, did, 'code', pending.emailMd5, pending.emailEnc, pending.emailDomain)
+  const d = await store.links.link(pending.emailHash, did, 'code', pending.emailMd5, pending.emailEnc, pending.emailDomain ?? undefined)
   await store.codes.delete(did)
   if (!d.ok) return { kind: 'error', message: linkErrorMessage(d) }
   if (d.moved && pending.emailEnc) {

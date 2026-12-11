@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cfSaasConfig, mapHostname } from './cf-saas'
-import { APEX_MESSAGE, isApexDomain, normalizeHostname, validateCustomHostname } from './domains'
+import { APEX_MESSAGE, normalizeHostname, validateCustomHostname } from './domains'
 import { TtlCache } from './host-cache'
 import { planFor } from './records'
 
@@ -25,9 +25,7 @@ describe('validateCustomHostname', () => {
     expect(validateCustomHostname('x.profiles.blueyvatar.com', ['profiles.blueyvatar.com']).ok).toBe(false)
     expect(validateCustomHostname('me.blueyvatar.com', ['profiles.blueyvatar.com']).ok).toBe(true)
   })
-  it('detects apex', () => {
-    expect(isApexDomain('example.com')).toBe(true)
-    expect(isApexDomain('me.example.com')).toBe(false)
+  it('normalizes hostnames', () => {
     expect(normalizeHostname('A.B.')).toBe('a.b')
   })
 })

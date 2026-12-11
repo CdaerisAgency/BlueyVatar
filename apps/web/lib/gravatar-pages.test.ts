@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '@blueyvatar/core/settings'
-import { exampleMigration, faqJsonLd, faqsFor, FAQS, GRAVATAR_DOCS, sizeCapsText } from './gravatar-pages'
+import { exampleMigration, faqJsonLd, faqsFor, GRAVATAR_DOCS, sizeCapsText } from './gravatar-pages'
 import { jsonLdString } from './seo'
 import { pageMetadata, ROBOTS_ALLOW, STATIC_PAGES } from './site'
 
@@ -21,9 +21,9 @@ describe('gravatar pages', () => {
     expect(m.url).toContain('s=200')
   })
   it('builds escaped FAQPage JSON-LD', () => {
-    const ld = faqJsonLd() as { '@type': string; mainEntity: unknown[] }
+    const ld = faqJsonLd(faqsFor(DEFAULT_SETTINGS)) as { '@type': string; mainEntity: unknown[] }
     expect(ld['@type']).toBe('FAQPage')
-    expect(ld.mainEntity).toHaveLength(FAQS.length)
+    expect(ld.mainEntity).toHaveLength(faqsFor(DEFAULT_SETTINGS).length)
     expect(jsonLdString(faqJsonLd([{ q: '</script>', a: 'a' }]))).not.toContain('<')
   })
   it('cites Gravatar docs over https', () => {
@@ -44,7 +44,6 @@ describe('gravatar pages', () => {
     const q = faqsFor(s).find((f) => f.q === 'Are there size limits?')!
     expect(q.a).toContain('Free is capped at 256 and Plus at 800')
     expect(q.a).toContain('1 to 1600 pixels on Business')
-    expect(FAQS).toEqual(faqsFor(DEFAULT_SETTINGS))
     expect(sizeCapsText(DEFAULT_SETTINGS)).toBe('Free 512, Plus 1024, Business 2048, Enterprise 2048')
   })
 })
