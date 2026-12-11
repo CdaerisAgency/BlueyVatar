@@ -50,6 +50,10 @@ export function sandboxedResizer(opts: SandboxOptions = {}): Resizer {
         clearTimeout(timer)
         if (code !== 0) reject(new Error(`resize worker exited with ${code}`))
       })
+      child.once('error', (err) => {
+        clearTimeout(timer)
+        reject(err)
+      })
       child.send({
         input: Buffer.from(job.input).toString('base64'),
         size: job.size,
@@ -57,6 +61,10 @@ export function sandboxedResizer(opts: SandboxOptions = {}): Resizer {
         quality: job.quality,
         crop: job.crop,
         height: job.height,
+      }, (err) => {
+        if (!err) return
+        clearTimeout(timer)
+        reject(err)
       })
     })
 }
