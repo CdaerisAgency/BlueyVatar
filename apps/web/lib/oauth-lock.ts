@@ -141,8 +141,9 @@ async function release(held: Held): Promise<void> {
   if (!destroy) {
     try {
       await client.query('COMMIT')
-    } catch {
+    } catch (err) {
       destroy = true
+      log.warn('oauth lock end failed', { reason: 'commit', ...errorFacts(err) })
     }
   }
   held.detach()

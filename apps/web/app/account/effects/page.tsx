@@ -13,7 +13,6 @@ import { SignedInAs } from '../../../components/SignedInAs'
 
 export const metadata = { title: 'Effects' }
 
-
 const STATE_TEXT = {
   off: 'Out-of-office is off.',
   scheduled: 'Scheduled. It turns on by itself at the start of the first day.',
@@ -33,6 +32,7 @@ export default async function EffectsPage({ searchParams }: { searchParams: Prom
   try {
     const session = await repoSession(did)
     ;[images, pds] = await Promise.all([listImages(session), pdsUrl(session)])
+    // Optional: without the profile time zone, the default zone is kept.
     const tz = (await getProfile(session).catch(() => null))?.value.timezone
     if (typeof tz === 'string' && tz) timezone = tz
   } catch (err) {

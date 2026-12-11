@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { pushApp } from './push-apps'
 import { pushMessages } from './push-profile'
-import { ALREADY_MATCHES_MESSAGE, disableApp, enableApp, RATING_BLOCKED_MESSAGE, firstAutoNotice, pushBlockReason, pushToApp, restorePrevious, syncAfterDefaultChange, syncsAfterImport, type SyncDeps } from './push-sync'
+import { ALREADY_MATCHES_MESSAGE, disableApp, enableApp, hasPushPermission, RATING_BLOCKED_MESSAGE, firstAutoNotice, pushBlockReason, pushToApp, restorePrevious, syncAfterDefaultChange, syncsAfterImport, UNEXPECTED_MESSAGE, type SyncDeps } from './push-sync'
 import { memoryPushStore } from './push-store'
 import { mockHomeServer, testJpeg } from './testing/push-test-server'
 import type { StoredImage } from './repo'
+import { reportError } from './obs'
+import type * as ObsModule from './obs'
+
+vi.mock('./obs', async (importOriginal) => ({ ...(await importOriginal<typeof ObsModule>()), reportError: vi.fn() }))
 
 const BSKY = pushApp('bluesky')!
 const TANGLED = pushApp('tangled')!
@@ -186,6 +190,17 @@ describe('automatic push', () => {
     expect(note).toContain('did not')
   })
 
+  it('an unexpected error shows the generic message, not the home-server one', async () => {
+    const { h, image, store, deps } = await setup()
+    await store.setEnabled(DID, 'bluesky', true)
+    h.server.fetchHandler = async () => {
+      throw new Error('bug in the sync code')
+    }
+    const note = await syncAfterDefaultChange(h.server, image, deps)
+    expect(note).toContain(UNEXPECTED_MESSAGE)
+    expect(note).not.toContain('could not be reached')
+  })
+
   it('writes nothing when the default came from importing the Bluesky avatar', async () => {
     expect(syncsAfterImport('bluesky', true)).toBe(false)
     expect(syncsAfterImport('gravatar', true)).toBe(true)
@@ -296,5 +311,33 @@ describe('the Tangled entry on a non-Bluesky server', () => {
     expect([...h.origins]).toEqual([origin])
     expect((await store.log('did:web:alice.example', 'tangled')).map((l) => l.action)).toEqual(['set'])
     expect(await store.log('did:web:alice.example', 'bluesky')).toEqual([])
+  })
+})
+
+describe('unexpected errors in the helpers', () => {
+  beforeEach(() => {
+    vi.mocked(reportError).mockClear()
+  })
+
+  it('a permission check that throws returns false and is reported', async () => {
+    const { h } = await setup()
+    h.server.getTokenInfo = async () => {
+      throw new TypeError('bug in token code')
+    }
+    expect(await hasPushPermission(h.server, BSKY)).toBe(false)
+    expect(reportError).toHaveBeenCalledWith('push permission check failed', expect.any(TypeError))
+  })
+
+  it('an unexpected error while reading the image returns the could-not-read message and is reported', async () => {
+    const { h, image, deps } = await setup()
+    const real = h.server.fetchHandler
+    h.server.fetchHandler = async (pathname, init) => {
+      if (pathname.includes('getBlob')) throw new TypeError('bug in blob code')
+      return real(pathname, init)
+    }
+    const out = await pushToApp(h.server, BSKY, image, deps)
+    expect(out).toMatchObject({ ok: false, changed: false })
+    expect(out.message).toContain('could not be read')
+    expect(reportError).toHaveBeenCalledWith('push source read failed', expect.any(TypeError))
   })
 })

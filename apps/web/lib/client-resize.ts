@@ -39,6 +39,7 @@ export async function decodeImage(file: File): Promise<ImageBitmap | null> {
   try {
     return await createImageBitmap(file, { imageOrientation: 'from-image' })
   } catch {
+    // The browser cannot decode this file: the caller treats it as unsupported.
     return null
   }
 }

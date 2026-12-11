@@ -3,7 +3,8 @@ import { PageHeader, PageMain, Section } from '../../../components/Page'
 import { Button } from '../../../components/Button'
 import { requireDid } from '../../../lib/auth'
 import { billingEnabled, canSwitchTo } from '../../../lib/billing/config'
-import { longDate, summarize } from '../../../lib/billing/summary'
+import { summarize } from '../../../lib/billing/summary'
+import { longDate } from '../../../lib/long-date'
 import { getBillingStore } from '../../../lib/billing/store'
 import { getPendingChange, stripeClient } from '../../../lib/billing/stripe'
 import { getDashboardStore } from '../../../lib/dashboard-store'
@@ -17,7 +18,6 @@ import { NOTICE, PLAN_NAME, UNAVAILABLE } from './notices'
 import { cancelPlanChange, cancelSubscription, openPortal, resumeSubscription, switchPlan } from './actions'
 
 export const metadata = { title: 'Plan and billing' }
-
 
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; error?: string; done?: string; change?: string; org?: string }> }) {
   const did = await requireDid('/account/billing')

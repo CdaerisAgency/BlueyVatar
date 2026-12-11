@@ -129,7 +129,7 @@ describe('card and oEmbed routes', () => {
     expect((f.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toEqual({ origin: 'https://blog.example' })
   })
 
-  it('no route handler other than the card grants framing; the oEmbed JSON gets the site-wide deny from next.config', async () => {
+  it('no route handler other than the card grants framing; the oEmbed JSON gets the site-wide same-origin framing policy from next.config', async () => {
     stub(() => ok(profile))
     const others = [await oembed(new Request('https://blueyvatar.test/oembed?url=https%3A%2F%2Fblueyvatar.test%2Fp%2Falice.test'))]
     for (const r of others) {

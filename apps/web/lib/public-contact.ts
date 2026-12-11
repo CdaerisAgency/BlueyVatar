@@ -40,6 +40,7 @@ async function fetchPrivateContact(did: string, doFetch: typeof fetch): Promise<
     const c = privateContactOf(body.value)
     return c.phone || c.email ? c : null
   } catch {
+    // PDS unreachable or a malformed record: no contact to show.
     return null
   }
 }

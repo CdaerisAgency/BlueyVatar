@@ -3,7 +3,7 @@
  * and the text of the GitHub issue. No server imports, so the client component can bundle it.
  *
  * Adapted from Cadence's report widget (packages/shell/src/ReportButton.tsx, packages/ui/src/screenshot.ts,
- * packages/adapters/src/github-issues-server.ts). What changed here is listed in docs/deploy.md, Bug reports.
+ * packages/adapters/src/github-issues-server.ts). What changed here is listed in docs/deploy/bug-reports-v2.md.
  */
 
 export const MIN_DESCRIPTION = 10

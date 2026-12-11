@@ -13,6 +13,7 @@ export function handleFromProfileUrl(raw: string, siteBase: string): string | nu
     u = new URL(raw)
     site = new URL(siteBase)
   } catch {
+    // Not a URL: there is no profile handle to read.
     return null
   }
   if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.host.toLowerCase() !== site.host.toLowerCase()) return null
@@ -21,6 +22,7 @@ export function handleFromProfileUrl(raw: string, siteBase: string): string | nu
   try {
     return decodeURIComponent(m[1]!) || null
   } catch {
+    // Malformed percent-encoding: not a profile link.
     return null
   }
 }
