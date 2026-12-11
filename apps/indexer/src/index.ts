@@ -64,8 +64,13 @@ function writes(): IndexWrites {
     for (const did of labelers) void runLabeler(did, wsLabelSource(did), labelStore)
     return new PgIndexWrites(pool, { onPurge: purge, onImageUpserted: warm, onWarm: warm })
   }
-  log.warn('DATABASE_URL is not set; logging index writes only')
-  const dev = (op: string) => async (...args: unknown[]) => log.info('index write (dev, not stored)', { op, args })
+  if (process.env.INDEXER_LOG_ONLY !== '1') {
+    throw new Error('DATABASE_URL is not set. Set INDEXER_LOG_ONLY=1 to log index writes without storing them (local development only).')
+  }
+  log.warn('INDEXER_LOG_ONLY is set; index writes are logged, not stored')
+  // Logs the operation and the account DID only, never the record contents.
+  const didOf = (arg: unknown) => (typeof arg === 'string' ? arg : (arg as { did?: unknown } | undefined)?.did)
+  const dev = (op: string) => async (...args: unknown[]) => log.info('index write (dev, not stored)', { op, did: didOf(args[0]) })
   return {
     upsertImage: dev('upsertImage'), deleteImage: dev('deleteImage'),
     upsertProfile: dev('upsertProfile'), deleteProfile: dev('deleteProfile'),
