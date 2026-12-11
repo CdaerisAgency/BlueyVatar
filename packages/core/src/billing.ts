@@ -64,7 +64,7 @@ export function plusEntitled(subs: readonly { tier: string; status: Subscription
  */
 export function plusSubscriptionSql(alias: string, nowParam: string): string {
   return `${alias}.status IN ('active', 'trialing', 'past_due')
-    AND (${alias}.status <> 'past_due' OR ${alias}.past_due_since > ${nowParam}::timestamptz - interval '${PAST_DUE_GRACE_DAYS} days')
+    AND (${alias}.status <> 'past_due' OR ${alias}.past_due_since > ${nowParam}::timestamptz - interval '${PAST_DUE_GRACE_DAYS * 24} hours')
     AND (${alias}.tier IN ('plus', 'pro') OR ${alias}.license_id IN (SELECT license_id FROM licenses WHERE owner = ${alias}.did AND org_id IS NULL))`
 }
 
