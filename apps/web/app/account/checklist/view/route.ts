@@ -12,6 +12,7 @@ export const dynamic = 'force-dynamic'
 export async function GET() {
   const did = await currentDid()
   if (!did) return NextResponse.redirect(new URL('/login?next=%2Faccount', PUBLIC_URL), 303)
+  // No handle: the checklist redirects to the account page instead of the public profile.
   const handle = await repoHandle(await repoSession(did)).catch(() => null)
   const res = NextResponse.redirect(new URL(handle ? `/p/${encodeURIComponent(handle)}` : '/account', PUBLIC_URL), 303)
   const prefs = parsePrefs((await cookies()).get(CHECKLIST_COOKIE)?.value)

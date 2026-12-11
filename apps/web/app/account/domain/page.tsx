@@ -5,6 +5,7 @@ import { cfSaasConfig, fallbackOrigin, getHostname, type HostnameState } from '.
 import { getDomainStore } from '../../../lib/domain-store'
 import { resolvePlan } from '../../../lib/plan'
 import { limited } from '../../../lib/rate-guard'
+import { reportError } from '../../../lib/obs'
 import { removeDomain } from './actions'
 import { DomainForm } from './DomainForm'
 
@@ -12,7 +13,6 @@ import { PollRefresh } from './PollRefresh'
 import { SignedInAs } from '../../../components/SignedInAs'
 
 export const metadata = { title: 'Custom profile domain' }
-
 
 export default async function DomainPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const did = await requireDid('/account/domain')
@@ -33,7 +33,8 @@ export default async function DomainPage({ searchParams }: { searchParams: Promi
         await store.setStatus(did, live.status)
         row = { ...row, status: live.status }
       }
-    } catch {
+    } catch (err) {
+      reportError('domain status refresh failed', err)
       // Keep the stored state; the next refresh retries.
     }
   }

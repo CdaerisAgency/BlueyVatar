@@ -1,12 +1,12 @@
 'use server'
 
-import { redirect } from 'next/navigation'
+import { makeBack } from '../../../lib/action-run'
 import { requireAdmin } from '../../../lib/admin/guard'
 import { changeOffer, createOffer, endOffer, parseOffer } from '../../../lib/effects/grants'
 import { limited } from '../../../lib/rate-guard'
 
 const PATH = '/admin/effects'
-const to = (key: string, value: string): never => redirect(`${PATH}?${key}=${encodeURIComponent(value)}`)
+const to = makeBack(PATH)
 
 /** Creates an offer, or changes one when the form carries an id. Both are audited. */
 export async function saveOffer(form: FormData): Promise<void> {

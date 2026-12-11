@@ -10,6 +10,7 @@ export function pdsHost(pdsUrl: string): string | null {
   try {
     return new URL(pdsUrl).hostname.toLowerCase()
   } catch {
+    // Not a URL: there is no host to report.
     return null
   }
 }

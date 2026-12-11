@@ -18,6 +18,7 @@ export function makeTickRoute(label: string, tick: (did: string) => Promise<unkn
   return async (req) => {
     if (!process.env.EFFECTS_TICK_SECRET) return new NextResponse(null, { status: 404 })
     if (!authorized(req.headers.get('authorization'))) return new NextResponse(null, { status: 401 })
+    // A non-JSON body has no did: the bad did response below applies.
     const did = ((await req.json().catch(() => ({}))) as { did?: unknown }).did
     if (!isDid(did)) return NextResponse.json({ error: 'bad did' }, { status: 400 })
     try {

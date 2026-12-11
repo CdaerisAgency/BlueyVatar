@@ -52,6 +52,7 @@ export default function BugReport() {
     let live = true
     fetch('/api/bug-report', { cache: 'no-store', credentials: 'same-origin' })
       .then((r) => (r.ok ? (r.json() as Promise<Availability>) : { available: false, signedIn: false }))
+      // A failed availability check hides the feedback button.
       .catch(() => ({ available: false, signedIn: false }))
       .then((a) => live && setState(a))
     setCanCapture(canCaptureScreen())
@@ -157,6 +158,7 @@ export default function BugReport() {
           hasScreenshot: shot !== null, screenshot: shot ? await blobToBase64(shot.blob) : '', website: website.current?.value ?? '',
         }),
       })
+      // A non-JSON reply has no body to show: the generic error below applies.
       const out = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; field?: string; number?: number; url?: string } | null
       if (res.ok && out?.ok) {
         setSent({ url: out.url ?? '', number: out.number ?? 0 })

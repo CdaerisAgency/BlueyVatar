@@ -28,7 +28,7 @@ export function tierForPrice(priceId: string, env: Env = process.env): PaidPlan 
   return null
 }
 
-export const NOT_CONFIGURED = 'Billing is not configured on this deployment. Set STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_PLUS, and STRIPE_PRICE_BUSINESS (see docs/deploy.md, Stripe billing).'
+export const NOT_CONFIGURED = 'Billing is not configured on this deployment. Set STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_PLUS, and STRIPE_PRICE_BUSINESS (see docs/deploy/stripe-v1.md).'
 
 /** Names of unset variables that Checkout and the portal need. With a plan, only that plan's price is checked. */
 export function missingForCheckout(env: Env = process.env, plan?: PaidPlan): string[] {

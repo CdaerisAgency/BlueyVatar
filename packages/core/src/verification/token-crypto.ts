@@ -9,12 +9,10 @@ import { createLogger } from '../observability/log.js'
  * Key: TOKEN_ENCRYPTION_KEY, 32 random bytes as base64 or hex (`openssl rand -base64 32`). The AES
  * key is derived from it with HKDF-SHA256 so the raw secret is never used directly.
  *
- * Rollout and legacy rows: before migration 0007 these columns held plaintext JSON. Reads accept
- * both forms. A value starting with `v1:` is decrypted; anything else is parsed as legacy
- * plaintext JSON. Writes always encrypt, so a legacy row is re-encrypted the next time the OAuth
- * client saves that session (every token refresh) and abandoned state rows expire within an hour.
- * To roll out: set TOKEN_ENCRYPTION_KEY on web, deploy (delivery applies 0007), and nobody has to
- * sign in again. Rotating the key invalidates stored sessions, which forces a fresh sign-in.
+ * Legacy rows: columns written before migration 0007 hold plaintext JSON. Reads accept both forms: a value starting
+ * with `v1:` is decrypted, anything else is parsed as plaintext JSON. Writes always encrypt, so a legacy row is
+ * re-encrypted the next time its owner saves it. Abandoned state rows expire within an hour. Setup and key rotation:
+ * docs/deploy/token-encryption-key-v2.md. Rotating the key invalidates stored sessions, which forces a fresh sign-in.
  */
 const PREFIX = 'v1'
 const DEV_KEY = Buffer.alloc(32, 'blueyvatar-dev-token-key')
@@ -57,8 +55,8 @@ export function encryptJson(value: unknown, master: Buffer = masterKey()): strin
 
 /** Decrypts `v1:` values (throws if tampered or the key is wrong); unprefixed text is legacy plaintext JSON. */
 export function decryptJson<T>(stored: unknown, master: Buffer = masterKey()): T {
-  if (typeof stored !== 'string') return stored as T // jsonb driver value from before 0007
-  // Legacy plaintext from before migration 0007. Kept because the rollout status of 0007 is unknown; remove once every row is encrypted.
+  if (typeof stored !== 'string') return stored as T // the pg driver already parsed this jsonb value
+  // Legacy plaintext JSON from before migration 0007. Remove once no plaintext row remains.
   if (!stored.startsWith(`${PREFIX}:`)) return JSON.parse(stored) as T
   const [, iv, tag, ct] = stored.split(':')
   if (!iv || !tag || !ct) throw new Error('Malformed encrypted token payload')

@@ -18,7 +18,6 @@ export const metadata = { title: 'API keys' }
 /** Reads live admin settings; per request like every settings reader (lib/settings-pages-dynamic.test.ts). */
 export const dynamic = 'force-dynamic'
 
-
 export default async function KeysPage({ searchParams }: { searchParams: Promise<{ org?: string }> }) {
   const did = await requireDid('/account/keys')
   const orgId = (await searchParams).org || null

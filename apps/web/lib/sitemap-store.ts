@@ -70,6 +70,7 @@ async function readLabel(did: string, fetchImpl: typeof fetch): Promise<boolean>
       ok = !selfLabelValues({ values: (body.labels ?? []).map((l) => ({ val: l.val })) }).includes('!no-unauthenticated')
     }
   } catch {
+    // Unreachable or malformed label service: not indexable, cached for 10 minutes.
     ok = false
   }
   labelCache.set(did, ok, ok ? undefined : 10 * 60 * 1000)

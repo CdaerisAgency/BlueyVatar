@@ -3,6 +3,7 @@ import { Button } from '../../../components/Button'
 import { Notices, Section } from '../../../components/Page'
 import { HEADER_PLUS_MESSAGE, isPlus } from '../../../lib/header'
 import { blobUrl, pdsUrl, repoSession, type ProfileRecord } from '../../../lib/repo'
+import { reportError } from '../../../lib/obs'
 import RatingFields from '../avatars/RatingFields'
 import HeaderCropper from './HeaderCropper'
 import { removeHeaderImage, uploadHeaderImage } from './headerActions'
@@ -20,7 +21,8 @@ export default async function HeaderSection({ did, header, error, done }: { did:
   if (header?.image?.ref?.$link) {
     try {
       preview = blobUrl(await pdsUrl(await repoSession(did)), did, header.image.ref.$link)
-    } catch {
+    } catch (err) {
+      reportError('header image preview failed', err)
       preview = null
     }
   }

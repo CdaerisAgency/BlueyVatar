@@ -8,7 +8,7 @@ import { siteUrl } from './site'
 
 export const PUBLIC_URL = siteUrl()
 
-/** NSID of the permission set published by tools/lexicon (docs/deploy.md, "Publish the lexicons"). */
+/** NSID of the permission set published by tools/lexicon (docs/deploy/lexicons-v1.md). */
 export const PERMISSION_SET_NSID = 'com.blueyvatar.authFull'
 
 /**
@@ -33,7 +33,7 @@ export const profileWriteScope = (collection: string): string => `repo:${collect
  * Whether the integrations page is switched on (`OAUTH_PUSH_APPS`). Off by default. Switching it on adds the
  * per-app profile scopes to the OAuth client metadata, which every sign-in sends to the authorization server, and
  * whether Bluesky's server accepts a third-party client that declares them is untested. Test on staging with the
- * owner's account first (docs/deploy.md, "Avatar push permission").
+ * owner's account first (docs/deploy/avatar-push-permission-v1.md).
  */
 export function pushAppsEnabled(env: Record<string, string | undefined> = process.env): boolean {
   const v = env.OAUTH_PUSH_APPS?.trim().toLowerCase()

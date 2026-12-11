@@ -48,6 +48,7 @@ async function attempt(): Promise<ClientViewer | null> {
     if (!r.ok) return null
     return parseViewer(await r.json())
   } catch {
+    // Network failure or a non-200 reply: the caller retries.
     return null
   }
 }
