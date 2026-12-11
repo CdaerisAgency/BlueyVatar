@@ -1,0 +1,87 @@
+name: Deploy Fly apps
+
+# Deploys one environment, then smoke tests it. deploy.yml calls this once for staging and once for production.
+# Each environment holds its own FLY_API_TOKEN secret (Settings > Environments). The token is set on the
+# flyctl steps only, so the checkout, Node setup, and smoke test never see it.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: 'staging or production. Selects the Fly apps, the environment secrets, and the smoke test target.'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Runs only on the owner's runner, named by the repository variable DEPLOY_RUNNER.
+    # There is no GitHub-hosted fallback on purpose: this job holds FLY_API_TOKEN, so if
+    # the variable is missing the job fails instead of running somewhere else.
+    runs-on: ${{ vars.DEPLOY_RUNNER }}
+    # GitHub creates an environment on first use with no reviewers. Required reviewers on the
+    # production environment are the manual gate; add them before enabling deploys (docs/deploy.md).
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 30
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # Pinned flyctl version. Bump it deliberately.
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+        with:
+          version: 0.5.5
+
+      # No automatic rollback: if a step fails, the workflow fails. See "Roll back production" in docs/deploy.md.
+
+      # Delivery goes first: its release_command applies pending migrations.
+      - name: Deploy delivery
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ "$ENVIRONMENT" = staging ]; then
+            flyctl deploy --remote-only --config fly/delivery.toml --app blueyvatar-delivery-staging --dockerfile Dockerfile
+          else
+            flyctl deploy --remote-only --config fly/delivery.toml --dockerfile Dockerfile
+          fi
+
+      # PUBLIC_URL is baked into prerendered pages at build time. SITE_NOINDEX keeps staging out of search results (#419).
+      - name: Deploy web
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ "$ENVIRONMENT" = staging ]; then
+            flyctl deploy --remote-only --config fly/web.toml --app blueyvatar-web-staging --dockerfile Dockerfile --build-arg PUBLIC_URL=https://staging.blueyvatar.com --env SITE_NOINDEX=true
+          else
+            flyctl deploy --remote-only --config fly/web.toml --dockerfile Dockerfile
+          fi
+
+      - name: Deploy indexer
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ "$ENVIRONMENT" = staging ]; then
+            flyctl deploy --remote-only --config fly/indexer.toml --app blueyvatar-indexer-staging --dockerfile Dockerfile --env TAP_URL=http://blueyvatar-tap-staging.internal:2480
+          else
+            flyctl deploy --remote-only --config fly/indexer.toml --dockerfile Dockerfile
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+
+      # A failing smoke test stops the run before deploy-production, which needs deploy-staging.
+      - name: Smoke test ${{ inputs.environment }}
+        env:
+          SMOKE_HANDLE: ${{ vars.SMOKE_HANDLE }}
+          SMOKE_OPTED_OUT_HASH: ${{ vars.SMOKE_OPTED_OUT_HASH }}
+        run: |
+          # New machines can take a moment to settle, so retry a few times before failing.
+          for attempt in 1 2 3; do
+            if node --experimental-strip-types tools/smoke/smoke.ts --env "$ENVIRONMENT"; then exit 0; fi
+            echo "Smoke test failed (attempt $attempt of 3)"
+            if [ "$attempt" -lt 3 ]; then sleep 30; fi
+          done
+          exit 1

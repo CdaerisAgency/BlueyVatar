@@ -1,7 +1,13 @@
 name: Set up workspace
 description: >-
   Isolated pnpm and Node, install, lexicon types, and the workspace libraries the apps import.
-  Run after actions/checkout. Used by the check and e2e jobs in ci.yml.
+  Run after actions/checkout. Used by ci.yml, live-tap.yml, and publish-npm.yml.
+
+inputs:
+  registry-url:
+    description: npm registry for setup-node to write auth config for. Leave empty when not publishing.
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -27,6 +33,7 @@ runs:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
       with:
         node-version: 22
+        registry-url: ${{ inputs.registry-url }}
 
     - name: Install
       shell: bash
