@@ -36,7 +36,7 @@ export TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/blueyvatar_
 pnpm tap:live:local
 ```
 
-`tools/tap-live-local.sh` runs `npm ci` in `apps/indexer/live-stack`, builds core, sets `LIVE_TAP_TEST=1`, and runs `pnpm --filter @blueyvatar/indexer test:tap-live`. The first run pulls the Tap image. Each wait times out after 90 seconds (`TAP_LIVE_TIMEOUT_MS`), and a timeout message lists the events seen and the tail of Tap's logs.
+`tools/tap-live.sh --local` (run by `pnpm tap:live:local`) runs `npm ci` in `apps/indexer/live-stack`, builds core, sets `LIVE_TAP_TEST=1`, and runs `pnpm --filter @blueyvatar/indexer test:tap-live`. The first run pulls the Tap image. Each wait times out after 90 seconds (`TAP_LIVE_TIMEOUT_MS`), and a timeout message lists the events seen and the tail of Tap's logs.
 
 Skip rules:
 
