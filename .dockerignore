@@ -1,8 +1,12 @@
 node_modules
 **/node_modules
 .git
-.env
-.next
+**/.env
+**/.env.*
+!**/.env.example
+**/.next
 **/dist
 .claude
+.github
+integrations
 apps/indexer/live-stack
