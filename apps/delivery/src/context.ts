@@ -2,7 +2,7 @@ import { headerImagePath } from '@blueyvatar/core/profile-header'
 import { createLogger, restrictedScope, imagePath, Metrics, type ImageFormat, type Identifier, type Logger } from '@blueyvatar/core'
 import type { Context } from 'hono'
 import type { AppDeps } from './app.js'
-import { checkEntitlement, rateKeyForIp, type EntitlementResult } from './entitlement.js'
+import { checkEntitlement, rateKeyForIp, UnknownKeyCache, type EntitlementResult } from './entitlement.js'
 import { fail, isCrossOriginRequest, originHost, rateHeaders, type FailResponse } from './http.js'
 import { hostAllowed } from './licenses.js'
 import type { Identity } from './resolver.js'
@@ -47,6 +47,7 @@ export function createCtx(deps: AppDeps): Ctx {
   const metrics = deps.metrics ?? new Metrics()
   const profileBase = (deps.profileBaseUrl ?? DEFAULT_PROFILE_BASE_URL).replace(/\/+$/, '')
   const profileHost = new URL(profileBase).host
+  const unknownKeys = new UnknownKeyCache()
 
   // Limits key on the client address; an IPv6 client is limited per /64 (see rateKeyForIp).
   const clientIp = (c: Context) => rateKeyForIp(
@@ -67,6 +68,7 @@ export function createCtx(deps: AppDeps): Ctx {
       deps.licenses,
       deps.limiter,
       deps.settings.current(),
+      unknownKeys,
     )
     rateHeaders(c, e, metered)
     if (!e.ok && e.status === 429) metrics.inc('delivery_rate_limit_rejections_total')
