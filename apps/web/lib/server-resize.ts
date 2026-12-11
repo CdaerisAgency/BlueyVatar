@@ -56,6 +56,7 @@ async function downscale(bytes: Uint8Array, mime: ImageMime, long: number): Prom
   return out
 }
 
+// effects/render.ts keeps its own limiter (limitedRender) for effect renders, so an effect render can run beside an upload resize.
 const resizeSlot = limitConcurrency(
   async (job: () => Promise<unknown>) => job(),
   // Smaller default than delivery: one resize at a time inside the web process.
