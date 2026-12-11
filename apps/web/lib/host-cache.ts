@@ -1,4 +1,4 @@
-/** Small in-memory TTL cache for host to handle lookups, including misses. */
+/** Small in-memory TTL cache for host-to-handle lookups, including misses. */
 export type Clock = () => number
 
 export class TtlCache<V> {

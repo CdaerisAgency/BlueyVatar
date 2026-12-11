@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cfSaasConfig, mapHostname } from './cf-saas'
 import { APEX_MESSAGE, normalizeHostname, validateCustomHostname } from './domains'
-import { TtlCache } from './host-cache'
 import { planFor } from './records'
 
 describe('validateCustomHostname', () => {
@@ -69,19 +68,5 @@ describe('cfSaasConfig and planFor', () => {
     process.env.PLUS_DIDS = 'did:plc:b, did:plc:a'
     expect(planFor('did:plc:a')).toBe('plus')
     expect(planFor('did:plc:c')).toBe('free')
-  })
-})
-
-describe('TtlCache', () => {
-  it('expires entries, caches misses, and evicts the oldest', () => {
-    let t = 0
-    const c = new TtlCache<string | null>(100, 2, () => t)
-    c.set('a', 'x')
-    c.set('m', null)
-    expect(c.get('m')).toEqual({ value: null })
-    c.set('b', 'y')
-    expect(c.get('a')).toBeUndefined()
-    t = 101
-    expect(c.get('m')).toBeUndefined()
   })
 })

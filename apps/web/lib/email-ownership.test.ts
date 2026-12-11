@@ -329,7 +329,7 @@ if (testDbUrl) {
       await expect(pool.query(`INSERT INTO email_links (email_hash, did, method, email_domain) VALUES ($1, 'did:plc:d16', 'code', 'has space.com')`, [h(604)])).rejects.toThrow()
     })
 
-    it('0007 backfills one primary per DID and enforces cap and single primary in the database', async () => {
+    it('0010 backfills one primary per DID and enforces cap and single primary in the database', async () => {
       await pool.query(`INSERT INTO email_links (email_hash, did, method, verified_at) VALUES ($1, 'did:plc:old', 'code', now() - interval '2 days'), ($2, 'did:plc:old', 'code', now() - interval '1 day')`, [h(1), h(2)])
       await pool.query(m('0010_email_ownership'))
       await pool.query(m('0013_notice_emails'))

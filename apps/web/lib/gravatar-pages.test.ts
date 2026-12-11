@@ -13,7 +13,6 @@ describe('gravatar pages', () => {
   })
   it('keeps titles under 60 characters', () => {
     expect(`${pageMetadata('/x', 'A Gravatar alternative on atproto', 'd').title} | BlueyVatar`.length).toBeLessThan(60)
-    expect('Migrate from Gravatar to BlueyVatar'.length).toBeLessThan(60)
   })
   it('converts the example URL with the shared helper', () => {
     const m = exampleMigration()
