@@ -22,7 +22,7 @@ export async function GET() {
 /** Files a GitHub issue for a signed-in account. The token stays on the server. */
 export async function POST(req: Request) {
   const origin = req.headers.get('origin')
-  if ((origin && origin !== siteUrl()) || !(req.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) {
+  if (origin !== siteUrl() || !(req.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) {
     return NextResponse.json({ ok: false, error: 'The report was not understood.' }, { status: 400, headers: noStore })
   }
   const did = await currentDid().catch(() => null)
