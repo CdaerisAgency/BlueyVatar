@@ -43,7 +43,6 @@ export async function hasPushPermission(session: SyncSession, app: PushApp): Pro
   try {
     return grantsProfileWrite(app.collection, (await session.getTokenInfo(false)).scope)
   } catch (err) {
-    if (!isExpectedHomeServerError(err)) throw err
     reportError('push permission check failed', err)
     return false
   }
@@ -54,8 +53,8 @@ async function loadSource(session: HomeServer, image: StoredImage): Promise<Uint
     const res = await session.fetchHandler(`/xrpc/com.atproto.sync.getBlob?${new URLSearchParams({ did: session.did, cid: image.value.image.ref.$link })}`, { signal: AbortSignal.timeout(8000) })
     return res.ok ? await readCapped(res, MAX_BLOB_BYTES) : null
   } catch (err) {
-    // An unreachable or slow home server is expected, and the caller tells the user. Anything else goes on to the caller's report.
-    if (!isExpectedHomeServerError(err)) throw err
+    // An unreachable or slow home server is expected, and the caller tells the user. Anything else is reported too.
+    if (!isExpectedHomeServerError(err)) reportError('push source read failed', err)
     return null
   }
 }
