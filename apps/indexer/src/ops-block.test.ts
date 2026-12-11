@@ -32,7 +32,7 @@ describe.skipIf(!url)('operator block and unblock', () => {
   })
 
   it('writes the row, then purges the image', async () => {
-    const purge = vi.fn(async () => { expect(await active()).toBe(1); return true })
+    const purge = vi.fn(async () => { expect(await active()).toBe(1); return 'purged' as const })
     await blockImage(pool, purge, DID, 'bafyone', 'abuse report', 'ops')
     expect(purge).toHaveBeenCalledWith(DID, ['bafyone'])
     const { rows } = await pool.query('SELECT reason, blocked_by FROM blocked_images WHERE did = $1', [DID])
@@ -40,8 +40,8 @@ describe.skipIf(!url)('operator block and unblock', () => {
   })
 
   it('audits block and unblock', async () => {
-    await blockImage(pool, vi.fn(async () => true), DID, 'bafyone', 'abuse report', 'ops')
-    await unblockImage(pool, vi.fn(async () => true), DID, 'bafyone', 'ops')
+    await blockImage(pool, vi.fn(async () => 'purged' as const), DID, 'bafyone', 'abuse report', 'ops')
+    await unblockImage(pool, vi.fn(async () => 'purged' as const), DID, 'bafyone', 'ops')
     const log = await pool.query('SELECT actor, action, target_cid FROM admin_actions WHERE target_did = $1 ORDER BY id', [DID])
     expect(log.rows).toEqual([
       { actor: 'ops', action: 'block_image', target_cid: 'bafyone' },
@@ -50,8 +50,8 @@ describe.skipIf(!url)('operator block and unblock', () => {
   })
 
   it('unblocks and purges, and reports when nothing was blocked', async () => {
-    await blockImage(pool, vi.fn(async () => true), DID, 'bafyone', 'abuse report', 'ops')
-    const purge = vi.fn(async () => true)
+    await blockImage(pool, vi.fn(async () => 'purged' as const), DID, 'bafyone', 'abuse report', 'ops')
+    const purge = vi.fn(async () => 'purged' as const)
     expect(await unblockImage(pool, purge, DID, 'bafyone', 'ops')).toBe(true)
     expect((await pool.query("SELECT 1 FROM admin_actions WHERE action = 'unblock_image' AND actor = 'ops'")).rowCount).toBe(1)
     expect(await active()).toBe(0)
@@ -67,7 +67,7 @@ describe.skipIf(!url)('operator block and unblock', () => {
     for (const [rkey, cid] of [['a', 'bafya'], ['b', 'bafyb']])
       await pool.query(`INSERT INTO images (did, rkey, cid, mime_type, rating, created_at) VALUES ($1, $2, $3, 'image/png', 'g', now())`, [did, rkey, cid])
     const { rows } = await pool.query(`INSERT INTO reports (target_did, source, reason, ip_hash) VALUES ($1, 'profile', 'illegal', 'h') RETURNING id`, [did])
-    const purge = vi.fn(async () => true)
+    const purge = vi.fn(async () => 'purged' as const)
     expect((await blockDid(pool, purge, did, 'policy', 'ops', Number(rows[0].id))).sort()).toEqual(['bafya', 'bafyb'])
     expect(purge).toHaveBeenCalledOnce()
     expect(purge).toHaveBeenCalledWith(did, expect.arrayContaining(['bafya', 'bafyb']))
@@ -82,9 +82,17 @@ describe.skipIf(!url)('operator block and unblock', () => {
   it('throws after saving the blocks when Cloudflare does not confirm the purge', async () => {
     const did = 'did:plc:unpurged'
     await pool.query(`INSERT INTO images (did, rkey, cid, mime_type, rating, created_at) VALUES ($1, 'a', 'bafya', 'image/png', 'g', now())`, [did])
-    const purge = vi.fn(async () => false)
+    const purge = vi.fn(async () => 'failed' as const)
     await expect(blockDid(pool, purge, did, 'policy', 'ops')).rejects.toThrow(/did:plc:unpurged.*bafya/)
     expect(purge).toHaveBeenCalledOnce()
+    expect((await pool.query('SELECT 1 FROM blocked_images WHERE did = $1 AND unblocked_at IS NULL', [did])).rowCount).toBe(1)
+  })
+
+  it('saves the blocks without throwing when Cloudflare purging is not configured', async () => {
+    const did = 'did:plc:unconfigured'
+    await pool.query(`INSERT INTO images (did, rkey, cid, mime_type, rating, created_at) VALUES ($1, 'a', 'bafyskip', 'image/png', 'g', now())`, [did])
+    const purge = vi.fn(async () => 'skipped' as const)
+    expect(await blockDid(pool, purge, did, 'policy', 'ops')).toEqual(['bafyskip'])
     expect((await pool.query('SELECT 1 FROM blocked_images WHERE did = $1 AND unblocked_at IS NULL', [did])).rowCount).toBe(1)
   })
 })

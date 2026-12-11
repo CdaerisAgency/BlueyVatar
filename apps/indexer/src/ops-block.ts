@@ -1,8 +1,8 @@
 import { parseArgs } from 'node:util'
 import pg from 'pg'
-import { purgerFromEnv } from './cloudflare.js'
+import { purgeConfigured, purgerFromEnv, type PurgeOutcome } from './cloudflare.js'
 
-export type Purge = (did: string, cids: string[]) => Promise<boolean>
+export type Purge = (did: string, cids: string[]) => Promise<PurgeOutcome>
 
 /**
  * Writes the block row first, then purges the image's cached variants. Only /img is cached:
@@ -63,10 +63,10 @@ export async function unblockImage(pool: pg.Pool, purge: Purge, did: string, cid
   return true
 }
 
-/** Cloudflare failures leave the DB change saved, so the error names the CIDs that may still be cached. */
+/** Cloudflare refusals leave the DB change saved, so the error names the CIDs that may still be cached. A skipped purge is not an error. */
 async function purgeOrThrow(purge: Purge, did: string, cids: string[]): Promise<void> {
   if (cids.length === 0) return
-  if (!(await purge(did, cids))) throw new Error(`cache purge failed for ${did}: ${cids.join(', ')}. The change is saved, but these images may still be cached.`)
+  if ((await purge(did, cids)) === 'failed') throw new Error(`cache purge failed for ${did}: ${cids.join(', ')}. The change is saved, but these images may still be cached.`)
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -78,6 +78,8 @@ async function main(argv: string[]): Promise<number> {
   })
   const [did, cid] = positionals
   const url = process.env.DATABASE_URL
+  // Prefix mode covers every size, format, and quality variant under /img/{did}/{cid}/.
+  const purgeEnv = { ...process.env, CF_PURGE_MODE: 'prefix' }
   if (cmd === 'block-did') {
     if (!did || !url || !values.reason) {
       console.error('usage: DATABASE_URL=... pnpm ops:block-did -- <did> --reason "..." [--report id] [--by name]')
@@ -85,9 +87,10 @@ async function main(argv: string[]): Promise<number> {
     }
     const pool = new pg.Pool({ connectionString: url, max: 1 })
     try {
-      const purge = purgerFromEnv({ ...process.env, CF_PURGE_MODE: 'prefix' })
+      const purge = purgerFromEnv(purgeEnv)
       const cids = await blockDid(pool, purge, did, values.reason, values.by ?? process.env.USER ?? 'operator', values.report ? Number(values.report) : undefined)
       console.log(`blocked ${cids.length} image(s) for ${did}`)
+      if (!purgeConfigured(purgeEnv)) console.log('purge skipped, Cloudflare not configured')
       return 0
     } finally {
       await pool.end()
@@ -98,8 +101,7 @@ async function main(argv: string[]): Promise<number> {
     return 2
   }
   const by = values.by ?? process.env.USER ?? 'operator'
-  // Prefix mode covers every size, format, and quality variant under /img/{did}/{cid}/.
-  const purge = purgerFromEnv({ ...process.env, CF_PURGE_MODE: 'prefix' })
+  const purge = purgerFromEnv(purgeEnv)
   const pool = new pg.Pool({ connectionString: url, max: 1 })
   try {
     if (cmd === 'block') {
@@ -108,6 +110,7 @@ async function main(argv: string[]): Promise<number> {
     } else {
       console.log((await unblockImage(pool, purge, did, cid, by)) ? `unblocked ${did} ${cid}` : `no active block for ${did} ${cid}`)
     }
+    if (!purgeConfigured(purgeEnv)) console.log('purge skipped, Cloudflare not configured')
     return 0
   } finally {
     await pool.end()
