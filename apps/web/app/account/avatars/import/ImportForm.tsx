@@ -8,7 +8,7 @@ import { IMPORT_FIELDS, type ImportState } from '../../../../lib/import-limits'
 import RatingFields from '../RatingFields'
 import { confirmImport } from './actions'
 
-export function ImportForm({ source, previewUri, label, suggested }: { source: string; previewUri: string; label: string; suggested: string | null }) {
+export function ImportForm({ source, previewSrc, label, suggested }: { source: string; previewSrc: string; label: string; suggested: string | null }) {
   const [state, action] = useActionState(confirmImport, {} as ImportState)
   const summary = useRef<HTMLDivElement>(null)
   useFocusResult(state, 'import', IMPORT_FIELDS, summary)
@@ -19,7 +19,7 @@ export function ImportForm({ source, previewUri, label, suggested }: { source: s
       <FormNotices prefix="import" labels={IMPORT_FIELDS} state={state} summary={summary} />
       <input type="hidden" name="source" value={source} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={previewUri} alt="Preview of the image to import" width={160} height={160} className="object-cover" />
+      <img src={previewSrc} alt="Preview of the image to import" width={160} height={160} className="object-cover" />
       <p>
         This image comes from {label}. Confirm its rating before it is saved to your repository, where it will be public.
         {suggested === null ? ' We cannot see how the image was rated, so choose a rating.' : ''}

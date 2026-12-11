@@ -18,7 +18,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   const { source = '', error } = await searchParams
   const parsed = parseSourceParam(source)
   let problem: string | null = parsed ? null : 'Unknown import source.'
-  let preview: { uri: string; suggested: string | null; label: string } | null = null
+  let preview: { src: string; suggested: string | null; label: string } | null = null
   const wait = parsed ? await limited(['import.did', 'import.ip'], did) : null
   if (wait) problem = wait
   if (parsed && !wait) {
@@ -26,7 +26,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
       const plan = await resolvePlan(did)
       if (!canAddImage((await listImages(await repoSession(did))).length, plan)) throw new RepoError(limitMessage(plan))
       const img = await loadImport(did, source)
-      preview = { uri: `data:${img.mime};base64,${Buffer.from(img.bytes).toString('base64')}`, suggested: img.suggested, label: sourceLabel(img.source) }
+      preview = { src: `/account/avatars/import/preview?source=${encodeURIComponent(source)}`, suggested: img.suggested, label: sourceLabel(img.source) }
     } catch (err) {
       problem = err instanceof RepoError ? err.message : 'Could not fetch that image.'
     }
@@ -40,7 +40,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
       <Notices error={error} />
       {problem && <p role="alert">{problem}</p>}
       {preview && (
-        <ImportForm source={source} previewUri={preview.uri} label={preview.label} suggested={preview.suggested} />
+        <ImportForm source={source} previewSrc={preview.src} label={preview.label} suggested={preview.suggested} />
       )}
     </PageMain>
   )
