@@ -1,7 +1,7 @@
 import { deriveSeverity, isChildSafety, SEVERITIES, type SignalKind } from './config.js'
 
 /** What the review code needs from pg.Pool or a PoolClient, so core stays free of the pg dependency. */
-export type Query = { query<R = Record<string, any>>(sql: string, params?: unknown[]): Promise<{ rows: R[]; rowCount?: number | null }> }
+export type Query = { query<R = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: R[]; rowCount?: number | null }> }
 
 export type Signal = {
   did: string
@@ -38,10 +38,10 @@ export async function attachSignal(q: Query, s: Signal): Promise<{ caseId: numbe
 
   if (s.kind === 'appeal') {
     const key = `appeal:${s.appealId ?? 0}`
-    const ex = await q.query("SELECT id::int AS id FROM review_cases WHERE dedupe_key = $1 AND status <> 'resolved'", [key])
+    const ex = await q.query<{ id: number }>("SELECT id::int AS id FROM review_cases WHERE dedupe_key = $1 AND status <> 'resolved'", [key])
     id = ex.rows[0]?.id ?? null
     if (id === null) {
-      const ins = await q.query(
+      const ins = await q.query<{ id: number }>(
         `INSERT INTO review_cases (dedupe_key, subject_did, subject_cid, status, severity, opened_at) VALUES ($1, $2, $3, 'appeal', $4, $5)
          ON CONFLICT (dedupe_key) WHERE status <> 'resolved' DO NOTHING RETURNING id::int AS id`,
         [key, s.did, cid, severity, at],
@@ -51,12 +51,12 @@ export async function attachSignal(q: Query, s: Signal): Promise<{ caseId: numbe
     }
   } else {
     if (cid) {
-      const byCid = await q.query("SELECT id::int AS id FROM review_cases WHERE dedupe_key = $1 AND status <> 'resolved'", [`cid:${cid}`])
+      const byCid = await q.query<{ id: number }>("SELECT id::int AS id FROM review_cases WHERE dedupe_key = $1 AND status <> 'resolved'", [`cid:${cid}`])
       id = byCid.rows[0]?.id ?? null
     }
     if (id === null) {
       // An account-level case without an image yet absorbs the first image-level signal; a CID-less signal joins any open case for the DID.
-      const byDid = await q.query(
+      const byDid = await q.query<{ id: number }>(
         `SELECT id::int AS id FROM review_cases WHERE subject_did = $1 AND status <> 'resolved' AND dedupe_key NOT LIKE 'appeal:%'
            AND ($2::text IS NULL OR subject_cid IS NULL) ORDER BY opened_at, id LIMIT 1`,
         [s.did, cid],
@@ -66,7 +66,7 @@ export async function attachSignal(q: Query, s: Signal): Promise<{ caseId: numbe
     }
     if (id === null) {
       const key = cid ? `cid:${cid}` : `did:${s.did}`
-      const ins = await q.query(
+      const ins = await q.query<{ id: number }>(
         `INSERT INTO review_cases (dedupe_key, subject_did, subject_cid, severity, opened_at) VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (dedupe_key) WHERE status <> 'resolved' DO NOTHING RETURNING id::int AS id`,
         [key, s.did, cid, severity, at],
@@ -74,7 +74,7 @@ export async function attachSignal(q: Query, s: Signal): Promise<{ caseId: numbe
       id = ins.rows[0]?.id ?? null
       created = id !== null
       if (id === null) {
-        const again = await q.query("SELECT id::int AS id FROM review_cases WHERE dedupe_key = $1 AND status <> 'resolved'", [key])
+        const again = await q.query<{ id: number }>("SELECT id::int AS id FROM review_cases WHERE dedupe_key = $1 AND status <> 'resolved'", [key])
         id = again.rows[0]?.id ?? null
       }
     }
@@ -102,7 +102,7 @@ export async function attachSignal(q: Query, s: Signal): Promise<{ caseId: numbe
  * Reports with origin 'label' (made by label enforcement) become 'label' signals: the label value is the category and the labeler is the source.
  */
 export async function syncReports(q: Query): Promise<number> {
-  const { rows } = await q.query(
+  const { rows } = await q.query<{ id: number; target_did: string; reason: string; created_at: Date; origin: string; label_key: string | null }>(
     `SELECT r.id::int AS id, r.target_did, r.reason, r.created_at, r.origin, r.label_key FROM reports r
       WHERE r.status = 'open' AND NOT EXISTS (SELECT 1 FROM case_signals s WHERE s.report_id = r.id) ORDER BY r.id LIMIT 500`,
   )
@@ -124,7 +124,7 @@ export async function syncReports(q: Query): Promise<number> {
  */
 export const SCAN_MATCH_CATEGORY = 'csam'
 export async function syncScans(q: Query): Promise<number> {
-  const { rows } = await q.query(
+  const { rows } = await q.query<{ id: number; did: string; service: string; created_at: Date }>(
     `SELECT e.id::int AS id, e.did, e.service, e.created_at FROM upload_scan_events e
       WHERE e.outcome = 'match' AND NOT EXISTS (SELECT 1 FROM case_signals s WHERE s.scan_event_id = e.id) ORDER BY e.id LIMIT 500`,
   )
@@ -134,7 +134,7 @@ export async function syncScans(q: Query): Promise<number> {
 
 /** Opens a case in the Appeals queue for each open appeal that has none. */
 export async function syncAppeals(q: Query): Promise<number> {
-  const { rows } = await q.query(
+  const { rows } = await q.query<{ id: number; did: string; created_at: Date }>(
     `SELECT p.id::int AS id, p.did, p.created_at FROM appeals p
       WHERE p.status = 'open' AND NOT EXISTS (SELECT 1 FROM case_signals s WHERE s.appeal_id = p.id) ORDER BY p.id LIMIT 500`,
   )
