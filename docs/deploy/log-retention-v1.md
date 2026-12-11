@@ -9,7 +9,7 @@ Policy (issue #146, owner decision): logs are kept 90 days or until a size cap i
 | `LOG_RETENTION_DAYS` | `90` | Age limit in days. Values above 90 are clamped to 90, because 90 is the published ceiling. Lower it only if you also change `/privacy`. |
 | `LOG_RETENTION_MAX_GB` | `5` | Size cap in gigabytes, applied to each log store separately (the log destination and the database). Invalid values fall back to the default. |
 
-Both are read by delivery, which runs the database purge. Set them as Fly secrets or in `fly/delivery.toml` `[env]`. The log destination has its own settings, listed below, and must be set to the same two numbers by hand.
+Both are read by the indexer, which runs the database purge. Set them as Fly secrets on the indexer app or in `fly/indexer.toml` `[env]`. The log destination has its own settings, listed below, and must be set to the same two numbers by hand.
 
 ### Why 5 GB
 
@@ -33,10 +33,10 @@ The indexer runs `enforceLogRetention` (`apps/indexer/src/log-retention.ts`) onc
 - `stripe_events` rows (processed webhook event ids) are not purged here. They are kept with the billing records and deleted 7 years after they were processed (`apps/indexer/src/billing-retention.ts`).
 - Size cap: if the live bytes of the kept IP hashes and the view counters exceed `LOG_RETENTION_MAX_GB`, the oldest rows across both go first, in batches of 1,000, until the total fits.
 - `profile_view_counters` (issue #173, migration 0025) holds one row per DID per UTC day with two counters: `views` (non-bot renders of `/p/{handle}`, written by web) and `json_calls` (keyed `/profile/{id}` calls, written by delivery next to the `profile_json` meter). It stores no IP address, user agent, or cookie. Rows from days before the age limit are deleted, and the rows count toward the size cap (oldest first). The age limit is the same 90 days, not a separate period, so `/privacy` states one number. Plus members read the last 30 days at `/account/stats`; the rows are in the account data export and removed by account deletion.
-- `rate_windows` is already cleaned hourly by `rate-cleanup.ts` once its window ends (minutes), well inside the policy.
+- `rate_windows` is cleaned daily by the indexer's `rate_window_cleanup` job, once each window has ended (minutes), well inside the policy.
 - Not logs, so not purged here: `usage_alerts`, `usage_counters`, and `service_usage_counters` (billing and quota accounting, one row per period), and `oauth_state` and `email_codes` rows that expire in minutes.
 
-Check a run in the delivery logs for `log retention purge` (printed only when something was removed). A purge failure logs `log retention purge failed` and retries the next day.
+Check a run in the indexer logs for `log retention` (printed only when something was removed). A failed run logs `log retention failed` and is retried at the next hourly check.
 
 ### Fly and external log retention
 

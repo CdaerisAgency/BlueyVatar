@@ -1,5 +1,6 @@
 import type pg from 'pg'
-import { job, type JobFactory } from './jobs/schedule.js'
+import { persistedJob } from './jobs/persisted-job.js'
+import type { JobFactory } from './jobs/schedule.js'
 
 /**
  * oauth_session has no expiry column, and the web app sets updated_at on every token write. A row untouched for 90 days
@@ -17,7 +18,7 @@ export async function purgeExpiredSessions(pool: Pick<pg.Pool, 'query'>, now: Da
 }
 
 /** Deletes expired admin sessions and idle oauth_session rows. Runs once a day. */
-export const sessionPurgeJob: JobFactory = (pool) => job({
-  name: 'session_purge', everyMs: 24 * 60 * 60 * 1000, run: () => purgeExpiredSessions(pool),
+export const sessionPurgeJob: JobFactory = (pool) => persistedJob(pool, {
+  name: 'session_purge', intervalMs: 24 * 60 * 60 * 1000, run: () => purgeExpiredSessions(pool),
   summarize: (r) => (r.adminSessions || r.oauthSessions) && r,
 })

@@ -26,6 +26,8 @@ Other indexer jobs keep their own schedules.
 
 Invalid values fall back to the defaults.
 
+The indexer reads both variables. If they are set on delivery, set the same values on the indexer app (Fly secrets or `fly/indexer.toml` `[env]`); otherwise the indexer uses the defaults. `apps/indexer/.env.example` lists them.
+
 ## Billing rows
 
 Log retention does not touch `stripe_events` or other billing rows. Billing retention in `apps/indexer/src/billing-retention.ts` is the only job that purges them.
