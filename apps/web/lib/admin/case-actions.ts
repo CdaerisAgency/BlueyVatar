@@ -108,10 +108,11 @@ export async function performCaseAction(pool: pg.Pool, actor: string, input: Act
   if (!allowedActions(c0).includes(input.action)) return { ok: false, error: `${ACTION_LABELS[input.action]} is not available for this case.` }
 
   // Inputs and the owner notice are checked before any change.
-  const cid = input.cid && CID_RE.test(input.cid) ? input.cid : c0.subject_cid
+  if (input.cid && !CID_RE.test(input.cid)) return { ok: false, error: 'That image ID is not valid.' }
+  const cid = input.cid || c0.subject_cid
   if (input.action === 'rating_change') {
     if (!input.rating || !RATINGS.includes(input.rating)) return { ok: false, error: 'Choose a rating.' }
-    if (!cid || !detail0.images.some((i) => i.cid === cid)) return { ok: false, error: 'Choose an indexed image of this account.' }
+    if (!cid || !(await pool.query('SELECT 1 FROM images WHERE did = $1 AND cid = $2', [c0.subject_did, cid])).rowCount) return { ok: false, error: 'Choose an indexed image of this account.' }
   }
   if (input.action === 'remove_image' && input.scope === 'image' && !cid) return { ok: false, error: 'This case has no single image. Remove all images or open a case on the image.' }
   let tag = ''
@@ -131,9 +132,8 @@ export async function performCaseAction(pool: pg.Pool, actor: string, input: Act
     if (!appealId) return { ok: false, error: 'This case has no appeal.' }
     if (c0.locked_by !== actor || !c0.locked_until || c0.locked_until < now) return { ok: false, error: lockMessage(c0, actor, now) }
     const outcome = input.action === 'uphold' ? 'upheld' : 'overturned'
-    const r = await decideAppeal(pool, purgeFn, actor, appealId, outcome, reason, { caseId: c0.id, policy: policy.id })
+    const r = await decideAppeal(pool, purgeFn, actor, appealId, outcome, reason, { caseId: c0.id, policy: policy.id }, (q) => finishCase(q, c0.id, actor, now))
     if (!r.ok) return r
-    await finishCase(pool, c0.id, actor, now)
     return { ok: true, message: `Appeal ${appealId} ${outcome}.`, purge: null, notice: null, reportIds: [], resolved: true, reportOutcome: 'actioned', actionId: 0, appeal: { did: r.did, appealId, outcome } }
   }
 
@@ -182,7 +182,7 @@ export async function performCaseAction(pool: pg.Pool, actor: string, input: Act
           actionId = await recordAction(c, actor, 'block_image', { did, cid, reason, ...meta })
         } else {
           cids = await blockAll(c, did, reason, actor, 'takedown')
-          actionId = await recordAction(c, actor, 'takedown', { did, reason, detail: { images: cids.length }, ...meta })
+          actionId = await recordAction(c, actor, 'takedown', { did, reason, detail: { images: cids.length, cids }, ...meta })
         }
         break
       }

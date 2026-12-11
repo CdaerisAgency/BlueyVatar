@@ -90,6 +90,19 @@ async function onCheckoutCompleted(tx: BillingTx, s: SessionObject): Promise<str
   return 'customer linked'
 }
 
+/**
+ * Stripe stamps events to the second, so same-second events are ordered only by arrival. A same-second event may not
+ * move an entitled subscription back to a first-payment state it has already left.
+ */
+function isStale(existing: SubscriptionRow, status: SubscriptionStatus, at: Date): boolean {
+  if (at < existing.lastEventAt) return true
+  if (at.getTime() !== existing.lastEventAt.getTime()) return false
+  // Same second: a first-payment state may not undo entitlement, and an ended subscription may not be reactivated.
+  const entitled = ['active', 'trialing', 'past_due'].includes(existing.status)
+  const ended = ['canceled', 'incomplete_expired'].includes(existing.status)
+  return (['incomplete', 'incomplete_expired'].includes(status) && entitled) || (ended && !['canceled', 'incomplete_expired'].includes(status))
+}
+
 async function onSubscription(tx: BillingTx, type: string, sub: SubscriptionObject, at: Date, now: Date, env: Env, out: PendingNotice[], publicUrl: string): Promise<string> {
   const priceId = sub.items?.data?.[0]?.price?.id
   // A price that is no longer configured (the old Pro price, for instance) still updates a subscription we already
@@ -105,14 +118,18 @@ async function onSubscription(tx: BillingTx, type: string, sub: SubscriptionObje
   if (await tx.isDeleted(did)) return 'ignored: the account owner deleted their data'
   const existing = await tx.getSubscription(sub.id)
   if (existing && existing.did !== did) return 'ignored: subscription belongs to another DID'
-  if (existing && at < existing.lastEventAt) return 'ignored: older than the stored state'
-
   const status: SubscriptionStatus = type === 'customer.subscription.deleted' ? 'canceled' : STATUSES.has(sub.status) ? (sub.status as SubscriptionStatus) : 'incomplete'
+  if (existing && isStale(existing, status, at)) return 'ignored: older than the stored state'
   const ends = (sub.items?.data ?? []).map((i) => i.current_period_end).filter((n): n is number => typeof n === 'number')
   const periodEnd = ends.length > 0 ? Math.max(...ends) : sub.current_period_end
-  // Checkout stamps the license it was started for. An organization license is owned by its billing owner's DID.
-  const stamped = sub.metadata?.license_id
-  const license = (stamped ? await tx.ownedLicense(did, stamped) : null) ?? (await tx.ensureLicense(did))
+  // The license is the one the subscription already holds, else the one checkout stamped. An organization license is owned by its
+  // billing owner's DID, so a later event without the stamp must not fall back to the DID's own license.
+  const licenseId = existing?.licenseId ?? sub.metadata?.license_id
+  const license = licenseId ? await tx.ownedLicense(did, licenseId) : await tx.ensureLicense(did)
+  if (!license) {
+    log.warn('subscription license is not owned by its DID', { subscriptionId: sub.id, did })
+    return 'ignored: license_id is not owned by this DID'
+  }
   await tx.linkCustomer(did, license.licenseId, customer)
   const row: SubscriptionRow = {
     id: sub.id,

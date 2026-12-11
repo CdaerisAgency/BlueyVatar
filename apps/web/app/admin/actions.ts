@@ -88,7 +88,7 @@ export async function skipCaseAction(form: FormData): Promise<void> {
   const { did, pool } = await requireAdmin()
   const id = Number(form.get('case'))
   const c = Number.isSafeInteger(id) ? await getCase(pool, id) : null
-  if (!c) return to('/admin', 'msg', 'Case not found.')
+  if (!c || (c.child_safety && !canViewChildSafety(did))) return to('/admin', 'msg', 'Case not found.') // same answer as a missing case, so restricted IDs cannot be probed
   await skipCase(pool, id, did)
   const queue = c.child_safety ? 'child_safety' : c.status === 'escalated' ? 'escalated' : c.status === 'appeal' ? 'appeals' : 'unreviewed'
   const next = c.status === 'resolved' ? null : await nextCase(pool, queue, did)

@@ -114,6 +114,16 @@ describe('frame', () => {
     expect(s.calls).toContain('remove:new1')
     expect(s.images.map((i) => i.rkey)).toEqual(['orig', 'new2'])
   })
+  it('keeps the earlier render when the new one cannot be saved', async () => {
+    const s = setup()
+    await applyFrame(s.deps, DID, { sourceRkey: 'orig', style: 'ring', color: 'blue' })
+    s.deps.repo.add = async () => {
+      throw new Error('pds unavailable')
+    }
+    await expect(applyFrame(s.deps, DID, { sourceRkey: 'orig', style: 'dashed', color: 'green' })).rejects.toThrow('pds unavailable')
+    expect(s.images.map((i) => i.rkey)).toContain('new1')
+    expect(await s.store.get(DID)).toMatchObject({ frameImageRkey: 'new1' })
+  })
   it('respects the image limit', async () => {
     const full = Array.from({ length: 20 }, (_, i) => img(`i${i}`, i === 0 ? { isDefault: true } : {}))
     const s = setup({ images: full })

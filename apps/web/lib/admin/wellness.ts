@@ -1,5 +1,6 @@
 import { MAX_BLUR_PX, WELLNESS_DEFAULTS } from '@blueyvatar/core/moderation'
 import type pg from 'pg'
+import type { ReviewBlob } from './blob'
 import { recordAction, type Q } from './moderation'
 import { getCase } from './review-queue'
 
@@ -26,4 +27,17 @@ export async function logReveal(pool: pg.Pool, actor: string, caseId: number, ci
   if (!c || c.child_safety || c.locked_by !== actor || !c.locked_until || c.locked_until < now) return false
   await recordAction(pool, actor, 'reveal_image', { did: c.subject_did, cid, caseId, reason: 'Reviewer revealed the image' })
   return true
+}
+
+/**
+ * The bytes of a case's image for the reviewer holding it. Refuses a CID the account does not have, then logs the reveal (which
+ * checks the case and the lock) before any bytes are fetched, so every view is on the record.
+ */
+export async function revealImage(pool: pg.Pool, actor: string, caseId: number, cid: string, fetchBlob: (did: string, cid: string) => Promise<ReviewBlob | null>, now: Date = new Date()): Promise<ReviewBlob | null> {
+  const c = await getCase(pool, caseId)
+  if (!c) return null
+  const known = c.subject_cid === cid || (await pool.query('SELECT 1 FROM images WHERE did = $1 AND cid = $2', [c.subject_did, cid])).rowCount
+  if (!known) return null
+  if (!(await logReveal(pool, actor, caseId, cid, now))) return null
+  return fetchBlob(c.subject_did, cid)
 }

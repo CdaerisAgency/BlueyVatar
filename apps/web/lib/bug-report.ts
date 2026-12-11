@@ -120,9 +120,9 @@ export function isHoneypotFilled(raw: unknown): boolean {
   return typeof raw === 'object' && raw !== null && typeof (raw as { website?: unknown }).website === 'string' && (raw as { website: string }).website.trim() !== ''
 }
 
-/** Stops a report from pinging people or linking to other issues: "@name" and "#12" become plain text. */
+/** Stops a report from pinging people or linking to other issues: "@name", "#12", "owner/repo#12", and "GH-12" become plain text. */
 export function neutralize(s: string): string {
-  return s.replace(/(^|[^\w.])@(?=[A-Za-z0-9])/g, '$1@\u200b').replace(/(^|[^\w&])#(?=\d)/g, '$1#\u200b')
+  return s.replace(/(^|[^\w.])@(?=[A-Za-z0-9])/g, '$1@\u200b').replace(/(^|[^&])#(?=\d)/g, '$1#\u200b').replace(/\b(GH)(?=-\d)/gi, '$1\u200b')
 }
 
 /**

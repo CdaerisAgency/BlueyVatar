@@ -25,12 +25,13 @@ export async function exportAccountData(pool: Q, did: string, now: Date = new Da
   const q = async (sql: string, params: unknown[] = [did]) => (await pool.query(sql, params)).rows as Record<string, unknown>[]
   const results = await Promise.all(EXPORT_SOURCES.map((e) => q(e.sql)))
   const r = Object.fromEntries(EXPORT_SOURCES.map((e, i) => [e.key, results[i]!]))
-  const { links, holds, notice, profileLinks, claims, attestations, rules, licenses, keys, domains, customers, subs, images, profile, views, orgs, orgAudit, appeals, avatarSync, avatarLog, bugShots, effects, offers, calendar } = r as Record<SourceKey, Record<string, unknown>[]>
+  const { links, holds, notice, profileLinks, claims, attestations, rules, licenses, keys, domains, customers, subs, images, profile, views, orgs, orgAudit, appeals, avatarSync, avatarLog, bugShots, effects, offers, calendar, uploadScans } = r as Record<SourceKey, Record<string, unknown>[]>
   let primaryEmail: string | null = null
   if (notice[0]) {
     try {
       primaryEmail = maskEmail(decrypt(String(notice[0].email_enc)))
-    } catch {
+    } catch (err) {
+      console.error('account export: primary email decrypt failed', err instanceof Error ? err.message : 'unknown')
       primaryEmail = null
     }
   }
@@ -41,7 +42,8 @@ export async function exportAccountData(pool: Q, did: string, now: Date = new Da
     if (typeof email_enc === 'string') {
       try {
         addressMasked = maskEmail(decrypt(email_enc))
-      } catch {
+      } catch (err) {
+        console.error('account export: address decrypt failed', err instanceof Error ? err.message : 'unknown')
         addressMasked = null
       }
     }
@@ -71,6 +73,7 @@ export async function exportAccountData(pool: Q, did: string, now: Date = new Da
     billing: { customers: dates(customers), subscriptions: dates(subs) },
     profileViews: views.map((r) => ({ day: r.day, views: Number(r.views), jsonCalls: Number(r.json_calls) })),
     indexed: { images: dates(images), profile: profile[0]?.record ?? null },
+    uploadScans: dates(uploadScans),
   }
 }
 
@@ -108,16 +111,19 @@ export async function deleteAccountData(pool: pg.Pool, did: string, deps: Delete
        AND EXISTS (SELECT 1 FROM organization_members m WHERE m.org_id = l.org_id AND m.did <> $1)`,
   )
   if (stuck.length > 0) throw new DeletionBlocked(ORG_BILLING_BLOCK)
-  // Outside the transaction: external systems first, so a failure leaves the account whole and the user can retry.
+  // External systems first, so a Stripe or Cloudflare failure stops the deletion before any local row is removed.
+  // If the database step fails after they succeed, those calls are not undone.
   const live = await rows("SELECT stripe_subscription_id AS id FROM subscriptions WHERE did = $1 AND status NOT IN ('canceled', 'incomplete_expired')")
+  if (live.length > 0 && !deps.cancelSubscription) throw new DeletionBlocked('Deleting data needs Stripe to cancel your subscription, and Stripe is not set up here. Nothing was deleted.')
   try {
-    for (const s of live) await deps.cancelSubscription?.(s.id!)
+    for (const s of live) await deps.cancelSubscription!(s.id!)
   } catch {
     throw new DeletionBlocked('Could not cancel your subscription with Stripe. Nothing was deleted. Try again, or cancel it from Manage billing first.')
   }
   const domain = (await rows('SELECT cf_id FROM custom_domains WHERE did = $1'))[0]
+  if (domain && !deps.deleteHostname) throw new DeletionBlocked('Deleting data needs Cloudflare to remove your custom domain, and Cloudflare is not set up here. Nothing was deleted.')
   try {
-    if (domain) await deps.deleteHostname?.(domain.cf_id!)
+    if (domain) await deps.deleteHostname!(domain.cf_id!)
   } catch {
     throw new DeletionBlocked('Could not remove your custom domain from Cloudflare. Nothing else was deleted. Try again later.')
   }
@@ -131,6 +137,7 @@ export async function deleteAccountData(pool: pg.Pool, did: string, deps: Delete
     const emailLinksHeld = await releaseAllPg(c, did)
     const removed: Record<string, number> = {}
     for (const { table, column } of DELETE_STEPS) removed[table] = (await c.query(`DELETE FROM ${table} WHERE ${column} = $1`, [did])).rowCount ?? 0
+    await c.query('UPDATE reports SET reporter_did = NULL, reporter_contact = NULL WHERE reporter_did = $1', [did])
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`license:${did}`])
     await leaveOrganizations(c, did)
     // Cascades to api_keys, usage_counters, and usage_alerts. Billing rows no longer depend on the license (migration 0022).

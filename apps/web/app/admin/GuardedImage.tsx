@@ -5,13 +5,14 @@ import { Button } from '../../components/Button'
 import { revealAction, saveWellnessAction } from './actions'
 
 /**
- * An image under review. It starts blurred and grayscale (the reviewer's saved settings). The reviewer can change the blur
- * strength and grayscale for this view, save them as their defaults, and click Reveal, which is written to the audit log
- * before the blur is removed. Grayscale stays on if the reviewer chose it. There is no audio and no autoplay.
+ * An image under review. Nothing is requested until the reviewer clicks Reveal, which is written to the audit log first; only
+ * then do the bytes load. The reviewer can change the blur strength and grayscale, save them as their defaults, and hide the
+ * image again (blur returns). There is no audio and no autoplay.
  */
 export function GuardedImage({ caseId, cid, rating, initialBlur, initialGrayscale, backTo }: {
   caseId: number; cid: string; rating: string; initialBlur: number; initialGrayscale: boolean; backTo: string
 }) {
+  const [loaded, setLoaded] = useState(false)
   const [revealed, setRevealed] = useState(false)
   const [blur, setBlur] = useState(initialBlur)
   const [gray, setGray] = useState(initialGrayscale)
@@ -21,7 +22,10 @@ export function GuardedImage({ caseId, cid, rating, initialBlur, initialGrayscal
   async function reveal() {
     setProblem('')
     try {
-      if (await revealAction(caseId, cid)) setRevealed(true)
+      if (await revealAction(caseId, cid)) {
+        setLoaded(true)
+        setRevealed(true)
+      }
       else setProblem('The reveal could not be logged, so the image stays hidden. Reopen the case.')
     } catch {
       setProblem('The reveal could not be logged, so the image stays hidden.')
@@ -31,11 +35,15 @@ export function GuardedImage({ caseId, cid, rating, initialBlur, initialGrayscal
   return (
     <figure className="m-0 grid gap-2">
       <div className="overflow-hidden rounded-lg border-[1.5px] border-bv-line" style={{ maxWidth: 320 }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={`/admin/cases/${caseId}/image?cid=${encodeURIComponent(cid)}`} alt={revealed ? 'Image under review' : 'Image under review, hidden by blur'}
-          referrerPolicy="no-referrer" width={320} height={320} style={{ display: 'block', width: '100%', height: 'auto', filter }}
-        />
+        {loaded
+          ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`/admin/cases/${caseId}/image?cid=${encodeURIComponent(cid)}`} alt={revealed ? 'Image under review' : 'Image under review, hidden by blur'}
+              referrerPolicy="no-referrer" width={320} height={320} style={{ display: 'block', width: '100%', height: 'auto', filter }}
+            />
+          )
+          : <div className="flex aspect-square items-center justify-center p-4 text-center text-sm">Hidden until you reveal it.</div>}
       </div>
       <figcaption>
         <code>{cid}</code>, rating {rating.toUpperCase()}

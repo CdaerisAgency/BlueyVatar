@@ -23,7 +23,6 @@ const MAX_REDIRECTS = 3
 
 /** Hosts the importer may contact, including redirect targets. HTTPS only. */
 export const ALLOWED_IMPORT_HOSTS: readonly string[] = ['gravatar.com', 'www.gravatar.com', 'secure.gravatar.com', 'seccdn.libravatar.org', 'cdn.libravatar.org']
-const ALLOWED_HOST_SUFFIXES = ['.gravatar.com', '.libravatar.org']
 
 export function isAllowedImportUrl(raw: string): boolean {
   let u: URL
@@ -34,7 +33,7 @@ export function isAllowedImportUrl(raw: string): boolean {
   }
   if (u.protocol !== 'https:' || u.username || u.password || u.port) return false
   const host = u.hostname.toLowerCase()
-  return ALLOWED_IMPORT_HOSTS.includes(host) || ALLOWED_HOST_SUFFIXES.some((s) => host.endsWith(s))
+  return ALLOWED_IMPORT_HOSTS.includes(host)
 }
 
 export function gravatarUrl(hash: string): string {

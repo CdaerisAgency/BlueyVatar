@@ -56,11 +56,15 @@ async function downscale(bytes: Uint8Array, mime: ImageMime, long: number): Prom
   return out
 }
 
-const limitedDownscale = limitConcurrency(
-  downscale,
+// effects/render.ts keeps its own limiter (limitedRender) for effect renders, so an effect render can run beside an upload resize.
+const resizeSlot = limitConcurrency(
+  async (job: () => Promise<unknown>) => job(),
   // Smaller default than delivery: one resize at a time inside the web process.
   resizeLimitsFromEnv(process.env, { maxConcurrent: 1, maxQueue: 4, queueWaitMs: 5000 }),
 )
+
+/** Runs one image job (resize, encode, or screen) in the single slot every upload path in this process shares. Throws BusyError when the queue is full. */
+export const inResizeSlot = <T>(job: () => Promise<T>): Promise<T> => resizeSlot(job) as Promise<T>
 
 /**
  * Validates an upload, strips its metadata, and downscales it when its long edge is above MAX_LONG_EDGE.
@@ -72,7 +76,7 @@ export async function prepareUpload(bytes: Uint8Array): Promise<Check<Prepared>>
   const { mime, width, height } = img.value
   const long = Math.max(width, height)
   try {
-    const out = await limitedDownscale(bytes, mime, long)
+    const out = await inResizeSlot(() => downscale(bytes, mime, long))
     if (out.bytes.byteLength > MAX_BLOB_BYTES) return { ok: false, error: MAX_BLOB_MESSAGE }
     return { ok: true, value: out }
   } catch (err) {

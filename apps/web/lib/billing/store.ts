@@ -110,7 +110,7 @@ export function memoryBillingStore() {
   const store: BillingStore & {
     /** Test inspection. */
     licenseOf(did: string): { tier: Tier; status: string; graceEndsAt: Date | null; entitlements: unknown } | undefined
-    seedLicense(did: string, tier: Tier): void
+    seedLicense(did: string, tier: Tier): string
     eventCount(): number
   } = {
     async process(eventId, _type, fn) {
@@ -133,6 +133,7 @@ export function memoryBillingStore() {
     seedLicense(did, tier) {
       const id = newLicenseId()
       licenses.set(id, { licenseId: id, owner: did, tier, status: 'active', graceEndsAt: null, entitlements: ENTITLEMENTS[tier] })
+      return id
     },
     eventCount: () => events.size,
   }

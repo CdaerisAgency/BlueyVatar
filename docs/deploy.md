@@ -29,7 +29,7 @@ This page is an index. Each topic lives in its own file under `docs/deploy/`. A 
 - [Publish the npm packages and the release checklist](deploy/npm-and-release-v1.md)
 - [Low-resource mode](deploy/low-resource-mode-v1.md)
 - [Provisioned resources](deploy/provisioned-resources-v1.md)
-- [Account data deletion and billing retention](deploy/account-data-deletion-v1.md)
+- [Account data deletion and billing retention](deploy/account-data-deletion-v2.md)
 - [Avatar push permission](deploy/avatar-push-permission-v1.md)
 - [TOKEN_ENCRYPTION_KEY and sign-outs](deploy/token-encryption-key-v2.md)
 - [Load-test fixture resolver (staging only)](deploy/loadtest-fixture-resolver-v1.md)

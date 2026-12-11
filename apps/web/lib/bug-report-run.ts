@@ -2,6 +2,8 @@ import { cleanScreenshot, decodeScreenshot } from './bug-report-screenshot'
 import { limitedMessage } from './rate-limit'
 import { isHoneypotFilled, issueBody, issueTitle, ISSUE_LABELS, MAX_REQUEST_BYTES, parseBugReport, SCREENSHOT_MAX_INPUT_BYTES, UNAVAILABLE_MESSAGE, type FeedbackConfig } from './bug-report'
 import { trimSlash } from './trim-slash'
+import { BusyError } from '@blueyvatar/core'
+import { BUSY_MESSAGE } from './server-resize'
 
 /** Server side of the bug report button. Every outside effect is passed in so tests can mock GitHub and the limiter. */
 export type RunDeps = {
@@ -22,6 +24,25 @@ type Failure = { status: 400 | 401 | 413 | 429 | 502 | 503; body: { ok: false; e
 export type RunResult = { status: 200; body: { ok: true; number: number; url: string } } | Failure
 
 const fail = (status: Failure['status'], error: string, field?: string): Failure => ({ status, body: { ok: false, error, ...(field ? { field } : {}) } })
+
+/** Reads a request body up to `max` bytes. Null when it is larger; reading stops at the cap, so a long body is never buffered whole. */
+export async function readBodyCapped(req: Request, max: number): Promise<string | null> {
+  if (Number(req.headers.get('content-length') ?? 0) > max) return null
+  if (!req.body) return ''
+  const reader = req.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return Buffer.concat(chunks).toString('utf8')
+    total += value.byteLength
+    if (total > max) {
+      await reader.cancel()
+      return null
+    }
+    chunks.push(value)
+  }
+}
 
 export async function runBugReport(rawText: string, deps: RunDeps): Promise<RunResult> {
   if (!deps.did) return fail(401, 'Sign in to send a bug report.')
@@ -44,7 +65,13 @@ export async function runBugReport(rawText: string, deps: RunDeps): Promise<RunR
   let shotId: string | null = null
   if (parsed.value.screenshot && deps.screenshots) {
     const decoded = decodeScreenshot(parsed.value.screenshot, SCREENSHOT_MAX_INPUT_BYTES)
-    const clean = decoded ? await cleanScreenshot(decoded) : null
+    let clean: Buffer | null
+    try {
+      clean = decoded ? await cleanScreenshot(decoded) : null
+    } catch (err) {
+      if (err instanceof BusyError) return fail(503, BUSY_MESSAGE)
+      throw err
+    }
     if (!clean) return fail(400, 'That screenshot could not be read. Remove it or choose a PNG, JPEG, or WebP picture under 1 MB.', 'screenshot')
     try {
       shotId = await deps.screenshots.save(deps.did, clean)
@@ -55,9 +82,9 @@ export async function runBugReport(rawText: string, deps: RunDeps): Promise<RunR
   }
   const screenshotUrl = shotId && deps.screenshots ? `${trimSlash(deps.screenshots.baseUrl)}/admin/bug-reports/${shotId}/screenshot` : null
   const drop = async () => {
-    if (shotId) await deps.screenshots?.discard(shotId).catch(() => {})
+    if (shotId) await deps.screenshots?.discard(shotId).catch((err: unknown) => deps.report(err))
   }
-  const handle = parsed.value.includeHandle ? await deps.handleFor(deps.did).catch(() => null) : null
+  const handle = parsed.value.includeHandle ? await deps.handleFor(deps.did).catch((err: unknown) => (deps.report(err), null)) : null
   try {
     const res = await deps.fetchImpl(`https://api.github.com/repos/${deps.config.repo}/issues`, {
       method: 'POST',
@@ -78,7 +105,7 @@ export async function runBugReport(rawText: string, deps: RunDeps): Promise<RunR
       return fail(502, 'The report could not be filed. Try again later.')
     }
     const issue = (await res.json()) as { number?: number; html_url?: string }
-    if (shotId && issue.number) await deps.screenshots?.attach(shotId, Number(issue.number)).catch(() => {})
+    if (shotId && issue.number) await deps.screenshots?.attach(shotId, Number(issue.number)).catch((err: unknown) => deps.report(err))
     return { status: 200, body: { ok: true, number: Number(issue.number ?? 0), url: String(issue.html_url ?? '') } }
   } catch (err) {
     deps.report(new Error(`GitHub issue create failed: ${(err as Error).name}`))

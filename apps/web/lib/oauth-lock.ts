@@ -50,6 +50,47 @@ function inProcess<T>(name: string, fn: () => T | PromiseLike<T>): Promise<T> {
   return run
 }
 
+/** Per lock name in this process: the caller holding the turn is the only one that waits on the database. */
+const turns = new Map<string, { waiting: { wake: () => void }[] }>()
+
+/** Hands the turn for `name` to the next waiter, or frees it. */
+function passTurn(name: string): void {
+  const queue = turns.get(name)!
+  const next = queue.waiting.shift()
+  if (next) next.wake()
+  else turns.delete(name)
+}
+
+/**
+ * Takes this process's turn for `name` before the database is touched, so at most one waiter per name holds a
+ * lock-pool connection. A caller still queued at `deadline` throws OAuthLockUnavailableError and holds no connection.
+ * Resolves to the function that passes the turn on.
+ */
+function takeTurn(name: string, deadline: number): Promise<() => void> {
+  const queue = turns.get(name)
+  if (!queue) {
+    turns.set(name, { waiting: [] })
+    return Promise.resolve(() => passTurn(name))
+  }
+  // tsconfig targets ES2023, whose lib has no Promise.withResolvers.
+  let resolve!: (pass: () => void) => void
+  let reject!: (err: Error) => void
+  const promise = new Promise<() => void>((res, rej) => { resolve = res; reject = rej })
+  const waiter = {
+    wake: () => {
+      clearTimeout(timer)
+      resolve(() => passTurn(name))
+    },
+  }
+  const timer = setTimeout(() => {
+    queue.waiting.splice(queue.waiting.indexOf(waiter), 1)
+    log.warn('oauth lock wait failed', { reason: 'lock', waitedMs: LOCK_WAIT_MS })
+    reject(new OAuthLockUnavailableError('lock', new Error('no turn in time')))
+  }, Math.max(0, deadline - Date.now()))
+  queue.waiting.push(waiter)
+  return promise
+}
+
 type Held = { client: pg.PoolClient; broken: () => boolean; detach: () => void; heldAt: number }
 
 /**
@@ -58,7 +99,7 @@ type Held = { client: pg.PoolClient; broken: () => boolean; detach: () => void; 
  * on one backend, so the lock cannot be left behind on a different backend than the one that took it. `SET LOCAL`
  * scopes lock_timeout to the same transaction. Throws OAuthLockUnavailableError.
  */
-async function acquire(pool: pg.Pool, key: string): Promise<Held> {
+async function acquire(pool: pg.Pool, key: string, waitStart: number): Promise<Held> {
   const start = Date.now()
   let client: pg.PoolClient
   try {
@@ -77,19 +118,18 @@ async function acquire(pool: pg.Pool, key: string): Promise<Held> {
   }
   client.on('error', onError)
   const held: Held = { client, broken: () => failed, detach: () => client.removeListener('error', onError), heldAt: 0 }
-  const lockStart = Date.now()
   try {
     await client.query('BEGIN')
-    await client.query(`SET LOCAL lock_timeout = '${LOCK_WAIT_MS}ms'`)
+    await client.query(`SET LOCAL lock_timeout = '${Math.max(1, waitStart + LOCK_WAIT_MS - Date.now())}ms'`)
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key])
   } catch (err) {
     held.detach()
     client.release(true)
-    log.warn('oauth lock wait failed', { reason: 'lock', connectMs, waitedMs: Date.now() - lockStart, ...errorFacts(err) })
+    log.warn('oauth lock wait failed', { reason: 'lock', connectMs, waitedMs: Date.now() - waitStart, ...errorFacts(err) })
     throw new OAuthLockUnavailableError('lock', err)
   }
   held.heldAt = Date.now()
-  const lockMs = held.heldAt - lockStart
+  const lockMs = held.heldAt - waitStart
   if (connectMs >= LOCK_SLOW_MS || lockMs >= LOCK_SLOW_MS) log.warn('oauth lock slow', { phase: 'wait', connectMs, lockMs })
   return held
 }
@@ -124,11 +164,17 @@ async function release(held: Held): Promise<void> {
 export const oauthRequestLock: RuntimeLock = async <T>(name: string, fn: () => T | PromiseLike<T>): Promise<T> => {
   const pool = getLockPool()
   if (!pool) return inProcess(name, fn)
-  const key = `oauth-lock:${name}`
-  const held = await acquire(pool, key)
+  const waitStart = Date.now()
+  const deadline = waitStart + LOCK_WAIT_MS
+  const pass = await takeTurn(name, deadline)
   try {
-    return await fn()
+    const held = await acquire(pool, `oauth-lock:${name}`, waitStart)
+    try {
+      return await fn()
+    } finally {
+      await release(held)
+    }
   } finally {
-    await release(held)
+    pass()
   }
 }
