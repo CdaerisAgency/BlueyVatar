@@ -1,8 +1,8 @@
 import { fork } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { BusyError, DEFAULT_RESIZE_LIMITS, limitConcurrency, resizeLimitsFromEnv, type ConcurrencyLimits, type CropParams } from '@blueyvatar/core'
+import { BusyError, limitConcurrency, resizeLimitsFromEnv, type ConcurrencyLimits, type CropParams } from '@blueyvatar/core'
 
-export { DEFAULT_RESIZE_LIMITS, resizeLimitsFromEnv }
+export { resizeLimitsFromEnv }
 
 export interface ResizeJob {
   input: Uint8Array
@@ -76,9 +76,7 @@ export class ResizeBusyError extends BusyError {
   }
 }
 
-export type ResizeLimits = ConcurrencyLimits
-
 /** Caps concurrent resizes with a short FIFO queue. A full queue or a long wait rejects with ResizeBusyError. */
-export function limitedResizer(inner: Resizer, limits: ResizeLimits): Resizer {
+export function limitedResizer(inner: Resizer, limits: ConcurrencyLimits): Resizer {
   return limitConcurrency(inner, limits, (s) => new ResizeBusyError(s))
 }
