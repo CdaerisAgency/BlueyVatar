@@ -7,7 +7,6 @@
  */
 import type pg from 'pg'
 import { selfLabelValues } from '@blueyvatar/core'
-import { TtlCache } from './host-cache'
 import { SITEMAP_MAX_URLS } from './seo'
 import { trimSlash } from './trim-slash'
 
@@ -40,10 +39,47 @@ export async function eligibleProfiles(pool: pg.Pool, limit = SITEMAP_MAX_URLS, 
 
 export type LabelCheck = (did: string) => Promise<boolean>
 
+/** A live check result and the time its Bluesky read started, stored as `checked_at`. */
+export interface LabelCheckResult {
+  listed: boolean
+  checkedAt: Date
+}
+
 const APPVIEW = () => trimSlash(process.env.BSKY_APPVIEW_URL || 'https://public.api.bsky.app')
-const labelCache = new TtlCache<boolean>(6 * 60 * 60 * 1000, 100_000)
 /** Checks in progress, so concurrent sitemap requests for one account share one lookup. */
 const pendingLabels = new Map<string, Promise<boolean>>()
+
+/**
+ * Stored check results for these accounts that are still within their TTL: a listed result for 6 hours, a
+ * hidden one for 10 minutes. Accounts missing here, or with an expired result, need a fresh check.
+ */
+export async function storedLabelChecks(pool: pg.Pool, dids: string[]): Promise<Map<string, boolean>> {
+  if (dids.length === 0) return new Map()
+  const { rows } = await pool.query<{ did: string; listed: boolean }>(
+    `SELECT did, listed FROM sitemap_label_checks
+     WHERE did = ANY($1)
+       AND checked_at > now() - CASE WHEN listed THEN interval '6 hours' ELSE interval '10 minutes' END`,
+    [dids],
+  )
+  return new Map<string, boolean>(rows.map((r) => [r.did, r.listed]))
+}
+
+/**
+ * Saves check results with the time each Bluesky read started. A result replaces the stored one only when it is newer,
+ * so a slow build that finishes late cannot overwrite a fresher check.
+ */
+export async function saveLabelChecks(pool: pg.Pool, results: Map<string, LabelCheckResult>): Promise<void> {
+  if (results.size === 0) return
+  const values = [...results.values()]
+  await pool.query(
+    `INSERT INTO sitemap_label_checks (did, listed, checked_at)
+     SELECT did, listed, checked_at FROM unnest($1::text[], $2::boolean[], $3::timestamptz[]) AS t(did, listed, checked_at)
+     ORDER BY did
+     ON CONFLICT (did) DO UPDATE SET listed = EXCLUDED.listed, checked_at = EXCLUDED.checked_at
+     WHERE sitemap_label_checks.checked_at < EXCLUDED.checked_at`,
+    [[...results.keys()], values.map((r) => r.listed), values.map((r) => r.checkedAt)],
+  )
+}
 
 /**
  * True when the Bluesky profile can be read without a login and has no `!no-unauthenticated` self-label.
@@ -51,8 +87,6 @@ const pendingLabels = new Map<string, Promise<boolean>>()
  */
 export function bskyLabelCheck(fetchImpl: typeof fetch = fetch): LabelCheck {
   return (did) => {
-    const hit = labelCache.get(did)
-    if (hit) return Promise.resolve(hit.value)
     const running = pendingLabels.get(did)
     if (running) return running
     const check = readLabel(did, fetchImpl).finally(() => pendingLabels.delete(did))
@@ -73,25 +107,25 @@ async function readLabel(did: string, fetchImpl: typeof fetch): Promise<boolean>
     // Unreachable or malformed label service: not indexable, cached for 10 minutes.
     ok = false
   }
-  labelCache.set(did, ok, ok ? undefined : 10 * 60 * 1000)
   return ok
 }
 
 /**
- * Keeps the profiles whose account passes the label check, with a small fixed concurrency. Checks stop at the deadline:
- * an account not checked in time is left out, like one that fails the check, so a slow label service cannot stall the sitemap.
+ * Runs the checks for these accounts with a small fixed concurrency and returns the results. Checks stop at the deadline:
+ * an account not checked in time has no result, so it is left out, and a slow label service cannot stall the sitemap.
  */
-export async function filterByLabel(profiles: SitemapProfile[], check: LabelCheck, concurrency = 8, deadlineMs = 20_000): Promise<SitemapProfile[]> {
-  const keep = new Array<boolean>(profiles.length).fill(false)
+export async function checkLabels(dids: string[], check: LabelCheck, concurrency = 8, deadlineMs = 20_000): Promise<Map<string, LabelCheckResult>> {
+  const results = new Map<string, LabelCheckResult>()
   const until = Date.now() + deadlineMs
   let next = 0
   await Promise.all(
-    Array.from({ length: Math.min(concurrency, profiles.length) }, async () => {
-      while (next < profiles.length && Date.now() < until) {
-        const i = next++
-        keep[i] = await check(profiles[i]!.did)
+    Array.from({ length: Math.min(concurrency, dids.length) }, async () => {
+      while (next < dids.length && Date.now() < until) {
+        const did = dids[next++]!
+        const startedAt = new Date()
+        results.set(did, { listed: await check(did), checkedAt: startedAt })
       }
     }),
   )
-  return profiles.filter((_, i) => keep[i])
+  return results
 }

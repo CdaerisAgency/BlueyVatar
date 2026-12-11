@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { GALLERY_MAX, imagePath, restrictedScope, verifyImageSig } from '@blueyvatar/core'
 import { createApp } from '../app.js'
 import { PUBLIC_VISIBILITY } from '../store.js'
@@ -50,6 +50,17 @@ describe('/profile', () => {
     const { app } = setup()
     const body = await (await app.request('/profile/alice.test')).json()
     expect(body).toMatchObject({ did: DID, displayName: 'Alice', handle: 'alice.test', verifiedAccounts: [], links: [{ label: 'Site', url: 'https://alice.example/' }] })
+  })
+
+  it('reads visibility, repo status, and labels once per request', async () => {
+    const { app, index } = setup()
+    const visibility = vi.spyOn(index, 'visibility')
+    const repoActive = vi.spyOn(index, 'isRepoActive')
+    const labels = vi.spyOn(index, 'labelsFor')
+    expect((await app.request('/profile/alice.test', { headers: { 'x-api-key': 'sk_test' } })).status).toBe(200)
+    expect(visibility).toHaveBeenCalledTimes(1)
+    expect(repoActive).toHaveBeenCalledTimes(1)
+    expect(labels).toHaveBeenCalledTimes(1)
   })
 
   it('keeps avatar.url and adds signed variants that verify', async () => {
