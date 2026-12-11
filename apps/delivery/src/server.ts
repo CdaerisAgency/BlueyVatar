@@ -27,6 +27,8 @@ interface Stores { pool?: pg.Pool; index: IndexStore; licenses: LicenseStore; li
 function stores(): Stores {
   const url = process.env.DATABASE_URL
   if (!url) {
+    // Production never runs on memory stores: limits and usage would reset on every restart.
+    if (process.env.NODE_ENV === 'production') throw new Error('Refusing to start: DATABASE_URL is required in production')
     log.warn('DATABASE_URL is not set; using in-memory stores')
     return { index: new MemoryIndexStore(), licenses: new MemoryLicenseStore(), limiter: new MemoryRateLimiter(), usage: new MemoryUsageMeter(), ledger: new MemoryAlertLedger() }
   }
