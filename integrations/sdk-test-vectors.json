@@ -548,5 +548,127 @@
       },
       "expected": "https://img.blueyvatar.com/profile/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     }
+  ],
+  "baseUrl": [
+    {
+      "name": "plain origin",
+      "input": "https://img.blueyvatar.com",
+      "expected": "https://img.blueyvatar.com"
+    },
+    {
+      "name": "uppercase scheme and host",
+      "input": "HTTPS://Img.BlueyVatar.com",
+      "expected": "https://img.blueyvatar.com"
+    },
+    {
+      "name": "trailing slashes",
+      "input": "https://img.blueyvatar.com///",
+      "expected": "https://img.blueyvatar.com"
+    },
+    {
+      "name": "surrounding spaces",
+      "input": "  https://img.example.org  ",
+      "expected": "https://img.example.org"
+    },
+    {
+      "name": "port",
+      "input": "https://avatars.example.org:8443/",
+      "expected": "https://avatars.example.org:8443"
+    },
+    {
+      "name": "highest port",
+      "input": "https://h.example:65535",
+      "expected": "https://h.example:65535"
+    },
+    {
+      "name": "port zero",
+      "input": "https://h.example:0",
+      "expected": null
+    },
+    {
+      "name": "port too large",
+      "input": "https://h.example:65536",
+      "expected": null
+    },
+    {
+      "name": "dangling colon",
+      "input": "https://h.example:",
+      "expected": null
+    },
+    {
+      "name": "path kept, case kept",
+      "input": "https://avatars.example.org/Prefix/",
+      "expected": "https://avatars.example.org/Prefix"
+    },
+    {
+      "name": "nested path",
+      "input": "https://h.example/a/b//",
+      "expected": "https://h.example/a/b"
+    },
+    {
+      "name": "query",
+      "input": "https://h.example/?a=1",
+      "expected": null
+    },
+    {
+      "name": "empty query marker",
+      "input": "https://h.example/x?",
+      "expected": null
+    },
+    {
+      "name": "fragment",
+      "input": "https://h.example/#x",
+      "expected": null
+    },
+    {
+      "name": "credentials",
+      "input": "https://user:pw@h.example",
+      "expected": null
+    },
+    {
+      "name": "user only",
+      "input": "https://user@h.example",
+      "expected": null
+    },
+    {
+      "name": "http",
+      "input": "http://img.blueyvatar.com",
+      "expected": null
+    },
+    {
+      "name": "protocol relative",
+      "input": "//img.blueyvatar.com",
+      "expected": null
+    },
+    {
+      "name": "javascript",
+      "input": "javascript:alert(1)",
+      "expected": null
+    },
+    {
+      "name": "empty",
+      "input": "",
+      "expected": null
+    },
+    {
+      "name": "no host",
+      "input": "https://",
+      "expected": null
+    },
+    {
+      "name": "dot dot host",
+      "input": "https://..",
+      "expected": null
+    },
+    {
+      "name": "empty label",
+      "input": "https://a..example.org",
+      "expected": null
+    },
+    {
+      "name": "space in path",
+      "input": "https://h.example/a b",
+      "expected": null
+    }
   ]
 }

@@ -13,6 +13,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 const BLUEYVATAR_DEFAULT_BASE_URL = 'https://img.blueyvatar.com';
 const BLUEYVATAR_STYLES           = array( '404', 'mp', 'identicon', 'monsterid', 'wavatar', 'retro', 'robohash', 'pagan', 'initials', 'blank' );
 const BLUEYVATAR_RATINGS          = array( 'g', 'pg', 'r', 'x' );
+// An https origin with an optional port and path, one pattern for every plugin: the same rule is in
+// integrations/phpbb, flarum, nodebb, and discourse. Case-insensitive. The port is 1 to 65535.
+const BLUEYVATAR_BASE_URL_PATTERN = '#^https://((?:[a-z0-9-]+\.)*[a-z0-9-]+)(?::(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?((?:/[a-z0-9._~!$&()*+,;=:@%\x27/-]*)?)$#iD';
 
 /**
  * Trim and lowercase an email the same way the API and @blueyvatar/avatar do.
@@ -57,6 +60,19 @@ function blueyvatar_avatar_url( string $base_url, string $hash, array $opts = ar
 	if ( isset( $opts['rating'] ) && in_array( $opts['rating'], BLUEYVATAR_RATINGS, true ) ) {
 		$query['r'] = $opts['rating'];
 	}
-	$url = rtrim( $base_url, '/' ) . '/avatar/' . $hash;
+	$base = blueyvatar_normalize_base_url( $base_url ) ?? BLUEYVATAR_DEFAULT_BASE_URL;
+	$url  = $base . '/avatar/' . $hash;
 	return $query ? $url . '?' . http_build_query( $query, '', '&', PHP_QUERY_RFC3986 ) : $url;
+}
+
+/**
+ * Normalize a delivery base URL. Returns null when it is not an https origin with an optional port and path,
+ * or when it has a query, fragment, or credentials. The result has a lowercase host and no trailing slash.
+ */
+function blueyvatar_normalize_base_url( string $base_url ): ?string {
+	if ( 1 !== preg_match( BLUEYVATAR_BASE_URL_PATTERN, trim( $base_url ), $m ) ) {
+		return null;
+	}
+	$port = ( $m[2] ?? '' ) !== '' ? ':' . $m[2] : '';
+	return 'https://' . strtolower( $m[1] ) . $port . rtrim( $m[3], '/' );
 }

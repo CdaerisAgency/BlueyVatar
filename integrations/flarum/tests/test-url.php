@@ -45,9 +45,14 @@ try {
 check('raw email is rejected as a hash', $threw, true);
 
 check('base url keeps https origin', UrlBuilder::sanitizeBaseUrl('https://avatars.example.org/'), 'https://avatars.example.org');
-check('base url drops path and query', UrlBuilder::sanitizeBaseUrl('https://avatars.example.org/p?q=1#x'), 'https://avatars.example.org');
+check('base url with a query uses the default', UrlBuilder::sanitizeBaseUrl('https://avatars.example.org/p?q=1#x'), UrlBuilder::DEFAULT_BASE_URL);
 check('base url keeps port', UrlBuilder::sanitizeBaseUrl('https://avatars.example.org:8443/'), 'https://avatars.example.org:8443');
 check('http rejected', UrlBuilder::sanitizeBaseUrl('http://avatars.example.org'), UrlBuilder::DEFAULT_BASE_URL);
+
+$shared = json_decode(file_get_contents(__DIR__ . '/../../sdk-test-vectors.json'), true);
+foreach ($shared['baseUrl'] as $case) {
+    check('base url: ' . $case['name'], UrlBuilder::sanitizeBaseUrl($case['input']), $case['expected'] ?? UrlBuilder::DEFAULT_BASE_URL);
+}
 check('credentials rejected', UrlBuilder::sanitizeBaseUrl('https://u:p@avatars.example.org'), UrlBuilder::DEFAULT_BASE_URL);
 check('junk rejected', UrlBuilder::sanitizeBaseUrl('javascript:alert(1)'), UrlBuilder::DEFAULT_BASE_URL);
 check('empty rejected', UrlBuilder::sanitizeBaseUrl(''), UrlBuilder::DEFAULT_BASE_URL);

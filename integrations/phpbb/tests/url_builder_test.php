@@ -80,7 +80,7 @@ class url_builder_test extends TestCase
 	 */
 	public function test_bad_base_url_is_rejected($base)
 	{
-		$this->assertFalse(url_builder::is_valid_base_url($base));
+		$this->assertNull(url_builder::normalize_base_url($base));
 		$this->expectException(\InvalidArgumentException::class);
 		url_builder::avatar_url($base, $this->ada());
 	}
@@ -98,10 +98,15 @@ class url_builder_test extends TestCase
 		];
 	}
 
-	public function test_valid_base_urls()
+	public function test_shared_base_url_vectors()
 	{
-		$this->assertTrue(url_builder::is_valid_base_url('https://img.blueyvatar.com'));
-		$this->assertTrue(url_builder::is_valid_base_url('https://avatars.example.org/prefix/'));
+		$shared = json_decode(file_get_contents(__DIR__ . '/../../sdk-test-vectors.json'), true);
+		$cases = $shared['baseUrl'] ?? [];
+		$this->assertNotEmpty($cases);
+		foreach ($cases as $case)
+		{
+			$this->assertSame($case['expected'], url_builder::normalize_base_url($case['input']), $case['name']);
+		}
 	}
 
 	public function test_base_url_with_path_keeps_it()

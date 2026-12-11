@@ -60,8 +60,19 @@ RSpec.describe DiscourseBlueyvatar::UrlRewriter do
   end
 
   it "leaves the URL alone when the base URL is unusable" do
-    ["", "http://img.blueyvatar.com", "https://img.blueyvatar.com/path", "javascript:x"].each do |bad|
+    ["", "http://img.blueyvatar.com", "https://img.blueyvatar.com/?x=1", "javascript:x"].each do |bad|
       expect(rewrite(gravatar_url, base_url: bad)).to eq(gravatar_url)
+    end
+  end
+
+  JSON.parse(File.read(File.expand_path("../../../sdk-test-vectors.json", __dir__)))["baseUrl"].each do |vector|
+    it "applies the shared base URL rule: #{vector["name"]}" do
+      result = rewrite(gravatar_url, base_url: vector["input"])
+      if vector["expected"]
+        expect(result).to start_with("#{vector["expected"]}/avatar/")
+      else
+        expect(result).to eq(gravatar_url)
+      end
     end
   end
 end

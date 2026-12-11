@@ -1,7 +1,7 @@
 en:
   site_settings:
     blueyvatar_avatars_enabled: "Fetch member avatars from BlueyVatar instead of Gravatar. Each member verifies their email on BlueyVatar once. The Discourse settings gravatar enabled and automatically download gravatars must stay on."
-    blueyvatar_base_url: "Address of the BlueyVatar delivery host, with https:// and no trailing slash or path. The hosted service is https://img.blueyvatar.com. Change it only if you self-host."
+    blueyvatar_base_url: "Address of the BlueyVatar delivery host, starting with https://. The hosted service is https://img.blueyvatar.com. Change it only if you self-host."
     blueyvatar_default_image: "What to use when a member has no BlueyVatar avatar. 404 keeps the Discourse letter avatar. Any other style is downloaded and stored as that member's avatar."
     errors:
-      blueyvatar_base_url_invalid: "must start with https:// and contain only a host name and an optional port, for example https://img.blueyvatar.com"
+      blueyvatar_base_url_invalid: "must start with https:// and contain a host name, an optional port, and an optional path, for example https://img.blueyvatar.com"

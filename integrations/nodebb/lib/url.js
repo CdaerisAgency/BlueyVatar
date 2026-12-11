@@ -24,19 +24,24 @@ function emailHash(email) {
 }
 
 /**
- * Accept only an https origin. Anything else (empty, http, junk, credentials) returns the default.
- * A path, query, or fragment is dropped, so the result is always an origin without a trailing slash.
+ * The base URL rule shared by every BlueyVatar plugin: https, a host name, an optional port (1 to 65535), and an
+ * optional path. Case-insensitive.
  */
-function sanitizeBaseUrl(value) {
-	try {
-		const url = new URL(String(value || '').trim());
-		if (url.protocol !== 'https:' || url.username || url.password || !url.hostname) {
-			return DEFAULT_BASE_URL;
-		}
-		return url.origin;
-	} catch (err) {
-		return DEFAULT_BASE_URL;
+const BASE_URL_PATTERN = /^https:\/\/((?:[a-z0-9-]+\.)*[a-z0-9-]+)(?::(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?((?:\/[a-z0-9._~!$&()*+,;=:@%\x27\/-]*)?)$/i;
+
+/** Return the normalized base URL (lowercase host, no trailing slash), or null when the value is not one. */
+function normalizeBaseUrl(value) {
+	const match = BASE_URL_PATTERN.exec(String(value ?? '').trim());
+	if (!match) {
+		return null;
 	}
+	const [, host, port, path] = match;
+	return `https://${host.toLowerCase()}${port ? `:${port}` : ''}${path.replace(/\/+$/, '')}`;
+}
+
+/** Use the normalized base URL, or the default when the setting is empty or not usable. */
+function sanitizeBaseUrl(value) {
+	return normalizeBaseUrl(value) ?? DEFAULT_BASE_URL;
 }
 
 /** Return the style when it is on the allowed list, otherwise the default style. */

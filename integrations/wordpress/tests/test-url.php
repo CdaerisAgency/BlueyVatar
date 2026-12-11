@@ -26,6 +26,14 @@ if ( function_exists( 'mb_strtolower' ) ) {
 	check( 'unicode lowercase', blueyvatar_normalize_email( ' ÉLISE@Example.com ' ), 'élise@example.com' );
 }
 check( 'ascii lowercase and trim', blueyvatar_normalize_email( " \tAda@Example.COM\n" ), 'ada@example.com' );
+// Shared base URL vectors (integrations/sdk-test-vectors.json). A null expected value means the plugin uses its default.
+$shared = json_decode( file_get_contents( __DIR__ . '/../../sdk-test-vectors.json' ), true );
+$cases  = $shared['baseUrl'] ?? array();
+check( 'shared base url vectors loaded', count( $cases ) > 0, true );
+foreach ( $cases as $case ) {
+	$origin = $case['expected'] ?? BLUEYVATAR_DEFAULT_BASE_URL;
+	check( 'base url: ' . $case['name'], blueyvatar_avatar_url( $case['input'], $ada ), "$origin/avatar/$ada" );
+}
 
 check( 'bare url', blueyvatar_avatar_url( 'https://img.blueyvatar.com', $ada ), "https://img.blueyvatar.com/avatar/$ada" );
 check(

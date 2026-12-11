@@ -15,6 +15,9 @@ class url_builder
 	const DEFAULT_BASE_URL = 'https://img.blueyvatar.com';
 	const DEFAULT_STYLE = 'identicon';
 	const MAX_SIZE = 2048;
+	// The base URL rule shared by every BlueyVatar plugin: https, a host name, an optional port (1 to 65535), and an
+	// optional path. Case-insensitive.
+	const BASE_URL_PATTERN = '#^https://((?:[a-z0-9-]+\.)*[a-z0-9-]+)(?::(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?((?:/[a-z0-9._~!$&()*+,;=:@%\x27/-]*)?)$#iD';
 	const STYLES = ['404', 'mp', 'identicon', 'monsterid', 'wavatar', 'retro', 'robohash', 'pagan', 'initials', 'blank'];
 
 	/**
@@ -39,20 +42,17 @@ class url_builder
 	}
 
 	/**
-	 * True for an absolute https URL with a host and no query, fragment, or credentials.
+	 * Normalize a delivery base URL: an https origin with an optional port and path. Returns null when it is not one,
+	 * or when it has a query, fragment, or credentials. The result has a lowercase host and no trailing slash.
 	 */
-	public static function is_valid_base_url(string $base_url): bool
+	public static function normalize_base_url(string $base_url): ?string
 	{
-		$parts = parse_url(trim($base_url));
-		if ($parts === false || !isset($parts['scheme'], $parts['host']))
+		if (preg_match(self::BASE_URL_PATTERN, trim($base_url), $m) !== 1)
 		{
-			return false;
+			return null;
 		}
-		return strtolower($parts['scheme']) === 'https'
-			&& !isset($parts['query'])
-			&& !isset($parts['fragment'])
-			&& !isset($parts['user'])
-			&& !isset($parts['pass']);
+		$port = ($m[2] ?? '') !== '' ? ':' . $m[2] : '';
+		return 'https://' . strtolower($m[1]) . $port . rtrim($m[3], '/');
 	}
 
 	/**
@@ -69,7 +69,8 @@ class url_builder
 		{
 			throw new \InvalidArgumentException('hash must be 64 lowercase hex characters');
 		}
-		if (!self::is_valid_base_url($base_url))
+		$base = self::normalize_base_url($base_url);
+		if ($base === null)
 		{
 			throw new \InvalidArgumentException('base URL must be an absolute https URL');
 		}
@@ -83,7 +84,7 @@ class url_builder
 		{
 			$query['d'] = $opts['style'];
 		}
-		$url = rtrim(trim($base_url), '/') . '/avatar/' . $hash;
+		$url = $base . '/avatar/' . $hash;
 		return $query ? $url . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : $url;
 	}
 }
