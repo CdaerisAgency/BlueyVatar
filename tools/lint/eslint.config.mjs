@@ -18,6 +18,8 @@ export default tseslint.config(
       '**/test-results/**',
       'packages/core/src/lexicons/**',
       'apps/web/lib/docs.generated.ts',
+      // Built by apps/web/scripts/build-embed.mjs; gitignored.
+      'apps/web/public/embed/hovercard.js',
       'lexicons/vendor/**',
       'integrations/**',
     ],
