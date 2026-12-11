@@ -1,8 +1,9 @@
-// Folds changelog.d/YYYY-MM-DD-*.md into CHANGELOG.md and deletes them. Same merge rule as apps/web/lib/changelog.ts.
+// Folds changelog.d/YYYY-MM-DD-*.md into CHANGELOG.md and deletes them. Groups are parsed by the same code as the web changelog page.
 // Edits only the touched date sections; everything else in CHANGELOG.md stays byte for byte.
 import { readFileSync, writeFileSync, readdirSync, unlinkSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseChangelogGroups } from '../../packages/core/src/changelog.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const dir = join(root, 'changelog.d')
@@ -14,12 +15,8 @@ const sectionEnd = (i) => { const n = lines.findIndex((l, k) => k > i && /^## /.
 for (const f of names) {
   const date = f.slice(0, 10)
   const groups = new Map()
-  let cur = null
-  for (const l of readFileSync(join(dir, f), 'utf8').split(/\r?\n/)) {
-    const g = /^### (Added|Changed|Fixed)\s*$/i.exec(l)
-    if (g) groups.set((cur = g[1][0].toUpperCase() + g[1].slice(1).toLowerCase()), groups.get(cur) ?? [])
-    else if (cur && /^([-*]\s|\s+\S)/.test(l)) groups.get(cur).push(l)
-    else if (/^#/.test(l)) cur = null
+  for (const g of parseChangelogGroups(readFileSync(join(dir, f), 'utf8').split(/\r?\n/))) {
+    groups.set(g.name, [...(groups.get(g.name) ?? []), ...g.lines])
   }
   for (const [name, items] of groups) {
     if (items.length === 0) continue

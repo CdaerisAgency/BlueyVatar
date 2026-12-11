@@ -11,22 +11,22 @@ Outputs (Next.js app router file conventions):
 Every size is a fraction of the source side, so nothing is stretched and no
 dimension is hardcoded. The source must be square. Corners are transparent.
 """
+import sys
 from pathlib import Path
-from PIL import Image, ImageDraw
+
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves tools/ off sys.path
+from circle_mask import circle_mask
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "apps/web/public/logo.jpg"
 APP = ROOT / "apps/web/app"
-SS = 4  # supersampling factor for a smooth circle edge
 
 
 def circle(img: Image.Image, side: int) -> Image.Image:
-    big = side * SS
-    mask = Image.new("L", (big, big), 0)
-    ImageDraw.Draw(mask).ellipse((0, 0, big - 1, big - 1), fill=255)
-    mask = mask.resize((side, side), Image.LANCZOS)
     out = img.convert("RGBA").resize((side, side), Image.LANCZOS)
-    out.putalpha(mask)
+    out.putalpha(circle_mask(side))
     return out
 
 
