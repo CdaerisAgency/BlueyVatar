@@ -1,4 +1,4 @@
-import { plusSubscriptionSql } from '@blueyvatar/core/billing'
+import { plusAccountSql } from '@blueyvatar/core/billing'
 import { effectOfferNotice, emailSender, Notifier, pgNoticeDirectory, type EmailSender } from '@blueyvatar/core/verification'
 import type pg from 'pg'
 import { job, type JobFactory } from './jobs/schedule.js'
@@ -14,9 +14,6 @@ type OfferRun = { offers: number; sent: number; skipped: number; failed: number 
 
 type Offer = { id: number; name: string; ends_at: Date; audience: 'everyone' | 'plan' | 'accounts'; plan_name: 'free' | 'plus' | null }
 
-/** Accounts with Plus: a manual grant in PLUS_DIDS, or a subscription that entitles at the run time (core's plusSubscriptionSql). */
-const plusSql = (col: string) => `(${col} = ANY($3::text[]) OR ${col} IN (SELECT s.did FROM subscriptions s WHERE ${plusSubscriptionSql('s', '$4')}))`
-
 async function candidates(pool: pg.Pool, o: Offer, plusDids: string[], now: Date): Promise<string[]> {
   const left = 'LEFT JOIN effect_offer_users u ON u.offer_id = $1 AND u.did = n.did'
   if (o.audience === 'accounts') {
@@ -27,7 +24,7 @@ async function candidates(pool: pg.Pool, o: Offer, plusDids: string[], now: Date
     const r = await pool.query<{ did: string }>(`SELECT n.did FROM notice_emails n ${left} WHERE u.emailed_at IS NULL ORDER BY n.did LIMIT $2`, [o.id, OFFER_BATCH])
     return r.rows.map((x) => x.did)
   }
-  const plusFilter = plusSql('n.did')
+  const plusFilter = plusAccountSql('n.did', '$3', '$4')
   const r = await pool.query<{ did: string }>(
     `SELECT n.did FROM notice_emails n ${left} WHERE u.emailed_at IS NULL AND ${o.plan_name === 'plus' ? '' : 'NOT '}${plusFilter} ORDER BY n.did LIMIT $2`,
     [o.id, OFFER_BATCH, plusDids, now],

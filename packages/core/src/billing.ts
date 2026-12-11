@@ -68,6 +68,11 @@ export function plusSubscriptionSql(alias: string, nowParam: string): string {
     AND (${alias}.tier IN ('plus', 'pro') OR ${alias}.license_id IN (SELECT license_id FROM licenses WHERE owner = ${alias}.did AND org_id IS NULL))`
 }
 
+/** The SQL form of the Plus rule: a manual PLUS_DIDS grant (`didsParam`, a text[] placeholder) or an entitling subscription at `nowParam`. */
+export function plusAccountSql(col: string, didsParam: string, nowParam: string): string {
+  return `(${col} = ANY(${didsParam}::text[]) OR ${col} IN (SELECT s.did FROM subscriptions s WHERE ${plusSubscriptionSql('s', nowParam)}))`
+}
+
 export interface LicenseBilling {
   tier: Tier
   status: 'active' | 'past_due'
