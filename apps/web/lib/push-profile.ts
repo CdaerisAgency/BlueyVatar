@@ -16,6 +16,8 @@ import type { BlobRef } from './repo'
 export type HomeServer = { did: string; fetchHandler(pathname: string, init?: RequestInit): Promise<Response> }
 
 export type PushFailure = 'no_permission' | 'no_profile' | 'conflict' | 'too_large' | 'bad_image' | 'blob_gone' | 'home_server'
+/** Failures a home-server request can produce. `too_large` and `bad_image` come from preparing the image and carry their own message. */
+export type RequestFailure = Exclude<PushFailure, 'too_large' | 'bad_image'>
 export type PushResult =
   | { ok: true; avatar: BlobRef | null; previous: BlobRef | null; created: boolean }
   | { ok: false; code: PushFailure; message: string }
@@ -23,19 +25,17 @@ export type PushResult =
 const SERVER_SENTENCE = `Y${HOME_SERVER_TERM.slice(1)}` // HOME_SERVER_TERM begins with "your"
 
 /** The message for each way a push can fail, naming the app. These are what the page shows. */
-export function pushMessages(app: PushApp): Record<PushFailure, string> {
+export function pushMessages(app: PushApp): Record<RequestFailure, string> {
   return {
     no_permission: `BlueyVatar does not have your permission to change your ${app.name} profile picture. Tick the box for ${app.name} to allow it.`,
     no_profile: `${SERVER_SENTENCE} has no ${app.name} profile record for you yet, so there is no picture to change.`,
     conflict: `Your ${app.name} profile changed while this was saving, so nothing was changed. Check the picture it shows now, then try again.`,
-    too_large: `This image is still larger than the ${limitLabel(app.avatar.maxBytes)} limit for ${app.name} after shrinking it. Choose a simpler or smaller image.`,
-    bad_image: 'The image could not be prepared as a profile picture. Choose a different PNG or JPEG.',
     blob_gone: `Your previous ${app.name} picture is no longer stored on ${HOME_SERVER_TERM}, so it cannot be restored.`,
     home_server: `${SERVER_SENTENCE} could not be reached or refused the change. Try again in a few minutes.`,
   }
 }
 export type PushFailed = Extract<PushResult, { ok: false }>
-const fail = (app: PushApp, code: PushFailure): PushFailed => ({ ok: false, code, message: pushMessages(app)[code] })
+const fail = (app: PushApp, code: RequestFailure): PushFailed => ({ ok: false, code, message: pushMessages(app)[code] })
 
 type ProfileValue = { $type?: string; avatar?: BlobRef; [k: string]: unknown }
 type Read = { cid: string; value: ProfileValue } | 'none' | 'no_permission' | 'home_server'
@@ -56,7 +56,7 @@ async function readProfile(server: HomeServer, app: PushApp): Promise<Read> {
   return res.status === 401 || res.status === 403 ? 'no_permission' : 'home_server'
 }
 
-const codeFor = (status: number): PushFailure => (status === 401 || status === 403 ? 'no_permission' : 'home_server')
+const codeFor = (status: number): RequestFailure => (status === 401 || status === 403 ? 'no_permission' : 'home_server')
 
 /** Writes `next` as the avatar (or removes it when null) over the version read. Nothing else in the record changes. */
 async function writeAvatar(server: HomeServer, app: PushApp, current: { cid: string; value: ProfileValue }, next: BlobRef | null): Promise<PushResult> {
@@ -101,7 +101,7 @@ async function createProfile(server: HomeServer, app: PushApp, next: BlobRef): P
   return fail(app, codeFor(res.status))
 }
 
-async function uploadAvatar(server: HomeServer, bytes: Uint8Array, mime: string): Promise<BlobRef | PushFailure> {
+async function uploadAvatar(server: HomeServer, bytes: Uint8Array, mime: string): Promise<BlobRef | RequestFailure> {
   try {
     const res = await server.fetchHandler('/xrpc/com.atproto.repo.uploadBlob', { method: 'POST', headers: { 'content-type': mime }, body: bytes as BodyInit })
     if (!res.ok) return codeFor(res.status)

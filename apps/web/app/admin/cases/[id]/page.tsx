@@ -4,7 +4,7 @@ import { canViewChildSafety, formatSla, SEVERITY_LABELS, slaHours, slaState, syn
 import { Button } from '../../../../components/Button'
 import { REASON_LABELS, type Reason } from '../../../../lib/reports'
 import { requireAdmin } from '../../../../lib/admin/guard'
-import { ACTION_LABELS, allowedActions, type CaseAction } from '../../../../lib/admin/case-actions'
+import { allowedActions, type CaseAction } from '../../../../lib/admin/case-actions'
 import { caseDetail } from '../../../../lib/admin/case-detail'
 import { claimCase } from '../../../../lib/admin/review-locks'
 import { getWellness } from '../../../../lib/admin/wellness'

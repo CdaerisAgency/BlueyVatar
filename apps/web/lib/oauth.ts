@@ -20,9 +20,6 @@ export function usePermissionSet(env: Record<string, string | undefined> = proce
   return v === 'true' || v === '1'
 }
 
-/** The Bluesky profile collection. Its settings live in the app registry (`push-apps.ts`). */
-export const BSKY_PROFILE_COLLECTION = 'app.bsky.actor.profile'
-
 /**
  * The scope that lets blueyvatar write one app's profile record: create and update, limited to that collection.
  * Both actions are needed: the reference PDS checks `create` and `update` on every `putRecord`, even when the
