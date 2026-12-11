@@ -7,6 +7,7 @@ import { readCapped } from './import'
 import { grantsProfileWrite } from './oauth'
 import { imageLabels, type StoredImage } from './repo'
 import { MAX_BLOB_BYTES } from './records'
+import { reportError } from './obs'
 
 /**
  * Pushes the default image to the apps the user turned on (issues #241 and #298). Entry points: the per-image
@@ -40,7 +41,8 @@ export const syncsAfterImport = (source: string, becameDefault: boolean): boolea
 export async function hasPushPermission(session: SyncSession, app: PushApp): Promise<boolean> {
   try {
     return grantsProfileWrite(app.collection, (await session.getTokenInfo(false)).scope)
-  } catch {
+  } catch (err) {
+    reportError('push permission check failed', err)
     return false
   }
 }
@@ -82,10 +84,16 @@ export async function pushToApp(session: SyncSession, app: PushApp, image: Store
     if (!bytes) return failure(`The image could not be read from ${HOME_SERVER_TERM}. Try again in a few minutes.`)
     const r: PushResult = await setProfileAvatar(session, app, { bytes, crop: image.value.crop }, { allowCreate })
     if (!r.ok) return fromResult(r)
-    await deps.store.recordChange(did, app.id, { action: opts.auto ? 'auto_set' : 'set', previous: r.previous, sentCid: r.avatar?.ref.$link ?? null, sourceCid })
-    const first = opts.auto && (await deps.store.get(did, app.id)).autoNoticePending
+    let first = false
+    try {
+      await deps.store.recordChange(did, app.id, { action: opts.auto ? 'auto_set' : 'set', previous: r.previous, sentCid: r.avatar?.ref.$link ?? null, sourceCid })
+      first = Boolean(opts.auto && (await deps.store.get(did, app.id)).autoNoticePending)
+    } catch (err) {
+      reportError('push change log failed', err)
+    }
     return { ok: true, changed: true, message: first ? firstAutoNotice(app) : `Your ${app.name} profile picture was updated.` }
-  } catch {
+  } catch (err) {
+    reportError('push to app failed', err)
     return failure(messages.home_server)
   }
 }
@@ -106,7 +114,8 @@ export async function syncAfterDefaultChange(session: SyncSession, defaultImage:
       else if (!out.ok) notes.push(`Your default image changed, but your ${app.name} picture did not. ${out.message}`)
     }
     return notes.length ? notes.join(' ') : null
-  } catch {
+  } catch (err) {
+    reportError('default image push failed', err)
     return null
   }
 }
@@ -122,9 +131,14 @@ export async function restorePrevious(session: SyncSession, app: PushApp, deps: 
     if (wait) return failure(wait)
     const r = await restoreProfileAvatar(session, app, state.previous)
     if (!r.ok) return fromResult(r)
-    await deps.store.recordChange(session.did, app.id, { action: 'restore', previous: r.previous, sentCid: r.avatar?.ref.$link ?? null, sourceCid: null })
+    try {
+      await deps.store.recordChange(session.did, app.id, { action: 'restore', previous: r.previous, sentCid: r.avatar?.ref.$link ?? null, sourceCid: null })
+    } catch (err) {
+      reportError('push restore log failed', err)
+    }
     return { ok: true, changed: true, message: `Your previous ${app.name} picture is back.` }
-  } catch {
+  } catch (err) {
+    reportError('push restore failed', err)
     return failure(messages.home_server)
   }
 }
@@ -154,7 +168,8 @@ export async function enableApp(session: SyncSession, app: PushApp, defaultImage
     const out = await pushToApp(session, app, defaultImage, deps)
     if (out.ok) return { kind: 'enabled', message: `Pushing to ${app.name} is on. ${out.message}` }
     return { kind: 'enabled', message: `Pushing to ${app.name} is on, but your picture was not sent yet. ${out.message}` }
-  } catch {
+  } catch (err) {
+    reportError('push enable failed', err)
     return { kind: 'error', message: messages.home_server }
   }
 }

@@ -4,6 +4,7 @@ import type { Plan } from '../records'
 import type { EffectsRow } from '../effects/store'
 import type { RepoPort, Result } from '../effects/flow'
 import type { ScheduleRow, ScheduleStore } from './store'
+import { reportError } from '../obs'
 
 /**
  * The avatar calendar (issue #219), written against small ports so tests run without a repository or a database.
@@ -219,6 +220,7 @@ export async function tickSchedule(deps: ScheduleDeps, did: string): Promise<Out
     await deps.store.patch(did, { appliedImage: null, appliedDefault: null, prevDefault: null, prevLookSource: null, state: 'idle', lastError: null, nextChangeAt: next })
     return 'restored'
   } catch (err) {
+    reportError('schedule change failed', err)
     const message = err instanceof Error && err.message ? err.message : 'The calendar could not change your default image.'
     await deps.store.patch(did, { state: 'failed', lastError: message.slice(0, 300), nextChangeAt: new Date(now.getTime() + RETRY_MS) })
     return 'failed'

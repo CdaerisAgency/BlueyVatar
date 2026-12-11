@@ -5,6 +5,7 @@ import { NOT_CONFIGURED, missingForCheckout, priceFor, secretKey, type Env } fro
 import { pendingChangeOf, priceIdOf, type PendingChange, type ScheduleLike } from './schedule'
 import { longDate } from './summary'
 import type { BillingStore, SubscriptionRow } from './store'
+import { reportError } from '../obs'
 
 const g = globalThis as { __bvStripe?: { key: string; client: Stripe } }
 
@@ -104,7 +105,8 @@ export async function getPendingChange(ctx: Ctx, sub: SubscriptionRow, now: Date
   try {
     const r = await liveSubscription(ctx.client, sub)
     return 'error' in r ? null : pendingChangeOf(r.schedule, ctx.env ?? process.env, now)
-  } catch {
+  } catch (err) {
+    reportError('pending plan change lookup failed', err)
     return null
   }
 }
@@ -161,7 +163,8 @@ export async function changePlan(ctx: Ctx, did: string, licenseId: string, targe
       // The same click twice within a minute is one change.
       { idempotencyKey: `plan:${sub.id}:${items[0]!.id}:${price}:${Math.floor(now.getTime() / 60_000)}` },
     )
-  } catch {
+  } catch (err) {
+    reportError('plan change failed', err)
     return { ok: false, error: `Stripe could not make that change. ${PAYMENT_HELP}` }
   }
   return { ok: true, message: `Switching to ${PLAN_LABEL[target]}. This page updates when Stripe confirms the change, usually within a minute.` }
@@ -205,9 +208,10 @@ async function scheduleDowngrade(client: Client, sub: SubscriptionRow, schedule:
       { idempotencyKey: `sched-set:${created.id}` },
     )
     return { ok: true, message: `Your plan changes to ${label} on ${longDate(new Date(p0.end_date * 1000))}. You keep ${PLAN_LABEL[sub.tier]} until then, and nothing is charged or credited.` }
-  } catch {
+  } catch (err) {
+    reportError('scheduled plan change failed', err)
     // Do not leave a schedule with no change behind.
-    if (created) await release(client, created.id).catch(() => {})
+    if (created) await release(client, created.id).catch((err) => reportError('schedule release failed', err))
     return stop
   }
 }
@@ -220,7 +224,8 @@ async function keepCurrentPlan(ctx: Ctx, client: Client, sub: SubscriptionRow, n
     const pending = pendingChangeOf(r.schedule, env, now)
     if (!pending) return { ok: false, error: `You are already on ${PLAN_LABEL[sub.tier]}.` }
     await release(client, pending.scheduleId)
-  } catch {
+  } catch (err) {
+    reportError('keep current plan failed', err)
     return { ok: false, error: 'Stripe could not make that change. Nothing was changed. Try again in a moment.' }
   }
   return { ok: true, message: `The scheduled change is canceled. You stay on ${PLAN_LABEL[sub.tier]} and renew as usual.` }
@@ -262,7 +267,8 @@ export async function setCancelAtPeriodEnd(ctx: Ctx, did: string, licenseId: str
       released = true
     }
     await ctx.client.subscriptions.update(sub.id, { cancel_at_period_end: cancel })
-  } catch {
+  } catch (err) {
+    reportError('subscription change failed', err)
     if (released) return { ok: false, error: 'Your scheduled plan change was canceled, but the subscription was not set to end. You are still on your current plan. Try again.' }
     return { ok: false, error: 'Stripe could not make that change. Nothing was changed. Try again in a moment.' }
   }

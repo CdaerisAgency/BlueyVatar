@@ -4,6 +4,7 @@ import { canUse, parseLook, isFilterId, parseFrame, type EffectId, type Look } f
 import type { RenderInput } from './render'
 import type { EffectsRow, EffectsStore } from './store'
 import { validateAway } from './time'
+import { reportError } from '../obs'
 
 /**
  * The effects actions, written against small ports so tests run without a repository, a database or sharp.
@@ -194,7 +195,8 @@ export async function tickAway(deps: FlowDeps, did: string): Promise<'on' | 'off
       const r = await switchOn(deps, did, row)
       if (r.ok) return 'on'
       await deps.store.patch(did, { awayState: 'failed', awayError: r.error })
-    } catch {
+    } catch (err) {
+      reportError('away switch on failed', err)
       await deps.store.patch(did, { awayState: 'failed', awayError: 'Out-of-office could not be switched on. Save the dates again to retry.' })
     }
     return 'failed'
@@ -203,7 +205,8 @@ export async function tickAway(deps: FlowDeps, did: string): Promise<'on' | 'off
     try {
       await switchOff(deps, did, row)
       return 'off'
-    } catch {
+    } catch (err) {
+      reportError('away switch off failed', err)
       await deps.store.patch(did, { awayError: 'Your previous image could not be restored yet. Trying again soon.', awayRetryAt: new Date(now.getTime() + RETRY_AFTER_MS) })
       return 'failed'
     }

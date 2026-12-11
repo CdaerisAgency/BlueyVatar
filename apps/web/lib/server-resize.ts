@@ -1,6 +1,7 @@
 import sharp from 'sharp'
 import { BusyError, limitConcurrency, resizeLimitsFromEnv } from '@blueyvatar/core'
 import { MAX_BLOB_BYTES, MAX_BLOB_MESSAGE, MAX_LONG_EDGE, validateImageBytes, type Check, type ImageMime } from './records'
+import { reportError } from './obs'
 
 /**
  * Server pass for every upload (avatar, gallery, and Gravatar import), whether or not the browser already
@@ -81,6 +82,7 @@ export async function prepareUpload(bytes: Uint8Array): Promise<Check<Prepared>>
     return { ok: true, value: out }
   } catch (err) {
     if (err instanceof BusyError) return { ok: false, error: BUSY_MESSAGE }
-    return { ok: false, error: 'The image could not be resized. Choose a smaller PNG or JPEG.' }
+    reportError('image resize failed', err)
+    return { ok: false, error: 'The image could not be processed. Try again, or choose a different PNG or JPEG.' }
   }
 }
