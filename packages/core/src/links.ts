@@ -3,6 +3,8 @@
  * app.bsky.actor.link records in the same repo. The service reads them and does not copy them
  * into com.blueyvatar.profile.
  */
+import { graphemeSlice, parseHttpsUrl } from './text.js'
+
 export const MAX_PROFILE_LINKS = 10
 export const MAX_LINK_LABEL_GRAPHEMES = 100
 export const MAX_LINK_URL_LENGTH = 2048
@@ -24,18 +26,10 @@ export function sanitizeProfileLinks(raw: unknown): ProfileLink[] {
     if (!item || typeof item !== 'object') continue
     const { url, label, title } = item as { url?: unknown; label?: unknown; title?: unknown }
     if (typeof url !== 'string' || url.length > MAX_LINK_URL_LENGTH) continue
-    let u: URL
-    try {
-      u = new URL(url.trim())
-    } catch {
-      continue
-    }
-    if (u.protocol !== 'https:' || u.username || u.password || !u.hostname) continue
+    const u = parseHttpsUrl(url.trim())
+    if (!u) continue
     const text = [label, title].find((t): t is string => typeof t === 'string' && t.trim() !== '')
-    let l = text ? text.trim() : u.hostname
-    if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
-      l = [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(l)].slice(0, MAX_LINK_LABEL_GRAPHEMES).map((s) => s.segment).join('')
-    } else l = [...l].slice(0, MAX_LINK_LABEL_GRAPHEMES).join('')
+    const l = graphemeSlice(text ? text.trim() : u.hostname, MAX_LINK_LABEL_GRAPHEMES)
     out.push({ label: l, url: u.href })
   }
   return out

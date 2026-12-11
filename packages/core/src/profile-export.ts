@@ -17,6 +17,7 @@ import { applyHiddenSections, parseHiddenSections, type HiddenSection } from './
 import { sanitizeProfileLinks, type ProfileLink } from './links.js'
 import { cleanWallet, sanitizeLanguages, type ProfileLanguage, type ProfileWallet } from './profile-extras.js'
 import { apiContact, normalizeEmail, normalizePhone, type PublicContact } from './profile-contact.js'
+import { parseHttpsUrl } from './text.js'
 
 export const EXPORT_FORMATS = ['json', 'md', 'vcf', 'xml'] as const
 export type ExportFormat = (typeof EXPORT_FORMATS)[number]
@@ -94,12 +95,7 @@ function text(v: unknown, multiline = false, max = 4000): string | null {
 
 function httpsUrl(v: unknown): string | null {
   if (typeof v !== 'string') return null
-  try {
-    const u = new URL(v.trim())
-    return u.protocol === 'https:' && !u.username && !u.password && u.hostname ? u.href : null
-  } catch {
-    return null
-  }
+  return parseHttpsUrl(v.trim())?.href ?? null
 }
 
 export interface ExportSource {

@@ -29,16 +29,6 @@ Script tag (module):
 
 The value of `data-blueyvatar` is a handle, a DID, or an email hash. Optional `data-api` sets the delivery origin (default: the script's origin). The classic form `<script src="..." data-token="pk_..." defer>` still works.
 
-From npm:
-
-```js
-import { init } from '@blueyvatar/hovercards'
-
-const stop = init({ key: 'pk_...' }) // call stop() to remove the listeners
-```
-
-Or `import '@blueyvatar/hovercards/auto'` to read `data-key` from the page's script tag.
-
 ## Gating
 
 The card reads `GET /profile/:id` from delivery with the key as a `token` query parameter. When a request carries an `Origin` header that is not the delivery service's own host or the profile site's host, delivery requires a key whose plan includes hovercards. Which plans do depends on your plan; see https://blueyvatar.com/pricing. Other plans, and requests without a key, get `403 tier_required`. Publishable keys also enforce their domain list (`origin_not_allowed`).

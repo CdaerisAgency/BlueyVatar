@@ -1,9 +1,13 @@
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
 import { avatarUrl, emailHash, fromGravatarUrl, profileUrl } from './index.js'
 import { Avatar } from './react.js'
+import { ABSOLUTE_MAX_SIZE, DEFAULT_STYLES, parseAvatarParams } from '../../core/src/params.js'
+import { RATINGS } from '../../core/src/ratings.js'
+import { isMd5Hex, isSha256Hex } from '../../core/src/hash.js'
 
 const ADA = 'b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72'
 const EMPTY = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
@@ -113,5 +117,45 @@ describe('<Avatar />', () => {
     expect(html).toContain('loading="eager"')
     expect(html).toMatch(/<img[^>]*referrerPolicy="origin"/i)
     expect(html).toContain('class="a"')
+  })
+})
+
+/** Core (packages/core) is the server side of the same rules. This package cannot import it at runtime, so the test reads both. */
+describe('parity with packages/core', () => {
+  const avatarSrc = readFileSync(new URL('index.ts', import.meta.url), 'utf8')
+  const listOf = (name: string) => {
+    const m = new RegExp(`const ${name}: readonly string\\[\\] = \\[([^\\]]+)\\]`).exec(avatarSrc)
+    return m![1]!.split(',').map((s) => s.trim().replace(/^'|'$/g, ''))
+  }
+  const accepts = (f: () => unknown) => {
+    try {
+      f()
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  it('lists the same default styles and ratings as core', () => {
+    expect(listOf('STYLES')).toEqual([...DEFAULT_STYLES])
+    expect(listOf('RATINGS')).toEqual([...RATINGS])
+  })
+  it('caps size at the same 2048 pixels as core', () => {
+    expect(accepts(() => avatarUrl({ hash: ADA, size: ABSOLUTE_MAX_SIZE }))).toBe(true)
+    expect(accepts(() => avatarUrl({ hash: ADA, size: ABSOLUTE_MAX_SIZE + 1 }))).toBe(false)
+    const parsed = parseAvatarParams(new URLSearchParams({ s: String(ABSOLUTE_MAX_SIZE + 1) }), { tier: 'enterprise', defaultUrlAllowlist: [] })
+    expect(parsed.size).toBe(ABSOLUTE_MAX_SIZE)
+  })
+  it('takes the same quality range as core', () => {
+    for (const q of [0, 1, 100, 101]) {
+      const coreOk = accepts(() => parseAvatarParams(new URLSearchParams({ q: String(q) }), { tier: 'plus', defaultUrlAllowlist: [] }))
+      expect(accepts(() => avatarUrl({ hash: ADA, quality: q })), String(q)).toBe(coreOk)
+    }
+  })
+  it('takes the same hash lengths as core', () => {
+    for (const n of [31, 32, 33, 63, 64, 65]) {
+      const h = 'a'.repeat(n)
+      expect(accepts(() => avatarUrl({ hash: h })), String(n)).toBe(isSha256Hex(h) || isMd5Hex(h))
+    }
   })
 })

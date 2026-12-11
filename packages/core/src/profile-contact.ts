@@ -14,6 +14,7 @@
  * and at most 15 digits in total. Email is checked structurally only (no whitespace or control
  * characters, one @, at most 254 characters, a dot in the domain); nothing is sent to the address.
  */
+import { CONTROL_OR_SPACE_RE, parseHttpsUrl } from './text.js'
 
 export const MAX_PHONE_DIGITS = 15
 export const MIN_PHONE_DIGITS = 7
@@ -35,8 +36,6 @@ export type PublicContact = Record<ContactField, string | null>
 /** The only contact shape allowed in JSON and Markdown output. Absent keys mean not shown. */
 export type ApiContact = { contactFormUrl?: string; calendarUrl?: string }
 
-const CONTROL_OR_SPACE = /[\s\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
-
 /** `+15551234567` from input such as `+1 (555) 123-4567`, or null when it is not E.164. */
 export function normalizePhone(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
@@ -51,7 +50,7 @@ export function normalizePhone(raw: unknown): string | null {
 export function normalizeEmail(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
   const t = raw.trim()
-  if (!t || t.length > MAX_EMAIL_LENGTH || CONTROL_OR_SPACE.test(t)) return null
+  if (!t || t.length > MAX_EMAIL_LENGTH || CONTROL_OR_SPACE_RE.test(t)) return null
   const at = t.indexOf('@')
   if (at < 1 || at !== t.lastIndexOf('@')) return null
   const domain = t.slice(at + 1)
@@ -64,12 +63,7 @@ export function normalizeContactUrl(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
   const t = raw.trim()
   if (!t || t.length > MAX_CONTACT_URL_LENGTH) return null
-  try {
-    const u = new URL(t)
-    return u.protocol === 'https:' && !u.username && !u.password && u.hostname ? u.href : null
-  } catch {
-    return null
-  }
+  return parseHttpsUrl(t)?.href ?? null
 }
 
 const NORMALIZERS: Record<ContactField, (v: unknown) => string | null> = {

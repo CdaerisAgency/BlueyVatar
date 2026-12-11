@@ -153,6 +153,15 @@ export function qrSvgForLayout(text: string, layout: QrLayout, center?: CenterIm
   if (center && !layout.plate) throw new QrOptionError('layout has no plate')
   const { data, size: n } = encode(text, { ecc: layout.ecc, border: 0 })
   if (n !== layout.modules) throw new QrOptionError('layout does not match the text')
+  return renderQrSvg(data, layout, center)
+}
+
+/** The fields of a layout the renderer reads. `qr.ts` builds one for its plain square code. */
+export type QrGeometry = Pick<QrLayout, 'style' | 'version' | 'modules' | 'quiet' | 'totalModules' | 'pixels' | 'plate'>
+
+/** Renders encoded rows (`data`, from uqr) with the geometry of `layout`. The one SVG builder for QR output. */
+export function renderQrSvg(data: boolean[][], layout: QrGeometry, center?: CenterImage): string {
+  const n = layout.modules
   const q = layout.quiet
   const pl = layout.plate
   let d = ''
