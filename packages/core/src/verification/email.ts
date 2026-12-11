@@ -23,15 +23,16 @@ export class ResendSender implements EmailSender {
   }
 }
 
-/** Dev only: prints the message body but never the recipient address. */
+/** Dev and test only: logs the subject, never the body or the recipient, since both carry secrets such as login codes. */
 export class ConsoleSender implements EmailSender {
   async send(msg: { to: string; subject: string; text: string }): Promise<void> {
-    console.log(`[email:dev] ${msg.subject}\n${msg.text}`)
+    console.log(`[email:dev] ${msg.subject}`)
   }
 }
 
+/** Production with no RESEND_API_KEY is a deploy error: throw rather than drop mail silently. */
 export function emailSender(env: Record<string, string | undefined> = process.env): EmailSender {
-  return env.RESEND_API_KEY
-    ? new ResendSender(env.RESEND_API_KEY, env.EMAIL_FROM || DEFAULT_FROM)
-    : new ConsoleSender()
+  if (env.RESEND_API_KEY) return new ResendSender(env.RESEND_API_KEY, env.EMAIL_FROM || DEFAULT_FROM)
+  if (env.NODE_ENV === 'production') throw new Error('RESEND_API_KEY is not set')
+  return new ConsoleSender()
 }
