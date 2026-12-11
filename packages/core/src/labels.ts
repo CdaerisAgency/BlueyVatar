@@ -1,4 +1,5 @@
 import { maxRating, ratingFromLabels, type Rating } from './ratings.js'
+import { isDid } from './did.js'
 
 /**
  * atproto moderation labels as blueyvatar enforces them (issue #207).
@@ -36,6 +37,7 @@ export class LabelView {
 
 export const labelSubjectDid = (subject: string): string | null => {
   const m = /^(did:[a-z]+:[A-Za-z0-9._:%-]+)$/.exec(subject) ?? /^at:\/\/(did:[a-z]+:[A-Za-z0-9._:%-]+)(?:\/|$)/.exec(subject)
-  return m?.[1] ?? null
+  const did = m?.[1]
+  return isDid(did) ? did : null
 }
 

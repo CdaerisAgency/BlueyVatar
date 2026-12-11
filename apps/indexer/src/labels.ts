@@ -1,6 +1,6 @@
 import type pg from 'pg'
 import { ENFORCED_LABELS, REMOVE_LABELS, HIDE_LABEL, RATING_LABELS, labelSubjectDid } from '@blueyvatar/core'
-import { DID_RE } from '@blueyvatar/core/did'
+import { isDid } from '@blueyvatar/core/did'
 import { log, metrics } from './obs.js'
 
 /**
@@ -132,7 +132,7 @@ export async function runLabeler(src: string, source: LabelSource, store: LabelS
 export function labelerDidsFromEnv(env: { LABELER_DIDS?: string | undefined } = process.env): string[] {
   const out: string[] = []
   for (const s of (env.LABELER_DIDS ?? '').split(/[\s,]+/).filter(Boolean)) {
-    if (DID_RE.test(s)) out.push(s)
+    if (isDid(s)) out.push(s)
     else log.warn('LABELER_DIDS entry ignored: not a DID')
   }
   return [...new Set(out)]

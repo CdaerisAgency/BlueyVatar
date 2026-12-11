@@ -1,5 +1,6 @@
 import { graceEndsAt, normalizePaidPlan, resolveLicenseBilling, type SubscriptionFacts, type SubscriptionStatus } from '@blueyvatar/core'
 import { graceExpiredNotice, paymentFailedNotice, subscriptionCanceledNotice, type Notice, type Notifier } from '@blueyvatar/core/verification'
+import { isDid } from '@blueyvatar/core/did'
 import Stripe from 'stripe'
 import { missingForWebhook, tierForPrice, webhookSecret, type Env } from './config'
 import type { BillingStore, BillingTx, SubscriptionRow } from './store'
@@ -48,7 +49,6 @@ const STATUSES = new Set<string>(['incomplete', 'incomplete_expired', 'trialing'
 
 type Id = string | { id?: string } | null | undefined
 const idOf = (v: Id): string | null => (typeof v === 'string' ? v : (v?.id ?? null))
-const isDid = (v: unknown): v is string => typeof v === 'string' && v.startsWith('did:') && v.length < 512
 
 interface SubscriptionObject {
   id: string

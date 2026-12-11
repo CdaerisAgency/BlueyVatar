@@ -1,9 +1,11 @@
+import { isDid } from '@blueyvatar/core/did'
+
 /**
  * Admin access settings. Both must be set or the admin page is off and answers 404.
  * ADMIN_DIDS: comma or space separated DIDs allowed to sign in. ADMIN_TOTP_SECRET: base32 secret for the second factor.
  */
 export function adminDids(env: Record<string, string | undefined> = process.env): string[] {
-  return (env.ADMIN_DIDS ?? '').split(/[\s,]+/).filter((d) => /^did:(plc|web):\S+$/.test(d))
+  return (env.ADMIN_DIDS ?? '').split(/[\s,]+/).filter(isDid)
 }
 
 export function totpSecret(env: Record<string, string | undefined> = process.env): string | null {
