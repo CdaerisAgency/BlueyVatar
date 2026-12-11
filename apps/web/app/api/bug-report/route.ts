@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { currentDid } from '../../../lib/auth'
-import { feedbackConfig } from '../../../lib/bug-report'
-import { runBugReport } from '../../../lib/bug-report-run'
+import { feedbackConfig, MAX_REQUEST_BYTES } from '../../../lib/bug-report'
+import { readBodyCapped, runBugReport } from '../../../lib/bug-report-run'
 import { attachIssue, deleteScreenshot, saveScreenshot } from '../../../lib/bug-report-screenshot'
 import { reportError } from '../../../lib/obs'
 import { limitedResult } from '../../../lib/rate-guard'
@@ -26,8 +26,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: 'The report was not understood.' }, { status: 400, headers: noStore })
   }
   const did = await currentDid().catch(() => null)
+  // The body is read only for a signed-in account, and never past the cap.
+  const raw = did ? await readBodyCapped(req, MAX_REQUEST_BYTES) : ''
+  if (raw === null) return NextResponse.json({ ok: false, error: 'That report is too large.' }, { status: 413, headers: noStore })
   const pool = getPool()
-  const out = await runBugReport(await req.text(), {
+  const out = await runBugReport(raw, {
     did,
     config: feedbackConfig(),
     limited: async () => {

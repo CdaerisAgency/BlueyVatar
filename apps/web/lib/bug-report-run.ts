@@ -23,6 +23,25 @@ export type RunResult = { status: 200; body: { ok: true; number: number; url: st
 
 const fail = (status: Failure['status'], error: string, field?: string): Failure => ({ status, body: { ok: false, error, ...(field ? { field } : {}) } })
 
+/** Reads a request body up to `max` bytes. Null when it is larger; reading stops at the cap, so a long body is never buffered whole. */
+export async function readBodyCapped(req: Request, max: number): Promise<string | null> {
+  if (Number(req.headers.get('content-length') ?? 0) > max) return null
+  if (!req.body) return ''
+  const reader = req.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return Buffer.concat(chunks).toString('utf8')
+    total += value.byteLength
+    if (total > max) {
+      await reader.cancel()
+      return null
+    }
+    chunks.push(value)
+  }
+}
+
 export async function runBugReport(rawText: string, deps: RunDeps): Promise<RunResult> {
   if (!deps.did) return fail(401, 'Sign in to send a bug report.')
   if (!deps.config) return fail(503, UNAVAILABLE_MESSAGE)
