@@ -25,4 +25,4 @@ SELECT l.pid, l.granted, a.state, a.state_change FROM pg_locks l JOIN pg_stat_ac
 
 A granted advisory lock on an `idle` backend (not `idle in transaction`) is a leftover. End it with `SELECT pg_terminate_backend(<pid>)` or restart the Neon compute. Under the new code, a granted advisory lock only shows on a backend that is `idle in transaction` or `active`, and only while a request runs.
 
-Without `DATABASE_URL` (local dev) the lock works inside one process.
+Without `DATABASE_URL` the lock works inside one process. Only tests run that way: the web app needs a database in production and in local development.

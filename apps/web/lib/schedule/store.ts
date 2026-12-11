@@ -105,12 +105,20 @@ const fromDb = (r: DbRow): ScheduleRow => ({
 type Exec = (sql: string, params: unknown[]) => Promise<unknown>
 
 export function pgScheduleStore(pool: Pick<pg.Pool, 'query' | 'connect'>): ScheduleStore {
+  /** Postgres checks NOT NULL on the INSERT half of an upsert before it resolves the conflict, so a patch without `timezone` is a plain UPDATE. */
   async function upsert(exec: Exec, did: string, fields: SchedulePatch): Promise<void> {
     const keys = (Object.keys(fields) as (keyof typeof COLUMNS)[]).filter((k) => k in COLUMNS)
     const cols = keys.map((k) => COLUMNS[k])
     const vals = keys.map((k) => (k === 'schedule' || k === 'holidays' ? JSON.stringify(fields[k]) : (fields[k] ?? null)))
+    const mark = (c: string, i: number) => (c === 'schedule' || c === 'holidays' ? `$${i + 2}::jsonb` : `$${i + 2}`)
+    if (fields.timezone === undefined) {
+      const set = [...cols.map((c, i) => `${c} = ${mark(c, i)}`), 'updated_at = now()'].join(', ')
+      const res = (await exec(`UPDATE avatar_schedule SET ${set} WHERE did = $1`, [did, ...vals])) as { rowCount?: number | null }
+      if (!res.rowCount) throw new Error('avatar schedule row missing: a new row needs a timezone')
+      return
+    }
     const insert = ['did', ...cols].join(', ')
-    const marks = ['$1', ...cols.map((c, i) => (c === 'schedule' || c === 'holidays' ? `$${i + 2}::jsonb` : `$${i + 2}`))].join(', ')
+    const marks = ['$1', ...cols.map(mark)].join(', ')
     const set = [...cols.map((c) => `${c} = EXCLUDED.${c}`), 'updated_at = now()'].join(', ')
     await exec(`INSERT INTO avatar_schedule (${insert}) VALUES (${marks}) ON CONFLICT (did) DO UPDATE SET ${set}`, [did, ...vals])
   }

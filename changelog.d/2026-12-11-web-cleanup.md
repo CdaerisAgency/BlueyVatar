@@ -2,6 +2,7 @@
 
 - Account lockout checks now fail closed when the store errors.
 - Schedule edits no longer overwrite each other when made at the same time.
+- Scheduled avatar changes and holiday settings save again on an existing schedule; they failed on a database check when the time zone was not part of the change.
 
 ### Changed
 
