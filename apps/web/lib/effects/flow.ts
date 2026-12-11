@@ -92,9 +92,9 @@ export async function applyFrame(deps: FlowDeps, did: string, input: { sourceRke
   if (!prepared.ok) return fail(prepared.error)
   const screened = await deps.screen(prepared.value.bytes, prepared.value.mime)
   if (!screened.ok) return fail(screened.error)
-  if (old) await deps.repo.remove(old.rkey)
   const rkey = await deps.repo.add(prepared.value.bytes, prepared.value.mime, { alt: source.value.alt, labels: source.value.labels }, true)
   await deps.store.patch(did, { frameStyle: look.frame?.style ?? null, frameColor: look.frame?.color ?? null, filterId: look.filter ?? null, frameSourceRkey: source.rkey, frameImageRkey: rkey })
+  if (old) await deps.repo.remove(old.rkey)
   return done(withNote('Look saved. The new image is now your default.', await deps.push()))
 }
 
