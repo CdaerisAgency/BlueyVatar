@@ -125,9 +125,15 @@ describe('loadPrivateContact (the HTML page only)', () => {
     expect(c).toMatchObject({ phone: '+15551234567', email: null })
   })
   it('returns null when nothing is shown, the record is missing, or the read fails', async () => {
-    expect(await loadPrivateContact('did:plc:abc', fetcher({ value: { contact: { email: 'a@b.test' } } }))).toBeNull()
-    expect(await loadPrivateContact('did:plc:abc', fetcher({ error: 'RecordNotFound' }, 400))).toBeNull()
+    expect(await loadPrivateContact('did:plc:notshown', fetcher({ value: { contact: { email: 'a@b.test' } } }))).toBeNull()
+    expect(await loadPrivateContact('did:plc:missing', fetcher({ error: 'RecordNotFound' }, 400))).toBeNull()
     const boom = (async () => { throw new Error('network') }) as unknown as typeof fetch
-    expect(await loadPrivateContact('did:plc:abc', boom)).toBeNull()
+    expect(await loadPrivateContact('did:plc:netfail', boom)).toBeNull()
+  })
+  it('reuses a DID result for five minutes instead of fetching again', async () => {
+    const f = fetcher({ value: { contact: { email: 'a@b.test', emailShown: true } } })
+    await loadPrivateContact('did:plc:cached', f)
+    await loadPrivateContact('did:plc:cached', f)
+    expect(f).toHaveBeenCalledTimes(2)
   })
 })
