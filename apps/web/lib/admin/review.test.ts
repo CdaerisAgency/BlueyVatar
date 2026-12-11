@@ -7,7 +7,7 @@ import { allowedActions, performCaseAction, type ActionInput } from './case-acti
 import { caseDetail } from './case-detail'
 import { claimCase, nextCase, releaseCase, skipCase } from './review-locks'
 import { getCase, listCases, queueCounts } from './review-queue'
-import { getWellness, logReveal, saveWellness } from './wellness'
+import { getWellness, logReveal, revealImage, saveWellness } from './wellness'
 
 const url = process.env.TEST_DATABASE_URL
 const schema = `t_review_${process.pid}_${Date.now()}`
@@ -329,6 +329,27 @@ describe.skipIf(!url)('review portal', () => {
     expect(detail.c.tags).toEqual(['repeat-offender'])
     expect(detail.events.map((e) => e.action).sort()).toEqual(['comment', 'reveal_image', 'tag'])
     expect((await getCase(pool, id))?.status).toBe('unreviewed')
+  })
+
+  it('logs every view of a revealed image before fetching its bytes', async () => {
+    const d = did()
+    const img = cid()
+    await image(d, img)
+    const id = (await sig(d, 'spam', { cid: img })).caseId
+    const t = new Date()
+    await claimCase(pool, id, A, t)
+    let loggedAtFetch = -1
+    const fetchBlob = vi.fn(async () => {
+      loggedAtFetch = (await caseDetail(pool, id))!.events.filter((e) => e.action === 'reveal_image').length
+      return { bytes: new Uint8Array([1]), type: 'image/png' }
+    })
+    expect(await revealImage(pool, A, id, 'bafyunknownimage0001', fetchBlob, t)).toBeNull()
+    expect(await revealImage(pool, B, id, img, fetchBlob, t)).toBeNull()
+    expect(fetchBlob).not.toHaveBeenCalled()
+    expect(await revealImage(pool, A, id, img, fetchBlob, t)).toEqual({ bytes: new Uint8Array([1]), type: 'image/png' })
+    expect(loggedAtFetch).toBe(1)
+    expect(await revealImage(pool, A, id, img, fetchBlob, t)).not.toBeNull()
+    expect((await caseDetail(pool, id))!.events.filter((e) => e.action === 'reveal_image').length).toBe(2)
   })
 
   it('puts an appeal in the Appeals queue and has a different reviewer decide it', async () => {
