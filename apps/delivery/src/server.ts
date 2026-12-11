@@ -121,9 +121,13 @@ let stopping: Promise<void> | undefined
 function shutdown() {
   stopping ??= (async () => {
     settings.stop()
-    server.close()
-    await Promise.race([once(server, 'close'), sleep(SHUTDOWN_DEADLINE_MS)])
     await flush?.()
+    server.close()
+    try {
+      await Promise.race([once(server, 'close'), sleep(SHUTDOWN_DEADLINE_MS)])
+    } finally {
+      await flush?.()
+    }
   })()
   void stopping.finally(() => process.exit(0))
 }

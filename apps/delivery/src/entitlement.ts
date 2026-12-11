@@ -23,6 +23,12 @@ const INVALID_KEY_PER_HOUR = 30
 export function rateKeyForIp(ip: string): string {
   const [addr = ip] = ip.split('%')
   if (!addr.includes(':') || addr.includes('.')) return ip
+  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(addr)
+  if (mapped) {
+    const hi = parseInt(mapped[1]!, 16)
+    const lo = parseInt(mapped[2]!, 16)
+    return `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`
+  }
   const [headPart = '', tailPart = ''] = addr.split('::')
   const head = headPart ? headPart.split(':') : []
   const tail = tailPart ? tailPart.split(':') : []
@@ -55,7 +61,7 @@ export async function checkEntitlement(
   if (!found) {
     // Each miss costs a Postgres lookup, so misses are counted per client and refused past the cap.
     const miss = await limiter.hit(`badkey:${info.clientIp}`, INVALID_KEY_PER_HOUR, 3600)
-    if (miss.exceeded) return { ok: false, status: 429, code: 'rate_limited', message: 'Too many invalid API keys', window: miss, overLimit: true }
+    if (miss.exceeded) return { ok: false, status: 429, code: 'rate_limited', message: 'Too many invalid API keys', window: miss, overLimit: false }
     return { ok: false, status: 401, code: 'invalid_key', message: 'Unknown API key', overLimit: false }
   }
   const { key, license } = found

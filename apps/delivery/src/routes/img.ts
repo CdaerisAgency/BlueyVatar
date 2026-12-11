@@ -59,7 +59,11 @@ export function mountImg(app: Hono<AppEnv>, ctx: Ctx): void {
     if (!identity) return fail(c, 404, 'not_found', 'Unknown identity')
     // The !no-unauthenticated self-label hides the whole account, and only the Bluesky profile record carries it. A failed read cannot rule it out, so it hides too.
     const profile = await deps.resolver.getRecord(identity, BSKY_PROFILE_COLLECTION, 'self').catch(() => undefined)
-    if (profile === undefined || selfLabelHidesAccount(profile)) return fail(c, 404, 'not_found', 'Image unavailable')
+    if (profile === undefined) {
+      c.header('cache-control', 'no-store')
+      return fail(c, 404, 'not_found', 'Image unavailable')
+    }
+    if (selfLabelHidesAccount(profile)) return fail(c, 404, 'not_found', 'Image unavailable')
     let bytes: Uint8Array
     try {
       const original = await deps.resolver.getBlob(identity, cid)

@@ -46,11 +46,12 @@ export function mountDefault(app: Hono<AppEnv>, ctx: Ctx): void {
     if (size < 1) return fail(c, 400, 'invalid_size', 'Size must be from 1 to 2048')
     const seed = c.req.query('seed') ?? ''
     if (seed.length > MAX_SEED_LENGTH) return fail(c, 400, 'invalid_default', `Seed is at most ${MAX_SEED_LENGTH} characters`)
-    const window = await deps.limiter.hit(`ip:${ctx.clientIp(c)}`, deps.settings.current().anonymousDaily, 86400)
+    const window = await deps.limiter.hit(`default:${ctx.clientIp(c)}`, deps.settings.current().anonymousDaily, 86400)
     if (window.exceeded) {
       // Private, so one client's limit never reaches the edge for other clients.
       c.header('cache-control', 'private, max-age=300')
-      return c.redirect(`/default/over-limit/${size}.${m[3]}`, 302)
+      const asset = await deps.overLimitAsset.get()
+      return c.redirect(`/default/over-limit/${size}.${m[3]}${asset ? `?v=${asset.sha256.slice(0, 8)}` : ''}`, 302)
     }
     // The set is part of the URL, so each set caches separately. Anything but set2 or set3 draws set1.
     const set = c.req.query('set') ?? ''

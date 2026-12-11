@@ -82,7 +82,7 @@ export function mountProfile(app: Hono<AppEnv>, ctx: Ctx): void {
       }),
     ])
     // The !no-unauthenticated self-label hides the whole account. A failed read cannot rule it out, so it hides too.
-    if (bskyReadFailed || selfLabelHidesAccount(bsky)) return fail(c, 404, 'not_found', 'Profile unavailable')
+    if (bskyReadFailed || selfLabelHidesAccount(bsky)) return fail(c, 404, 'not_found', 'No profile')
     const picked = pickCandidate(await deps.resolver.candidates(identity, bsky), 'g', false)
     // Attested claims only. The Free tier cap applies to the JSON (spec section 11.1); the
     // oldest verifications are kept. Hidden accounts stay in the list with hidden: true.
