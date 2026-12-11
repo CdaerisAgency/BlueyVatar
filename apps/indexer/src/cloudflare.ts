@@ -1,8 +1,9 @@
+import { purgeCloudflareCache, imagePrefixes, cloudflareConfigFromEnv } from '@blueyvatar/core/cache-purge'
 import { ladderPaths } from '@blueyvatar/core/sign'
-import { errors, log } from './obs.js'
+import { log } from './obs.js'
 
 /**
- * Purges cached `/img` URLs from Cloudflare (spec sections 9 and 14.1).
+ * Purges cached `/img` URLs from Cloudflare (spec sections 9 and 14.1). Sending and batching live in core.
  *
  * Plan limits, from https://developers.cloudflare.com/cache/how-to/purge-cache/ (checked 2026-11-03):
  * the Free plan supports purge by single-file URL, hostname, tag, prefix, and everything, with at
@@ -35,54 +36,38 @@ interface CloudflarePurgerOptions {
   log?: PurgeLogger
 }
 
-const FILES_PER_REQUEST = 100
-
 export class CloudflarePurger {
   constructor(private o: CloudflarePurgerOptions) {}
 
   /** Purges every cached variant of the given CIDs. Failures are retried, then logged. Never throws. */
   async purge(did: string, cids: string[]): Promise<void> {
     const base = this.o.publicUrl.replace(/\/$/, '')
-    const items = this.o.mode === 'prefix'
-      ? cids.map((cid) => `${base.replace(/^https?:\/\//, '')}/img/${encodeURIComponent(did)}/${cid}/`)
-      : cids.flatMap((cid) => ladderPaths(this.o.signingSecret ?? '', did, cid).map((p) => base + p))
-    const key = this.o.mode === 'prefix' ? 'prefixes' : 'files'
-    for (let i = 0; i < items.length; i += FILES_PER_REQUEST) {
-      await this.send({ [key]: items.slice(i, i + FILES_PER_REQUEST) }, did)
-    }
-  }
-
-  private async send(body: Record<string, string[]>, did: string): Promise<void> {
-    const { zoneId, apiToken, retries = 3, retryDelayMs = 1000, log = console } = this.o
-    const doFetch = this.o.fetch ?? fetch
-    for (let attempt = 1; attempt <= retries; attempt++) {
-      try {
-        const res = await doFetch(`https://api.cloudflare.com/client/v4/zones/${zoneId}/purge_cache`, {
-          method: 'POST',
-          headers: { authorization: `Bearer ${apiToken}`, 'content-type': 'application/json' },
-          body: JSON.stringify(body),
-        })
-        if (res.ok) return
-        throw new Error(`Cloudflare purge returned ${res.status}`)
-      } catch (err) {
-        if (attempt === retries) {
-          log.error('cloudflare purge failed', { did, error: (err as Error).message })
-          return
-        }
-        await new Promise((r) => setTimeout(r, retryDelayMs * attempt))
-      }
-    }
+    const prefix = this.o.mode === 'prefix'
+    await purgeCloudflareCache({
+      zoneId: this.o.zoneId,
+      apiToken: this.o.apiToken,
+      kind: prefix ? 'prefixes' : 'files',
+      items: prefix
+        ? imagePrefixes(base, did, cids)
+        : cids.flatMap((cid) => ladderPaths(this.o.signingSecret ?? '', did, cid).map((p) => base + p)),
+      attempts: this.o.retries ?? 3,
+      retryDelayMs: this.o.retryDelayMs,
+      fetch: this.o.fetch,
+      log: this.o.log ?? log,
+      context: { did },
+    })
   }
 }
 
 /** Returns a purge hook, or a no-op logger when CF_ZONE_ID, CF_API_TOKEN, or PUBLIC_DELIVERY_URL is unset. */
 export function purgerFromEnv(env = process.env): (did: string, cids: string[]) => Promise<void> {
-  const { CF_ZONE_ID: zoneId, CF_API_TOKEN: apiToken, PUBLIC_DELIVERY_URL: publicUrl, IMG_SIGNING_SECRET: signingSecret } = env
+  const cfg = cloudflareConfigFromEnv(env)
   const mode: PurgeMode = env.CF_PURGE_MODE === 'prefix' ? 'prefix' : 'files'
-  if (!zoneId || !apiToken || !publicUrl || (mode === 'files' && !signingSecret)) {
+  const signingSecret = env.IMG_SIGNING_SECRET
+  if (!cfg || (mode === 'files' && !signingSecret)) {
     log.warn('CF_ZONE_ID, CF_API_TOKEN, PUBLIC_DELIVERY_URL, or IMG_SIGNING_SECRET (files mode) is not set; Cloudflare purges are logged only')
     return async (did, cids) => log.info('purge (no-op)', { did, cids })
   }
-  const purger = new CloudflarePurger({ zoneId, apiToken, publicUrl, signingSecret, mode })
+  const purger = new CloudflarePurger({ zoneId: cfg.zoneId, apiToken: cfg.apiToken, publicUrl: cfg.origin, signingSecret, mode })
   return (did, cids) => purger.purge(did, cids)
 }
