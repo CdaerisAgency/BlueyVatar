@@ -157,6 +157,23 @@ describe('event mapping', () => {
     expect(r.body.result).toContain('older')
     expect(store.licenseOf(DID)?.tier).toBe('free')
   })
+  it('keeps a later event that lacks license metadata on the license its subscription holds', async () => {
+    const { send, store } = setup()
+    await store.process('seed', 'x', async (tx) => {
+      await tx.ensureLicense(DID)
+    })
+    const org = store.seedLicense(DID, 'business')
+    await send(ev('customer.subscription.created', subObj({ metadata: { did: DID, license_id: org } }), T0))
+    await send(ev('customer.subscription.updated', subObj({ metadata: { did: DID }, status: 'past_due' }), T0 + 1000))
+    expect(await store.subscriptionFor(DID)).toMatchObject({ licenseId: org })
+  })
+  it('a same-second update cannot reactivate a canceled subscription', async () => {
+    const { send, store } = setup()
+    await send(ev('customer.subscription.deleted', subObj({ status: 'canceled' }), T0))
+    const r = await send(ev('customer.subscription.updated', subObj({ status: 'active' }), T0))
+    expect(r.body.result).toContain('older')
+    expect(await store.subscriptionFor(DID)).toBeNull()
+  })
   it('never changes an Enterprise license', async () => {
     const { send, store } = setup()
     store.seedLicense(DID, 'enterprise')
