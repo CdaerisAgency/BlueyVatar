@@ -2,6 +2,8 @@ import { cleanScreenshot, decodeScreenshot } from './bug-report-screenshot'
 import { limitedMessage } from './rate-limit'
 import { isHoneypotFilled, issueBody, issueTitle, ISSUE_LABELS, MAX_REQUEST_BYTES, parseBugReport, SCREENSHOT_MAX_INPUT_BYTES, UNAVAILABLE_MESSAGE, type FeedbackConfig } from './bug-report'
 import { trimSlash } from './trim-slash'
+import { BusyError } from '@blueyvatar/core'
+import { BUSY_MESSAGE } from './server-resize'
 
 /** Server side of the bug report button. Every outside effect is passed in so tests can mock GitHub and the limiter. */
 export type RunDeps = {
@@ -63,7 +65,13 @@ export async function runBugReport(rawText: string, deps: RunDeps): Promise<RunR
   let shotId: string | null = null
   if (parsed.value.screenshot && deps.screenshots) {
     const decoded = decodeScreenshot(parsed.value.screenshot, SCREENSHOT_MAX_INPUT_BYTES)
-    const clean = decoded ? await cleanScreenshot(decoded) : null
+    let clean: Buffer | null
+    try {
+      clean = decoded ? await cleanScreenshot(decoded) : null
+    } catch (err) {
+      if (err instanceof BusyError) return fail(503, BUSY_MESSAGE)
+      throw err
+    }
     if (!clean) return fail(400, 'That screenshot could not be read. Remove it or choose a PNG, JPEG, or WebP picture under 1 MB.', 'screenshot')
     try {
       shotId = await deps.screenshots.save(deps.did, clean)

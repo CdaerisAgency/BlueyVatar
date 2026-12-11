@@ -9,12 +9,12 @@
  *  - it is re-encoded under 1,000,000 bytes (PNG when the upload was a PNG and it fits, else JPEG);
  *  - the lower part of the result is checked for text contrast, which decides whether the page
  *    draws the display name over the image (see `headerTextColor`).
- * Uses the same concurrency limiter settings as the avatar resize, so it adds no load beyond that cap.
+ * Shares the one resize slot with avatar and gallery uploads (lib/server-resize.ts), so header work never runs alongside another resize.
  */
 import sharp from 'sharp'
-import { BusyError, MIN_TEXT_CONTRAST, TEXT_COLOR_CANDIDATES, contrastRatio, limitConcurrency, resizeLimitsFromEnv } from '@blueyvatar/core'
+import { BusyError, MIN_TEXT_CONTRAST, TEXT_COLOR_CANDIDATES, contrastRatio } from '@blueyvatar/core'
 import { HEADER_ASPECT, HEADER_MAX_BYTES, HEADER_MAX_WIDTH, HEADER_MIN_WIDTH } from '@blueyvatar/core/profile-header'
-import { BUSY_MESSAGE, MAX_INPUT_PIXELS } from './server-resize'
+import { BUSY_MESSAGE, MAX_INPUT_PIXELS, inResizeSlot } from './server-resize'
 import { validateImageBytes, type Check, type ImageMime } from './records'
 import { reportError } from './obs'
 import { headerRectFromCrop, type HeaderCrop, type HeaderFocus } from './header-crop'
@@ -120,14 +120,12 @@ async function processHeader(bytes: Uint8Array, mime: ImageMime, choice: HeaderC
   return { ok: false, error: HEADER_TOO_BIG }
 }
 
-const limitedHeader = limitConcurrency(processHeader, resizeLimitsFromEnv(process.env, { maxConcurrent: 1, maxQueue: 4, queueWaitMs: 5000 }))
-
 /** Validates the upload, then crops, resizes, strips metadata, and checks contrast. Never throws. */
 export async function prepareHeader(bytes: Uint8Array, choice: HeaderCropChoice = 'center'): Promise<Check<PreparedHeader>> {
   const img = validateImageBytes(bytes)
   if (!img.ok) return img
   try {
-    return await limitedHeader(bytes, img.value.mime, choice)
+    return await inResizeSlot(() => processHeader(bytes, img.value.mime, choice))
   } catch (err) {
     if (err instanceof BusyError) return { ok: false, error: BUSY_MESSAGE }
     reportError('header image processing failed', err)
