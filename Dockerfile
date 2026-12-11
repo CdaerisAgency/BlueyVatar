@@ -3,6 +3,10 @@
 FROM node:22-slim AS build
 RUN corepack enable
 WORKDIR /app
+# The public site origin is baked into prerendered pages (canonical links, Open Graph URLs, robots.txt).
+# Staging passes --build-arg PUBLIC_URL=https://staging.blueyvatar.com; production passes nothing and
+# gets the default in apps/web/lib/site.ts. Build stage only, so it never reaches the runtime image (#419).
+ARG PUBLIC_URL
 COPY . .
 RUN pnpm install --frozen-lockfile \
  && pnpm lex:build \

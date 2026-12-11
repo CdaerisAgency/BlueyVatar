@@ -7,7 +7,7 @@ This page is an index. Each topic lives in its own file under `docs/deploy/`. A 
 - [Apps and Neon](deploy/apps-and-neon-v1.md)
 - [Migrations](deploy/migrations-v1.md)
 - [First-time setup](deploy/first-time-setup-v1.md)
-- [Staging](deploy/staging-v1.md)
+- [Staging](deploy/staging-v2.md)
 - [CI deploys, rollback, and the public repository checklist](deploy/ci-deploys-v1.md)
 - [Deploy from a local clone (localdeploy.bat)](deploy/local-deploy-v1.md)
 - [Tap and the live Tap test](deploy/tap-v1.md)

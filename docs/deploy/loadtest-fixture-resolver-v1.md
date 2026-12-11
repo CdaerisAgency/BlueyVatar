@@ -22,7 +22,7 @@ It also needs `DATABASE_URL`. When it is on, the app logs a warning at startup t
 
 ## Turning it on and off
 
-Never put the variable in `fly/delivery.toml`. Production deploys from the same file and would refuse to start. Pass it on the staging deploy command only, the same way the indexer staging deploy passes `--env` (see [Staging](staging-v1.md)):
+Never put the variable in `fly/delivery.toml`. Production deploys from the same file and would refuse to start. Pass it on the staging deploy command only, the same way the indexer staging deploy passes `--env` (see [Staging](staging-v2.md)):
 
 ```sh
 # On (owner approval needed for this staging deploy)

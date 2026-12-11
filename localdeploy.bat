@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions
-rem blueyvatar deploy helper, v3
+rem blueyvatar deploy helper, v4
 rem Syncs the local clone with origin/main, then deploys to Fly one app at a time: delivery, web, indexer.
 rem Steps follow docs/deploy.md (Staging section and First-time setup). Tap is not deployed here.
 rem After a production deploy, the last step runs "pnpm lexicons:publish" (docs/deploy.md, Publish lexicons). Skip it with --no-lexicons.
@@ -321,7 +321,8 @@ if errorlevel 1 exit /b 1
 
 call :confirm "Step 2 of 3: deploy web to staging"
 if errorlevel 1 exit /b 3
-fly deploy --config fly/web.toml --app blueyvatar-web-staging --dockerfile Dockerfile --remote-only
+rem PUBLIC_URL is baked into prerendered pages at build time. SITE_NOINDEX keeps staging out of search results (#419).
+fly deploy --config fly/web.toml --app blueyvatar-web-staging --dockerfile Dockerfile --remote-only --build-arg PUBLIC_URL=https://staging.blueyvatar.com --env SITE_NOINDEX=true
 if errorlevel 1 exit /b 1
 
 call :confirm "Step 3 of 3: deploy the indexer to staging"
