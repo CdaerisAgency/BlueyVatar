@@ -57,6 +57,17 @@ export function plusEntitled(subs: readonly { tier: string; status: Subscription
   return subs.some((s) => normalizePaidPlan(s.tier) !== null && entitles({ tier: 'plus', status: s.status, pastDueSince: s.pastDueSince }, now))
 }
 
+/**
+ * The SQL form of plusEntitled, for pre-filtering rows in a query. `alias` names the subscriptions table, and `nowParam`
+ * is a placeholder for the current time (timestamptz). Statuses and the grace window match plusEntitled. Tiers are the
+ * plus and retired pro names the stores already filter on; the JS rule still makes the final call.
+ */
+export function plusSubscriptionSql(alias: string, nowParam: string): string {
+  return `${alias}.status IN ('active', 'trialing', 'past_due')
+    AND (${alias}.status <> 'past_due' OR ${alias}.past_due_since > ${nowParam}::timestamptz - interval '${PAST_DUE_GRACE_DAYS} days')
+    AND (${alias}.tier IN ('plus', 'pro') OR ${alias}.license_id IN (SELECT license_id FROM licenses WHERE owner = ${alias}.did AND org_id IS NULL))`
+}
+
 export interface LicenseBilling {
   tier: Tier
   status: 'active' | 'past_due'
