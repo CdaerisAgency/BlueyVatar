@@ -1,12 +1,11 @@
 import { randomBytes } from 'node:crypto'
 import type pg from 'pg'
 import sharp from 'sharp'
+import { SCREENSHOT_RETENTION_DAYS } from '@blueyvatar/core/screenshot-retention'
 import { SCREENSHOT_MAX_BYTES, SCREENSHOT_MAX_EDGE } from './bug-report'
 
 /** Server side of report screenshots (issue #266). Stored in Postgres, shown only to admins, deleted after 90 days (indexer). */
 
-/** How long a screenshot is kept. The indexer job (apps/indexer/src/bug-report-retention.ts) uses the same number. */
-export const SCREENSHOT_RETENTION_DAYS = 90
 /** A decoded picture larger than this many pixels is refused before it is opened. */
 const MAX_PIXELS = 40_000_000
 
