@@ -44,7 +44,8 @@ jobs:
         run: flyctl deploy --remote-only --config fly/delivery.toml --app blueyvatar-delivery-staging --dockerfile Dockerfile
 
       - name: Deploy web (staging)
-        run: flyctl deploy --remote-only --config fly/web.toml --app blueyvatar-web-staging --dockerfile Dockerfile
+        # PUBLIC_URL is baked into prerendered pages at build time. SITE_NOINDEX keeps staging out of search results (#419).
+        run: flyctl deploy --remote-only --config fly/web.toml --app blueyvatar-web-staging --dockerfile Dockerfile --build-arg PUBLIC_URL=https://staging.blueyvatar.com --env SITE_NOINDEX=true
 
       - name: Deploy indexer (staging)
         run: flyctl deploy --remote-only --config fly/indexer.toml --app blueyvatar-indexer-staging --dockerfile Dockerfile --env TAP_URL=http://blueyvatar-tap-staging.internal:2480

@@ -3,7 +3,11 @@ import { formatPrice, PRICING } from './pricing'
 
 export const DEFAULT_SITE_URL = 'https://blueyvatar.com'
 
-/** Public origin of the site, no trailing slash. PUBLIC_URL overrides it; a value that is not an http(s) URL falls back to the default. */
+/**
+ * Public origin of the site, no trailing slash. PUBLIC_URL overrides it; a value that is not an http(s) URL falls back to the default.
+ * Every canonical link, Open Graph URL, sitemap, and robots.txt URL is built from this. Prerendered pages call it during
+ * `next build`, so the build needs the same PUBLIC_URL as the running app (the Dockerfile's PUBLIC_URL build arg, issue #419).
+ */
 export function siteUrl(raw: string | undefined = process.env.PUBLIC_URL): string {
   try {
     const u = new URL(raw || DEFAULT_SITE_URL)
@@ -13,6 +17,13 @@ export function siteUrl(raw: string | undefined = process.env.PUBLIC_URL): strin
     return DEFAULT_SITE_URL
   }
 }
+
+/**
+ * True when SITE_NOINDEX is exactly `true`. Staging sets it so every response carries `X-Robots-Tag: noindex` (issue #419).
+ * Production and self-hosted sites leave it unset and stay indexable.
+ */
+export const siteNoindex = (raw: string | undefined = process.env.SITE_NOINDEX): boolean => raw === 'true'
+export const NOINDEX_HEADER = ['x-robots-tag', 'noindex'] as const
 
 export const absoluteUrl = (path: string, base: string = siteUrl()): string => `${base}${path.startsWith('/') ? path : `/${path}`}`
 
