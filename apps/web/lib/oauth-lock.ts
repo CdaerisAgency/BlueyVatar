@@ -72,7 +72,10 @@ function takeTurn(name: string, deadline: number): Promise<() => void> {
     turns.set(name, { waiting: [] })
     return Promise.resolve(() => passTurn(name))
   }
-  const { promise, resolve, reject } = Promise.withResolvers<() => void>()
+  // tsconfig targets ES2023, whose lib has no Promise.withResolvers.
+  let resolve!: (pass: () => void) => void
+  let reject!: (err: Error) => void
+  const promise = new Promise<() => void>((res, rej) => { resolve = res; reject = rej })
   const waiter = {
     wake: () => {
       clearTimeout(timer)
