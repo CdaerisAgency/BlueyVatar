@@ -1,7 +1,7 @@
 import type pg from 'pg'
 import { MAX_REASON, recordAction, type AuditMeta, type Result } from './moderation'
 import { inTx } from '../tx'
-import type { Purge } from './purge'
+import type { Purge } from '../cache-purge'
 
 /**
  * Decides an open appeal. The decision is written to the audit log in the same transaction. Overturning also reverses the

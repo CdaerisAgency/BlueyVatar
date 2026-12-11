@@ -6,7 +6,7 @@ import { inTx } from '../tx'
 import { trimSlash } from '../trim-slash'
 import { decideAppeal } from './appeals'
 import { caseDetail, type CaseDetail } from './case-detail'
-import type { Purge } from './purge'
+import type { Purge } from '../cache-purge'
 import type { CaseRow } from './review-queue'
 
 export const CASE_ACTIONS = ['acknowledge', 'remove_image', 'rating_change', 'warn', 'suspend', 'escalate', 'reverse', 'comment', 'tag', 'divert', 'uphold', 'overturn'] as const

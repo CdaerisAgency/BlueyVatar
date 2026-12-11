@@ -39,7 +39,8 @@ export interface SettingDef {
   note?: string
 }
 
-const BILLING_NOTE = 'Enforced by the delivery service. Plus and Business are billed through Stripe.'
+// Plus and Business overage is 'metered' (tiers.ts): requests past this volume are still served. Only the plans are billed.
+const BILLING_NOTE = 'Display and usage alerts only. Not billed yet.'
 
 export const SETTING_DEFS: readonly SettingDef[] = [
   { key: 'limits.anonymousDaily', kind: 'int', label: 'Anonymous requests per day (per IP)', min: 50, max: 1_000_000, default: 100 },
