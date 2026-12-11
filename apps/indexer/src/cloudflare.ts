@@ -1,5 +1,4 @@
-import { purgeCloudflareCache, imagePrefixes, cloudflareConfigFromEnv } from '@blueyvatar/core/cache-purge'
-import { ladderPaths } from '@blueyvatar/core/sign'
+import { purgeCloudflareCache, imageFiles, imagePrefixes, cloudflareConfigFromEnv } from '@blueyvatar/core/cache-purge'
 import { log } from './obs.js'
 
 /**
@@ -49,7 +48,7 @@ export class CloudflarePurger {
       kind: prefix ? 'prefixes' : 'files',
       items: prefix
         ? imagePrefixes(base, did, cids)
-        : cids.flatMap((cid) => ladderPaths(this.o.signingSecret ?? '', did, cid).map((p) => base + p)),
+        : imageFiles(base, this.o.signingSecret ?? '', did, cids),
       attempts: this.o.retries ?? 3,
       retryDelayMs: this.o.retryDelayMs,
       fetch: this.o.fetch,

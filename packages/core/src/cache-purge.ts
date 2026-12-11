@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
+import { ladderPaths } from './sign.js'
 
 /**
  * Cloudflare cache purge shared by the indexer and web. Endpoint and limits:
@@ -63,6 +64,12 @@ async function send(o: PurgeOptions, items: readonly string[]): Promise<boolean>
 export function imagePrefixes(origin: string, did: string, cids: readonly string[]): string[] {
   const host = origin.trim().replace(/\/$/, '').replace(/^https?:\/\//, '')
   return cids.map((cid) => `${host}/img/${encodeURIComponent(did)}/${cid}/`)
+}
+
+/** Every public `/img` URL for each CID: the size ladder, all formats, and each allowed quality, signed with the delivery secret. */
+export function imageFiles(origin: string, signingSecret: string, did: string, cids: readonly string[]): string[] {
+  const base = origin.replace(/\/$/, '')
+  return cids.flatMap((cid) => ladderPaths(signingSecret, did, cid).map((p) => base + p))
 }
 
 export type CloudflareConfig = { zoneId: string; apiToken: string; origin: string }
