@@ -1,6 +1,6 @@
 import type { Hono, Context } from 'hono'
 import { ABSOLUTE_MAX_SIZE, DEFAULT_SIZE, ParamError, entitlementsFor, isMd5Hex, isSha256Hex, parseAvatarParams, parseIdentifier, pickCandidate, type AvatarParams } from '@blueyvatar/core'
-import type { Ctx } from '../context.js'
+import { meter, type Ctx } from '../context.js'
 import type { ErrorCode } from '../errors.js'
 import { fail, type AppEnv } from '../http.js'
 import { cleanInitials, initialsFromName } from '../defaults.js'
@@ -20,7 +20,7 @@ function memoPerDid<T>(f: (did: string) => Promise<T>): (did: string) => Promise
 }
 
 export function mountAvatar(app: Hono<AppEnv>, ctx: Ctx): void {
-  const { deps, metrics, entitle, visibilityAllows, signedPath } = ctx
+  const { deps, logger, metrics, entitle, visibilityAllows, signedPath } = ctx
 
   function respondDefault(c: Context, p: AvatarParams, seed: string, initials: string) {
     c.header('cache-control', `private, max-age=${p.ttlSeconds}`)
@@ -97,8 +97,8 @@ export function mountAvatar(app: Hono<AppEnv>, ctx: Ctx): void {
     const identity = await lookup(gate)
     metrics.inc('delivery_resolutions_total', { route: 'avatar', result: identity ? 'found' : 'miss' })
     if (e.licenseId) {
-      const used = await deps.usage.add(e.licenseId, 'origin_resolution')
-      await deps.alerts?.check(e.licenseId, e.tier, used, deps.settings.current())
+      const used = await meter(logger, 'origin_resolution', deps.usage.add(e.licenseId, 'origin_resolution'))
+      if (used !== null) await deps.alerts?.check(e.licenseId, e.tier, used, deps.settings.current())
     }
     // With json=true every miss answers in JSON with found: false, and every miss body is the
     // same, so a hash lookup cannot tell an unlinked hash from a hidden or restricted one.

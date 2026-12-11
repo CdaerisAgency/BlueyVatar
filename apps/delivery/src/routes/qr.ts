@@ -18,10 +18,15 @@ const PLATFORM_SLUG = /^[a-z0-9-]+$/
 /** Gravatar's `version` values for the QR style (issue #293): 1 is standard, 3 is small dots. */
 const GRAVATAR_VERSION_STYLES: Record<string, QrStyle> = { '1': 'square', '3': 'dots' }
 
-/** The site's circle logo, read once. apps/web/public/logo.jpg sits three levels up from both src/routes/ and dist/routes/. */
-let logoFile: Promise<Uint8Array | null> | undefined
-function readLogoFile(): Promise<Uint8Array | null> {
-  logoFile ??= readFile(new URL('../../../web/public/logo.jpg', import.meta.url)).then((b) => new Uint8Array(b), () => null)
+/** The site's circle logo, read once. A failed read is not cached, so the next request tries again. apps/web/public/logo.jpg sits three levels up from both src/routes/ and dist/routes/. */
+let logoFile: Promise<Uint8Array> | undefined
+function readLogoFile(): Promise<Uint8Array> {
+  logoFile ??= readFile(new URL('../../../web/public/logo.jpg', import.meta.url))
+    .then((b) => new Uint8Array(b))
+    .catch((err: unknown) => {
+      logoFile = undefined
+      throw err
+    })
   return logoFile
 }
 
@@ -34,7 +39,10 @@ export function mountQr(app: Hono<AppEnv>, ctx: Ctx): void {
   const { deps, logger, profileBase, entitleOrFail } = ctx
 
   async function logoImage(): Promise<CenterImage | null> {
-    const bytes = deps.qrLogo ?? (await readLogoFile())
+    const bytes = deps.qrLogo ?? (await readLogoFile().catch((err: unknown) => {
+      logger.warn('qr logo unreadable; sending the plain code', { err })
+      return null
+    }))
     if (!bytes) return null
     return { dataUri: dataUri(bytes, isPng(bytes) ? 'image/png' : 'image/jpeg'), shape: 'round' }
   }
@@ -45,7 +53,8 @@ export function mountQr(app: Hono<AppEnv>, ctx: Ctx): void {
    * there is no usable image. Bytes come from the person's own PDS through the resolver; no other
    * URL is fetched.
    */
-  async function avatarImage(identity: Identity, seed: string, px: number): Promise<CenterImage> {
+  async function avatarImage(identity: Identity, seed: string, px: number): Promise<{ image: CenterImage; degraded: boolean }> {
+    let degraded = false
     const picked = pickCandidate(await deps.resolver.candidates(identity), 'g', false)
     if (picked.kind === 'image') {
       const cid = picked.candidate.blob.cid
@@ -54,15 +63,16 @@ export function mountQr(app: Hono<AppEnv>, ctx: Ctx): void {
           const original = await deps.resolver.getBlob(identity, cid)
           const crop = (await deps.index.imageCrop(identity.did, cid)) ?? undefined
           const png = await deps.resize({ input: original, size: px, format: 'png', quality: CANONICAL_QUALITY, ...(crop ? { crop } : {}) })
-          return { dataUri: dataUri(png, 'image/png'), shape: 'circle' }
+          return { image: { dataUri: dataUri(png, 'image/png'), shape: 'circle' }, degraded: false }
         } catch (err) {
           if (err instanceof ResizeBusyError) throw err
           logger.warn('qr avatar fetch or resize failed', { did: identity.did, err })
+          degraded = true
         }
       }
     }
     const png = await deps.resize({ input: new TextEncoder().encode(defaultSvg('mp', seed, '')), size: px, format: 'png', quality: 85 })
-    return { dataUri: dataUri(png, 'image/png'), shape: 'circle' }
+    return { image: { dataUri: dataUri(png, 'image/png'), shape: 'circle' }, degraded }
   }
 
   // QR code for the profile URL. Available on every plan (issue #242). The response depends on the
@@ -113,6 +123,7 @@ export function mountQr(app: Hono<AppEnv>, ctx: Ctx): void {
 
     const base = profileBase
     const target = to ? `${base}/go/${encodeURIComponent(identity.handle)}/${to}` : `${base}/p/${identity.handle}`
+    let degraded = false
     let body: Uint8Array | string
     try {
       if (ext === 'svg' && center === 'none' && quietRaw === undefined && style === 'square') {
@@ -123,9 +134,17 @@ export function mountQr(app: Hono<AppEnv>, ctx: Ctx): void {
         let layout: QrLayout = qrLayout(target, { size: p.size, quiet: quietRaw === undefined ? undefined : Number(quietRaw), center: center !== 'none', style })
         if (center !== 'none') {
           const innerPx = Math.max(1, (layout.plate!.size - 2) * layout.modulePx)
-          image = center === 'logo' ? await logoImage() : await avatarImage(identity, id.value, innerPx)
+          if (center === 'logo') image = await logoImage()
+          else {
+            const avatar = await avatarImage(identity, id.value, innerPx)
+            image = avatar.image
+            degraded = avatar.degraded
+          }
           // No usable logo: draw a plain code at level M instead of a blank plate.
-          if (!image) layout = qrLayout(target, { size: p.size, quiet: quietRaw === undefined ? undefined : Number(quietRaw), center: false, style })
+          if (!image) {
+            degraded = true
+            layout = qrLayout(target, { size: p.size, quiet: quietRaw === undefined ? undefined : Number(quietRaw), center: false, style })
+          }
         }
         const svg = qrSvgForLayout(target, layout, image ?? undefined)
         c.header('x-qr-style', layout.style)
@@ -139,7 +158,7 @@ export function mountQr(app: Hono<AppEnv>, ctx: Ctx): void {
       if (err instanceof ResizeBusyError) return overloaded(c, err)
       return fail(c, 502, 'upstream_error', 'Could not render the QR code')
     }
-    c.header('cache-control', `private, max-age=${p.ttlSeconds}`)
+    c.header('cache-control', degraded ? 'no-store' : `private, max-age=${p.ttlSeconds}`)
     c.header('content-type', ext === 'png' ? 'image/png' : 'image/svg+xml')
     return c.body(body as string & Uint8Array<ArrayBuffer>, 200)
   })

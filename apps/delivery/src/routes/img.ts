@@ -1,7 +1,7 @@
 import type { Hono } from 'hono'
 import { headerImagePath, parseHeaderFile } from '@blueyvatar/core/profile-header'
 import { ABSOLUTE_MAX_SIZE, CANONICAL_QUALITY, IMMUTABLE_CACHE_CONTROL, imagePath, scopeExpired, verifyImageSig, type ImageFormat, WARM_HEADER } from '@blueyvatar/core'
-import { isRestricted, type Ctx } from '../context.js'
+import { isRestricted, meter, type Ctx } from '../context.js'
 import { fail, overloaded, type AppEnv } from '../http.js'
 import { secretsEqual } from '../origin.js'
 import { BlobError } from '../blob.js'
@@ -79,8 +79,8 @@ export function mountImg(app: Hono<AppEnv>, ctx: Ctx): void {
     const warm = c.req.header(WARM_HEADER)
     const isWarm = !!deps.warmSecret && !!warm && secretsEqual(warm, deps.warmSecret)
     if (!isWarm) {
-      await deps.usage.addService(did, 'transform')
-      await deps.usage.addService(did, 'bytes_delivered', bytes.byteLength)
+      await meter(logger, 'transform', deps.usage.addService(did, 'transform'))
+      await meter(logger, 'bytes_delivered', deps.usage.addService(did, 'bytes_delivered', bytes.byteLength))
     }
     return c.body(bytes as Uint8Array<ArrayBuffer>, 200, {
       'content-type': `image/${format}`,

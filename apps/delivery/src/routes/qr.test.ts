@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { emailHash, qrSvg } from '@blueyvatar/core'
 import { PUBLIC_VISIBILITY } from '../store.js'
 import { DID, setup } from '../test/harness.js'
@@ -11,6 +11,12 @@ describe('/qr', () => {
       const { app } = setup()
       expect((await app.request('/qr/alice.test.svg?fmt=bogus&q=999&d=nope&robohash=set9', { headers: biz })).status).toBe(200)
       expect((await app.request('/qr/alice.test.svg?ttl=5x', { headers: biz })).status).toBe(400)
+    })
+
+    it('still returns the code when metering fails', async () => {
+      const { app, usage } = setup()
+      vi.spyOn(usage, 'add').mockRejectedValue(new Error('metering down'))
+      expect((await app.request('/qr/alice.test.svg', { headers: biz })).status).toBe(200)
     })
 
     it('is available to everyone, with or without a key', async () => {

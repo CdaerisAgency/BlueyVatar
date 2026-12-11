@@ -44,12 +44,12 @@ export class EmailAlertSink implements AlertSink {
   async send(a: UsageAlert) {
     const did = await this.owner(a.licenseId)
     if (!did) {
-      console.warn(`usage alert: license ${a.licenseId} has no owner on file; logging instead`)
+      log.warn('usage alert has no owner on file; logging instead', { licenseId: a.licenseId })
       return this.fallback.send(a)
     }
     const r = await this.notifier.send(did, 'usage', usageNotice({ did, threshold: a.threshold, used: a.used, included: a.included, period: a.period, publicUrl: this.publicUrl }))
     if (r === 'no_address' || r === 'failed') {
-      console.warn(`usage alert: no email sent for license ${a.licenseId} (${r}); logging instead`)
+      log.warn('usage alert email not sent; logging instead', { licenseId: a.licenseId, reason: r })
       await this.fallback.send(a)
     }
   }

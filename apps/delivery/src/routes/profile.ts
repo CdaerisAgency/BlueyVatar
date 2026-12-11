@@ -7,7 +7,7 @@ import { profileHeader } from '@blueyvatar/core/profile-header'
 import { labelBlocksBlob, selfLabelHidesAccount } from '../label-block.js'
 import type { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { gateProfile, type Ctx } from '../context.js'
+import { gateProfile, meter, type Ctx } from '../context.js'
 import { fail, type AppEnv } from '../http.js'
 import type { Identity } from '../resolver.js'
 
@@ -60,13 +60,13 @@ export function mountProfile(app: Hono<AppEnv>, ctx: Ctx): void {
     if (!id) return fail(c, 400, 'invalid_identifier', 'Expected a hash, handle, or DID')
     if (identity === undefined) identity = await findIdentity(id)
     metrics.inc('delivery_resolutions_total', { route: 'profile', result: identity ? 'found' : 'miss' })
-    if (e.licenseId) await deps.usage.add(e.licenseId, 'profile_json')
+    if (e.licenseId) await meter(logger, 'profile_json', deps.usage.add(e.licenseId, 'profile_json'))
     const gate = await gateProfile(c, ctx, id, e, identity)
     if (!gate.ok) return gate.res
     identity = gate.identity
     const vis = gate.vis
     // Same condition as the profile_json meter, so the keyed-call count has one source of truth. Never blocks the response.
-    if (e.licenseId) await deps.usage.addProfileCall(identity.did).catch(() => undefined)
+    if (e.licenseId) await meter(logger, 'profile_call', deps.usage.addProfileCall(identity.did))
 
     let ownReadFailed = false
     let bskyReadFailed = false
@@ -88,7 +88,12 @@ export function mountProfile(app: Hono<AppEnv>, ctx: Ctx): void {
     // oldest verifications are kept. Hidden accounts stay in the list with hidden: true.
     const cap = entitlementsFor(e.tier, deps.settings.current()).maxVerifiedAccountsInJson
     const verified = await deps.index.verifiedAccounts(identity.did)
-    const atprotoApps = (await deps.resolver.repoApps?.(identity).catch(() => [])) ?? []
+    let appsReadFailed = false
+    const atprotoApps = (await deps.resolver.repoApps?.(identity).catch((err) => {
+      appsReadFailed = true
+      logger.warn('repo apps read failed; sending no-store', { did: identity.did, err })
+      return []
+    })) ?? []
     // Gallery images are a Plus user feature (spec section 11.2). They follow the avatar rules:
     // the rating filter is the avatar default (g), blocked images never come back, and URLs
     // are signed /img paths. The page shows at most GALLERY_MAX.
@@ -106,7 +111,7 @@ export function mountProfile(app: Hono<AppEnv>, ctx: Ctx): void {
       ? { url: signedPath(c, e, vis, identity.did, hdr.cid, 1500, 'webp', 85, true), width: 1500, height: 500, alt: hdr.alt, textColor: hdr.textColor }
       : null
     // Fail closed: without the record the hidden list is unknown, so nothing hideable goes out and the response is never cached.
-    c.header('cache-control', ownReadFailed ? 'no-store' : 'private, max-age=300')
+    c.header('cache-control', ownReadFailed || appsReadFailed ? 'no-store' : 'private, max-age=300')
     const full = {
       did: identity.did,
       handle: identity.handle,
