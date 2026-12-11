@@ -21,10 +21,6 @@ export function displayPrefix(key: string): string {
   return key.slice(0, 9)
 }
 
-export function keyKindOf(key: string): KeyKind | null {
-  return key.startsWith('sk_') ? 'secret' : key.startsWith('pk_') ? 'publishable' : null
-}
-
 export interface ActiveKey {
   hash: string
   kind: KeyKind

@@ -139,10 +139,6 @@ export async function listOffers(q: Q): Promise<Offer[]> {
   return rows.map((r) => toOffer(r, r.dids ?? []))
 }
 
-export async function getOffer(q: Q, id: number): Promise<Offer | null> {
-  return (await listOffers(q)).find((o) => o.id === id) ?? null
-}
-
 /** An offer is live when started, not over, and not ended early. */
 export const isLive = (o: Pick<Offer, 'startsAt' | 'endsAt' | 'endedAt'>, now: Date): boolean => !o.endedAt && o.startsAt <= now && now < o.endsAt
 

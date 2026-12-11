@@ -47,12 +47,3 @@ export function screenUpload(did: string, bytes: Uint8Array, mime: string): Prom
     did, bytes, mime,
   )
 }
-
-/** Counts per outcome and service in a window, for the daily digest. */
-export async function scanCounts(pool: NonNullable<ReturnType<typeof getPool>>, since: Date): Promise<{ outcome: string; service: string; n: number }[]> {
-  const { rows } = await pool.query<{ outcome: string; service: string; n: number }>(
-    'SELECT outcome, service, count(*)::int AS n FROM upload_scan_events WHERE created_at >= $1 GROUP BY outcome, service ORDER BY outcome, service',
-    [since],
-  )
-  return rows
-}
