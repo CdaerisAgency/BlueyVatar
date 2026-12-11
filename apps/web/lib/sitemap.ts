@@ -1,7 +1,7 @@
 /** Builds the sitemap documents from injected sources, so the exclusion rules are testable without Next or Postgres. */
 import { absoluteUrl, STATIC_PAGES } from './site'
 import { profileCanonical, SITEMAP_MAX_URLS, sitemapIndexXml, urlsetXml, type SitemapEntry } from './seo'
-import { bskyLabelCheck, checkLabels, countEligibleProfiles, eligibleProfiles, saveLabelChecks, storedLabelChecks, type LabelCheck, type SitemapProfile } from './sitemap-store'
+import { bskyLabelCheck, checkLabels, countEligibleProfiles, eligibleProfiles, saveLabelChecks, storedLabelChecks, type LabelCheck, type LabelCheckResult, type SitemapProfile } from './sitemap-store'
 import { getPool } from './pool'
 
 export interface SitemapSource {
@@ -10,7 +10,7 @@ export interface SitemapSource {
   /** Stored label results still within their TTL, by DID. */
   stored(dids: string[]): Promise<Map<string, boolean>>
   /** Saves fresh label results, so the next sitemap request reuses them. */
-  save(results: Map<string, boolean>): Promise<void>
+  save(results: Map<string, LabelCheckResult>): Promise<void>
   /** The live Bluesky check, for accounts with no stored result. */
   check: LabelCheck
 }
@@ -36,7 +36,7 @@ async function labelResults(src: SitemapSource, dids: string[]): Promise<Map<str
   const results = await src.stored(dids)
   const fresh = await checkLabels(dids.filter((did) => !results.has(did)), src.check)
   await src.save(fresh)
-  for (const [did, listed] of fresh) results.set(did, listed)
+  for (const [did, { listed }] of fresh) results.set(did, listed)
   return results
 }
 

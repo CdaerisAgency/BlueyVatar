@@ -120,7 +120,7 @@ describe('sitemap documents', () => {
     expect(xml).not.toContain('u2.test')
     const results = await checkLabels(['did:plc:1', 'did:plc:2', 'did:plc:3'], async (d) => d !== 'did:plc:2', 2)
     expect(results.size).toBe(3)
-    expect(results.get('did:plc:2')).toBe(false)
+    expect(results.get('did:plc:2')?.listed).toBe(false)
     expect((await checkLabels(['did:plc:1'], async () => true, 8, 0)).size).toBe(0)
   })
   it('shares one label lookup among concurrent checks of the same account', async () => {
@@ -135,7 +135,7 @@ describe('sitemap documents', () => {
     const xml = await rootSitemap(src, base)
     expect(xml).toContain('u1.test')
     expect(xml).not.toContain('u2.test')
-    expect(save).toHaveBeenCalledWith(new Map([['did:plc:2', false]]))
+    expect(save).toHaveBeenCalledWith(new Map([['did:plc:2', { listed: false, checkedAt: expect.any(Date) }]]))
   })
   it('switches to a sitemap index past the URL limit and pages the profiles', async () => {
     const rows = Array.from({ length: 7 }, (_, i) => profile(i))
@@ -193,11 +193,18 @@ describe.skipIf(!testDbUrl)('eligibleProfiles (Postgres)', () => {
 describe.skipIf(!testDbUrl)('sitemap label checks (Postgres)', () => {
   const pool = useSchema('label_checks', { migrations: ['0052_sitemap_label_checks'] })
   it('returns stored results only within their TTL and overwrites them on save', async () => {
-    await saveLabelChecks(pool, new Map([['did:plc:listed', true], ['did:plc:hidden', false], ['did:plc:old', true]]))
+    const at = new Date()
+    await saveLabelChecks(pool, new Map([['did:plc:listed', { listed: true, checkedAt: at }], ['did:plc:hidden', { listed: false, checkedAt: at }], ['did:plc:old', { listed: true, checkedAt: at }]]))
     await pool.query(`UPDATE sitemap_label_checks SET checked_at = now() - interval '11 minutes' WHERE did = 'did:plc:hidden'`)
     await pool.query(`UPDATE sitemap_label_checks SET checked_at = now() - interval '7 hours' WHERE did = 'did:plc:old'`)
     expect(await storedLabelChecks(pool, ['did:plc:listed', 'did:plc:hidden', 'did:plc:old', 'did:plc:none'])).toEqual(new Map([['did:plc:listed', true]]))
-    await saveLabelChecks(pool, new Map([['did:plc:listed', false]]))
+    await saveLabelChecks(pool, new Map([['did:plc:listed', { listed: false, checkedAt: new Date() }]]))
     expect(await storedLabelChecks(pool, ['did:plc:listed'])).toEqual(new Map([['did:plc:listed', false]]))
+  })
+  it('keeps a newer stored check when an older check is saved later', async () => {
+    const now = Date.now()
+    await saveLabelChecks(pool, new Map([['did:plc:race', { listed: false, checkedAt: new Date(now) }]]))
+    await saveLabelChecks(pool, new Map([['did:plc:race', { listed: true, checkedAt: new Date(now - 60_000) }]]))
+    expect(await storedLabelChecks(pool, ['did:plc:race'])).toEqual(new Map([['did:plc:race', false]]))
   })
 })
