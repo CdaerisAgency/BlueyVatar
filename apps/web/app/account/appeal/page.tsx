@@ -7,7 +7,7 @@ import { requireDid } from '../../../lib/auth'
 import { getPool } from '../../../lib/store'
 import { submitAppealAction } from './actions'
 
-export const metadata = { title: 'Appeal a decision' }
+export const metadata = { title: 'Appeal' }
 
 const LABEL = { takedown: 'Images removed', block_image: 'Image removed', suspend: 'Account suspended', warn: 'Warning', rating_change: 'Image rating changed' } as const
 

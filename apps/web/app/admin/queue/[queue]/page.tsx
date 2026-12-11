@@ -7,6 +7,13 @@ import { isQueue, listCases } from '../../../../lib/admin/review-queue'
 import { nextCaseAction } from '../../actions'
 import { AdminPage, fmt } from '../../AdminBits'
 
+/** The tab title is the queue's label, the same text as the h1. Unknown queues 404 in the page itself. */
+export async function generateMetadata({ params }: { params: Promise<{ queue: string }> }): Promise<{ title?: string }> {
+  const { queue } = await params
+  const label = QUEUES.find((q) => q.name === queue)?.label
+  return label ? { title: label } : {}
+}
+
 export default async function QueuePage({ params, searchParams }: { params: Promise<{ queue: string }>; searchParams: Promise<{ msg?: string }> }) {
   const { did, pool } = await requireAdmin()
   const { queue } = await params
