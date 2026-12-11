@@ -26,6 +26,11 @@ export interface ScheduleStore {
   /** Merge the given fields into the row, creating it when missing (a new row needs `timezone`). */
   patch(did: string, fields: SchedulePatch): Promise<ScheduleRow>
   /**
+   * Read-modify-write one row in a single step. `change` sees the stored row and returns the fields to set, or null to
+   * leave it alone. Resolves to null when the account has no calendar. Edits to different fields cannot overwrite each other.
+   */
+  update(did: string, change: (row: ScheduleRow) => SchedulePatch | null): Promise<ScheduleRow | null>
+  /**
    * Claims a due row: when next_change_at is set and not after `now`, moves it to `until` and returns true.
    * Two overlapping ticks for one account cannot both get true.
    */
@@ -50,6 +55,15 @@ export function memoryScheduleStore(): ScheduleStore & { rows: Map<string, Sched
     async patch(did, fields) {
       const base = rows.get(did) ?? blank(did, fields.timezone ?? '')
       const next = { ...base, ...fields, did }
+      rows.set(did, next)
+      return copy(next)
+    },
+    async update(did, change) {
+      const r = rows.get(did)
+      if (!r) return null
+      const fields = change(copy(r))
+      if (!fields) return copy(r)
+      const next = { ...r, ...fields, did }
       rows.set(did, next)
       return copy(next)
     },
@@ -88,21 +102,43 @@ const fromDb = (r: DbRow): ScheduleRow => ({
   lastError: (r.last_error as string | null) ?? null,
 })
 
-export function pgScheduleStore(pool: Pick<pg.Pool, 'query'>): ScheduleStore {
+type Exec = (sql: string, params: unknown[]) => Promise<unknown>
+
+export function pgScheduleStore(pool: Pick<pg.Pool, 'query' | 'connect'>): ScheduleStore {
+  async function upsert(exec: Exec, did: string, fields: SchedulePatch): Promise<void> {
+    const keys = (Object.keys(fields) as (keyof typeof COLUMNS)[]).filter((k) => k in COLUMNS)
+    const cols = keys.map((k) => COLUMNS[k])
+    const vals = keys.map((k) => (k === 'schedule' || k === 'holidays' ? JSON.stringify(fields[k]) : (fields[k] ?? null)))
+    const insert = ['did', ...cols].join(', ')
+    const marks = ['$1', ...cols.map((c, i) => (c === 'schedule' || c === 'holidays' ? `$${i + 2}::jsonb` : `$${i + 2}`))].join(', ')
+    const set = [...cols.map((c) => `${c} = EXCLUDED.${c}`), 'updated_at = now()'].join(', ')
+    await exec(`INSERT INTO avatar_schedule (${insert}) VALUES (${marks}) ON CONFLICT (did) DO UPDATE SET ${set}`, [did, ...vals])
+  }
   const store: ScheduleStore = {
     async get(did) {
       const { rows } = await pool.query(SELECT, [did])
       return rows[0] ? fromDb(rows[0]) : null
     },
     async patch(did, fields) {
-      const keys = (Object.keys(fields) as (keyof typeof COLUMNS)[]).filter((k) => k in COLUMNS)
-      const cols = keys.map((k) => COLUMNS[k])
-      const vals = keys.map((k) => (k === 'schedule' || k === 'holidays' ? JSON.stringify(fields[k]) : (fields[k] ?? null)))
-      const insert = ['did', ...cols].join(', ')
-      const marks = ['$1', ...cols.map((c, i) => (c === 'schedule' || c === 'holidays' ? `$${i + 2}::jsonb` : `$${i + 2}`))].join(', ')
-      const set = [...cols.map((c) => `${c} = EXCLUDED.${c}`), 'updated_at = now()'].join(', ')
-      await pool.query(`INSERT INTO avatar_schedule (${insert}) VALUES (${marks}) ON CONFLICT (did) DO UPDATE SET ${set}`, [did, ...vals])
+      await upsert((sql, params) => pool.query(sql, params), did, fields)
       return (await store.get(did))!
+    },
+    async update(did, change) {
+      const client = await pool.connect()
+      try {
+        await client.query('BEGIN')
+        const { rows } = await client.query(`${SELECT} FOR UPDATE`, [did])
+        const current = rows[0] ? fromDb(rows[0]) : null
+        const fields = current && change(current)
+        if (fields) await upsert((sql, params) => client.query(sql, params), did, fields)
+        await client.query('COMMIT')
+        return fields ? (await store.get(did))! : current
+      } catch (err) {
+        await client.query('ROLLBACK')
+        throw err
+      } finally {
+        client.release()
+      }
     },
     async lease(did, now, until) {
       const r = await pool.query('UPDATE avatar_schedule SET next_change_at = $3, updated_at = now() WHERE did = $1 AND next_change_at IS NOT NULL AND next_change_at <= $2', [did, now, until])

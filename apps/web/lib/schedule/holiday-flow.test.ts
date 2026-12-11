@@ -71,6 +71,15 @@ describe('holiday editing', () => {
     expect((await setHolidayPick(s.deps, DID, { ...pick, id: 'not-a-holiday' })).ok).toBe(false)
     expect((await s.store.get(DID))!.nextChangeAt).toEqual(s.deps.now())
   })
+  it('two picks saved at once both stay', async () => {
+    const s = setup()
+    await ready(s)
+    const a = { id: 'thanksgiving-day', image: 'turkey', daysBefore: 2, daysAfter: 1 }
+    const b = { id: 'christmas-eve', image: 'flag', daysBefore: 1, daysAfter: 0 }
+    const results = await Promise.all([setHolidayPick(s.deps, DID, a), setHolidayPick(s.deps, DID, b)])
+    expect(results.map((r) => r.ok)).toEqual([true, true])
+    expect((await s.store.get(DID))!.holidays.picks.map((p) => p.id).sort()).toEqual(['christmas-eve', 'thanksgiving-day'])
+  })
   it('refuses a pick while no default avatar exists', async () => {
     const s = setup({ images: [img('turkey'), img('flag')] })
     await ready(s)

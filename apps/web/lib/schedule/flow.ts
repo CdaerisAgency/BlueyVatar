@@ -64,8 +64,8 @@ export async function saveTimezone(deps: ScheduleDeps, did: string, timezone: st
   return done('Time zone saved.')
 }
 
-async function save(deps: ScheduleDeps, did: string, row: ScheduleRow, schedule: Schedule): Promise<void> {
-  await deps.store.patch(did, { schedule: parseSchedule(schedule), nextChangeAt: deps.now(), timezone: row.timezone })
+async function save(deps: ScheduleDeps, did: string, change: (cur: ScheduleRow) => Schedule): Promise<void> {
+  await deps.store.update(did, (cur) => ({ schedule: parseSchedule(change(cur)), nextChangeAt: deps.now() }))
 }
 
 /** Add or replace the image for one local date. Today or later, an original image of the account. */
@@ -79,15 +79,14 @@ export async function setDateEntry(deps: ScheduleDeps, did: string, input: { dat
   if (input.date < localDate(deps.now(), row.timezone)) return fail('Choose today or a later date.')
   const { ok } = await originals(deps)
   if (!ok.has(input.image)) return fail('Choose one of your original images.')
-  const dates = row.schedule.dates.filter((d) => d.date !== input.date).concat(parsed.dates)
-  await save(deps, did, row, { dates, weekly: row.schedule.weekly })
+  await save(deps, did, (cur) => ({ dates: cur.schedule.dates.filter((d) => d.date !== input.date).concat(parsed.dates), weekly: cur.schedule.weekly }))
   return done('Day saved.')
 }
 
 export async function removeDateEntry(deps: ScheduleDeps, did: string, date: string): Promise<Result> {
   const row = await deps.store.get(did)
   if (!row) return done('That day was already removed.')
-  await save(deps, did, row, { dates: row.schedule.dates.filter((d) => d.date !== date), weekly: row.schedule.weekly })
+  await save(deps, did, (cur) => ({ dates: cur.schedule.dates.filter((d) => d.date !== date), weekly: cur.schedule.weekly }))
   return done('Day removed.')
 }
 
@@ -105,7 +104,7 @@ export async function setWeekly(deps: ScheduleDeps, did: string, images: Record<
     if (!ok.has(image)) return fail('Choose one of your original images.')
     weekly.push({ weekday: w as Weekday, image })
   }
-  await save(deps, did, row, { dates: row.schedule.dates, weekly })
+  await save(deps, did, (cur) => ({ dates: cur.schedule.dates, weekly }))
   return done('Weekly days saved.')
 }
 
@@ -114,14 +113,14 @@ export async function setWeekly(deps: ScheduleDeps, did: string, images: Record<
  * default. Safe to call for an account with no calendar.
  */
 export async function stripImage(store: ScheduleStore, did: string, rkey: string, now: Date = new Date()): Promise<void> {
-  const row = await store.get(did)
-  if (!row) return
-  const dates = row.schedule.dates.filter((d) => d.image !== rkey)
-  const weekly = row.schedule.weekly.filter((w) => w.image !== rkey)
-  const picks = row.holidays.picks.filter((p) => p.image !== rkey)
-  const changed = dates.length !== row.schedule.dates.length || weekly.length !== row.schedule.weekly.length || picks.length !== row.holidays.picks.length
-  if (!changed && row.appliedImage !== rkey && row.appliedDefault !== rkey) return
-  await store.patch(did, { schedule: { dates, weekly }, holidays: { ...row.holidays, picks }, nextChangeAt: now })
+  await store.update(did, (cur) => {
+    const dates = cur.schedule.dates.filter((d) => d.image !== rkey)
+    const weekly = cur.schedule.weekly.filter((w) => w.image !== rkey)
+    const picks = cur.holidays.picks.filter((p) => p.image !== rkey)
+    const changed = dates.length !== cur.schedule.dates.length || weekly.length !== cur.schedule.weekly.length || picks.length !== cur.holidays.picks.length
+    if (!changed && cur.appliedImage !== rkey && cur.appliedDefault !== rkey) return null
+    return { schedule: { dates, weekly }, holidays: { ...cur.holidays, picks }, nextChangeAt: now }
+  })
 }
 
 /** The next time the switch needs to look, or null when no change is coming. */
