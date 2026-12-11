@@ -1,11 +1,11 @@
 import type { Hono } from 'hono'
 import type { Ctx } from '../context.js'
 import { errorBody } from '../errors.js'
-import { fail } from '../http.js'
+import { fail, type AppEnv } from '../http.js'
 import { secretsEqual } from '../origin.js'
 import { openApiDocument } from '../openapi.js'
 
-export function mountService(app: Hono, ctx: Ctx): void {
+export function mountService(app: Hono<AppEnv>, ctx: Ctx): void {
   const { deps, logger, metrics } = ctx
 
   // Liveness: the process answers. Readiness: Postgres answers within the time budget.
@@ -27,8 +27,8 @@ export function mountService(app: Hono, ctx: Ctx): void {
         ])
       } catch (err) {
         metrics.inc('delivery_readyz_failures_total')
-        logger.error('readiness check failed', { requestId: c.get('requestId' as never), err })
-        return c.json(errorBody('not_ready', 'Dependency check failed', c.get('requestId' as never) as string | undefined), 503)
+        logger.error('readiness check failed', { requestId: c.get('requestId'), err })
+        return c.json(errorBody('not_ready', 'Dependency check failed', c.get('requestId')), 503)
       } finally {
         clearTimeout(timer)
       }
