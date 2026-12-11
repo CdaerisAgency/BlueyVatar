@@ -2,6 +2,7 @@ import type { ClaimRecord, OAuthProvider } from './claims'
 import type { MastodonApp } from './mastodon-oauth'
 import { singleton } from './pool'
 import { inTx } from './tx'
+import { decryptJson, encryptJson } from './token-crypto'
 
 export type AttestationRow = {
   uri: string
@@ -141,13 +142,16 @@ export function pgClaimStore(pool: import('pg').Pool): ClaimStore {
     async mastodonApp(instance) {
       const r = await pool.query('SELECT client_id, client_secret, redirect_uri FROM mastodon_apps WHERE instance = $1', [instance])
       const x = r.rows[0]
-      return x ? { instance, clientId: x.client_id, clientSecret: x.client_secret, redirectUri: x.redirect_uri } : null
+      if (!x) return null
+      // Rows written before the secret was encrypted hold it in the clear.
+      const clientSecret = x.client_secret.startsWith('v1:') ? decryptJson<string>(x.client_secret) : x.client_secret
+      return { instance, clientId: x.client_id, clientSecret, redirectUri: x.redirect_uri }
     },
     async putMastodonApp(app) {
       await pool.query(
         `INSERT INTO mastodon_apps (instance, client_id, client_secret, redirect_uri) VALUES ($1, $2, $3, $4)
          ON CONFLICT (instance) DO UPDATE SET client_id = EXCLUDED.client_id, client_secret = EXCLUDED.client_secret, redirect_uri = EXCLUDED.redirect_uri`,
-        [app.instance, app.clientId, app.clientSecret, app.redirectUri],
+        [app.instance, app.clientId, encryptJson(app.clientSecret), app.redirectUri],
       )
     },
     async putState(p) {
