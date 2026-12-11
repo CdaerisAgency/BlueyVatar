@@ -13,7 +13,7 @@
     "test": "node tools/check-test-db.mjs && pnpm -r test",
     "changelog:fold": "node tools/changelog/fold.mjs",
     "tap:live": "bash tools/tap-live.sh",
-    "tap:live:local": "bash tools/tap-live-local.sh",
+    "tap:live:local": "bash tools/tap-live.sh --local",
     "smoke": "node --experimental-strip-types tools/smoke/smoke.ts",
     "e2e": "pnpm --filter @blueyvatar/web e2e",
     "db:migrate": "pnpm --filter @blueyvatar/migrate migrate",
