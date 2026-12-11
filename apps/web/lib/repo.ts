@@ -136,7 +136,7 @@ export const rkeyOf = (uri: string): string => uri.slice(uri.lastIndexOf('/') + 
 async function listImageRecords(session: OAuthSession): Promise<StoredImage[]> {
   const out: StoredImage[] = []
   let cursor: string | undefined
-  for (let page = 0; page < 5; page++) {
+  for (;;) {
     const r = await xrpc<{ cursor?: string; records: { uri: string; cid: string; value: ImageRecord }[] }>(session, 'GET', 'com.atproto.repo.listRecords', {
       params: { repo: session.did, collection: IMAGE_COLLECTION, limit: '100', ...(cursor ? { cursor } : {}) },
     })

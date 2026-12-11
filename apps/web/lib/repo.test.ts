@@ -15,7 +15,7 @@ vi.mock('./obs', () => ({ log: { warn: (...a: unknown[]) => warn(...a), info: vi
 
 import { COPY } from './copy'
 import { OAuthLockUnavailableError } from './oauth-lock'
-import { RepoError, SessionExpiredError, repoSession, xrpc } from './repo'
+import { RepoError, SessionExpiredError, listImages, repoSession, xrpc } from './repo'
 
 describe('repoSession', () => {
   beforeEach(() => {
@@ -106,5 +106,19 @@ describe('repoSession', () => {
     const again = await xrpc(session as never, 'GET', 'com.atproto.repo.listRecords').catch((e: unknown) => e)
     expect((again as Error).message).toBe(COPY.session.busy)
     expect(session.fetchHandler).toHaveBeenCalledTimes(1)
+  })
+
+  it('lists every page of the image collection, not just the first five', async () => {
+    const pages = 7
+    const session = {
+      did: 'did:plc:x',
+      fetchHandler: vi.fn(async (url: string) => {
+        const page = Number(new URL(url, 'https://pds.test').searchParams.get('cursor') ?? 0)
+        const next = page + 1 < pages ? { cursor: String(page + 1) } : {}
+        return Response.json({ ...next, records: [{ uri: `at://did:plc:x/app.bsky.actor.profile/r${page}`, cid: `c${page}`, value: {} }] })
+      }),
+    }
+    const images = await listImages(session as never)
+    expect(images.map((i) => i.rkey)).toEqual(Array.from({ length: pages }, (_, i) => `r${i}`))
   })
 })
