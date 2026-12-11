@@ -86,6 +86,9 @@ void probe()
 setInterval(() => void probe(), probeEvery * 1000).unref()
 startHealthServer({ health, metrics, port: Number(process.env.HEALTH_PORT ?? 8080) })
 
+/** Handler errors that `tracked` has already logged and sent to Sentry, so the channel callback does not report them again. */
+const reported = new WeakSet<Error>()
+
 /** Runs one Tap event handler with readiness bookkeeping, metrics, and error reporting. */
 async function tracked(type: 'identity' | 'record', id: number, run: () => Promise<void>): Promise<void> {
   try {
@@ -97,11 +100,14 @@ async function tracked(type: 'identity' | 'record', id: number, run: () => Promi
     metrics.inc('indexer_events_total', { type, result: 'error' })
     log.error('event handling failed', { type, eventId: id, err })
     errors.captureException(err, { tags: { task: 'tap_event', event_type: type } })
+    if (err instanceof Error) reported.add(err)
     throw err
   }
 }
 
 const indexer = createIndexer(db, (err) => {
+  // The channel wraps a handler failure in its own Error; `cause` is the handler's error, already reported.
+  if (err.cause instanceof Error && reported.has(err.cause)) return
   log.error('tap error', { err })
   errors.captureException(err, { tags: { task: 'tap_channel' } })
 }, tracked)
