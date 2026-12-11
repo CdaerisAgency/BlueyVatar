@@ -136,4 +136,37 @@ describe('indexer handlers', () => {
     await handleRecord({ did: 'did:plc:a', collection: 'com.blueyvatar.profile', rkey: 'self', action: 'create', record: { displayName: 'a\u0000b', ['x\u0000y']: 1 } }, db)
     expect(db.upsertProfile).toHaveBeenLastCalledWith('did:plc:a', { displayName: 'ab', xy: 1 })
   })
+  it('writes nothing for a link record without a string url or a CID', async () => {
+    const db = fakeDb()
+    await handleRecord({ did: 'did:plc:a', collection: 'app.bsky.actor.link', rkey: 'l1', cid: 'bafylink', action: 'create', record: { url: 42, createdAt: '2026-11-03T00:00:00Z' } }, db)
+    await handleRecord({ did: 'did:plc:a', collection: 'app.bsky.actor.link', rkey: 'l2', action: 'create', record: { url: 'https://a.test/', createdAt: '2026-11-03T00:00:00Z' } }, db)
+    expect(db.upsertProfileLink).not.toHaveBeenCalled()
+  })
+  it('keeps a link with a non-string title and no createdAt, with a null title and a valid timestamp', async () => {
+    const db = fakeDb()
+    await handleRecord({ did: 'did:plc:a', collection: 'app.bsky.actor.link', rkey: 'l3', cid: 'bafylink3', action: 'create', record: { url: 'https://a.test/', title: 7 } }, db)
+    const row = (db.upsertProfileLink as ReturnType<typeof vi.fn>).mock.calls.at(-1)![0]
+    expect(row.title).toBeNull()
+    expect(Number.isNaN(Date.parse(row.createdAt))).toBe(false)
+  })
+  it('deletes the profile and claim when an update arrives with no record body', async () => {
+    const db = fakeDb()
+    await handleRecord({ did: 'did:plc:a', collection: 'com.blueyvatar.profile', rkey: 'self', action: 'update' }, db)
+    await handleRecord({ did: 'did:plc:a', collection: 'com.blueyvatar.claim', rkey: 'c1', action: 'update' }, db)
+    expect(db.upsertProfile).not.toHaveBeenCalled()
+    expect(db.upsertClaim).not.toHaveBeenCalled()
+    expect(db.deleteProfile).toHaveBeenCalledWith('did:plc:a')
+    expect(db.deleteClaim).toHaveBeenCalledWith('did:plc:a', 'c1')
+  })
+  it('stores a gallery image with a non-string caption as no caption and a non-integer sort as no sort', async () => {
+    const db = fakeDb()
+    const image = { $type: 'blob', ref: { $link: 'bafyodd' }, mimeType: 'image/png', size: 100 }
+    await handleRecord({ did: 'did:plc:a', collection: 'com.blueyvatar.image', rkey: 'odd', action: 'create', record: { image, purpose: 'gallery', caption: 42, sort: '3', createdAt: '2026-11-03T00:00:00Z' } }, db)
+    expect(db.upsertImage).toHaveBeenLastCalledWith(expect.objectContaining({ caption: null, sort: null }))
+  })
+  it('ignores collections the indexer does not read', async () => {
+    const db = fakeDb()
+    await handleRecord({ did: 'did:plc:a', collection: 'com.example.other', rkey: 'x', action: 'create', record: { createdAt: '2026-11-03T00:00:00Z' } }, db)
+    for (const fn of Object.values(db)) expect(fn).not.toHaveBeenCalled()
+  })
 })

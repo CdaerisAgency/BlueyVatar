@@ -27,6 +27,56 @@ export function createIndexer(db: IndexWrites, onError: (err: Error) => void, tr
   return indexer
 }
 
+/** What `createTracker` needs from the process. */
+export interface TrackerDeps {
+  health: { markEvent(id: number): void; markFailure(): void }
+  metrics: { inc(name: string, labels: Record<string, string>): void }
+  log: { warn(msg: string, fields: Record<string, unknown>): void; error(msg: string, fields: Record<string, unknown>): void }
+  errors: { captureException(err: unknown, context: { tags: Record<string, string> }): void }
+}
+
+/** A Postgres data error (SQLSTATE class 22, such as a value the column cannot hold): retrying the same event cannot succeed. */
+function isPgDataError(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code
+  return typeof code === 'string' && code.startsWith('22')
+}
+
+/**
+ * Builds the per-event `track` wrapper (readiness, metrics, error reporting) and the channel error callback.
+ * Both share one set of reported errors, so a handler failure is logged and sent to Sentry once.
+ */
+export function createTracker(d: TrackerDeps): { track: TrackEvent; onChannelError: (err: Error) => void } {
+  const reported = new WeakSet<Error>()
+  const track: TrackEvent = async (type, id, run) => {
+    try {
+      await run()
+      d.health.markEvent(id)
+      d.metrics.inc('indexer_events_total', { type, result: 'ok' })
+    } catch (err) {
+      if (isPgDataError(err)) {
+        // Acked and dropped so one bad record cannot stall the channel. The warning carries the error for review.
+        d.health.markEvent(id)
+        d.metrics.inc('indexer_events_total', { type, result: 'dropped' })
+        d.log.warn('event dropped: Postgres rejected its data', { type, eventId: id, err })
+        return
+      }
+      d.health.markFailure()
+      d.metrics.inc('indexer_events_total', { type, result: 'error' })
+      d.log.error('event handling failed', { type, eventId: id, err })
+      d.errors.captureException(err, { tags: { task: 'tap_event', event_type: type } })
+      if (err instanceof Error) reported.add(err)
+      throw err
+    }
+  }
+  const onChannelError = (err: Error) => {
+    // The channel wraps a handler failure in its own Error; `cause` is the handler's error, already reported.
+    if (err.cause instanceof Error && reported.has(err.cause)) return
+    d.log.error('tap error', { err })
+    d.errors.captureException(err, { tags: { task: 'tap_channel' } })
+  }
+  return { track, onChannelError }
+}
+
 /** What `superviseChannel` needs from the process around it. */
 interface ChannelSupervision {
   /** True once the process has asked the channel to stop (SIGTERM). */

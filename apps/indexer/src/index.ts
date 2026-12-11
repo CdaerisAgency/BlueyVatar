@@ -16,7 +16,7 @@ import { PgIndexWrites } from './pg-writes.js'
 import { reverifyJob } from './reverify-wiring.js'
 import { IndexerHealth, probeTap, startHealthServer } from './health.js'
 import { errors, log, metrics } from './obs.js'
-import { createIndexer, superviseChannel } from './wiring.js'
+import { createIndexer, createTracker, superviseChannel } from './wiring.js'
 import { PgLabelStore, labelerDidsFromEnv, runLabeler } from './labels.js'
 import { wsLabelSource } from './label-stream.js'
 import { posInt } from './env.js'
@@ -95,44 +95,8 @@ void probe()
 setInterval(() => void probe(), probeEvery * 1000).unref()
 startHealthServer({ health, metrics, port: posInt(process.env.HEALTH_PORT, 8080) })
 
-/** Handler errors that `tracked` has already logged and sent to Sentry, so the channel callback does not report them again. */
-const reported = new WeakSet<Error>()
-
-/** A Postgres data error (SQLSTATE class 22, such as a value the column cannot hold): retrying the same event cannot succeed. */
-function isPgDataError(err: unknown): boolean {
-  const code = (err as { code?: unknown } | null)?.code
-  return typeof code === 'string' && code.startsWith('22')
-}
-
-/** Runs one Tap event handler with readiness bookkeeping, metrics, and error reporting. */
-async function tracked(type: 'identity' | 'record', id: number, run: () => Promise<void>): Promise<void> {
-  try {
-    await run()
-    health.markEvent(id)
-    metrics.inc('indexer_events_total', { type, result: 'ok' })
-  } catch (err) {
-    if (isPgDataError(err)) {
-      // Acked and dropped so one bad record cannot stall the channel. The warning carries the error for review.
-      health.markEvent(id)
-      metrics.inc('indexer_events_total', { type, result: 'dropped' })
-      log.warn('event dropped: Postgres rejected its data', { type, eventId: id, err })
-      return
-    }
-    health.markFailure()
-    metrics.inc('indexer_events_total', { type, result: 'error' })
-    log.error('event handling failed', { type, eventId: id, err })
-    errors.captureException(err, { tags: { task: 'tap_event', event_type: type } })
-    if (err instanceof Error) reported.add(err)
-    throw err
-  }
-}
-
-const indexer = createIndexer(db, (err) => {
-  // The channel wraps a handler failure in its own Error; `cause` is the handler's error, already reported.
-  if (err.cause instanceof Error && reported.has(err.cause)) return
-  log.error('tap error', { err })
-  errors.captureException(err, { tags: { task: 'tap_channel' } })
-}, tracked)
+const tracker = createTracker({ health, metrics, log, errors })
+const indexer = createIndexer(db, tracker.onChannelError, tracker.track)
 
 const channel = tap.channel(indexer)
 // A stop requested here (SIGTERM) exits 0. Any other end of the channel exits 1; see superviseChannel.

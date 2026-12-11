@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { blockDid, blockImage, unblockImage } from './ops-block.js'
 
 const url = process.env.TEST_DATABASE_URL
@@ -23,6 +23,9 @@ describe.skipIf(!url)('operator block and unblock', () => {
     await pool.query(sql('0012_reports.sql'))
     await pool.query(sql('0021_admin.sql'))
   })
+  beforeEach(async () => {
+    await pool.query('TRUNCATE blocked_images, admin_actions, images, reports CASCADE')
+  })
   afterAll(async () => {
     await pool?.query(`DROP SCHEMA ${schema} CASCADE`)
     await pool?.end()
@@ -37,11 +40,17 @@ describe.skipIf(!url)('operator block and unblock', () => {
   })
 
   it('audits block and unblock', async () => {
+    await blockImage(pool, vi.fn(async () => true), DID, 'bafyone', 'abuse report', 'ops')
+    await unblockImage(pool, vi.fn(async () => true), DID, 'bafyone', 'ops')
     const log = await pool.query('SELECT actor, action, target_cid FROM admin_actions WHERE target_did = $1 ORDER BY id', [DID])
-    expect(log.rows).toEqual([{ actor: 'ops', action: 'block_image', target_cid: 'bafyone' }])
+    expect(log.rows).toEqual([
+      { actor: 'ops', action: 'block_image', target_cid: 'bafyone' },
+      { actor: 'ops', action: 'unblock_image', target_cid: 'bafyone' },
+    ])
   })
 
   it('unblocks and purges, and reports when nothing was blocked', async () => {
+    await blockImage(pool, vi.fn(async () => true), DID, 'bafyone', 'abuse report', 'ops')
     const purge = vi.fn(async () => true)
     expect(await unblockImage(pool, purge, DID, 'bafyone', 'ops')).toBe(true)
     expect((await pool.query("SELECT 1 FROM admin_actions WHERE action = 'unblock_image' AND actor = 'ops'")).rowCount).toBe(1)

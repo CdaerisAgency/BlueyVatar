@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { handleRecord } from './handlers.js'
@@ -6,8 +6,9 @@ import { PgIndexWrites } from './pg-writes.js'
 
 // Runs against a real Postgres when TEST_DATABASE_URL is set; each run uses a throwaway schema.
 const url = process.env.TEST_DATABASE_URL
-const migration = readFileSync(new URL('../../../db/migrations/0001_init.sql', import.meta.url), 'utf8')
-const migrations = ['0002_web_auth', '0006_email_md5', '0010_email_ownership', '0013_notice_emails', '0014_gallery', '0012_reports', '0019_notification_prefs', '0021_admin', '0028_appeals', '0029_image_crop', '0031_review_portal'].map((n) => readFileSync(new URL(`../../../db/migrations/${n}.sql`, import.meta.url), 'utf8'))
+const migrationsDir = new URL('../../../db/migrations/', import.meta.url)
+// Every migration, in file-name order, so the schema matches production and new migrations are covered automatically.
+const migrations = readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort().map((f) => readFileSync(new URL(f, migrationsDir), 'utf8'))
 const schema = `t_indexer_${process.pid}_${Date.now()}`
 const DID = 'did:plc:alice'
 
@@ -20,9 +21,7 @@ describe.skipIf(!url)('postgres index writes', () => {
     await admin.query(`CREATE SCHEMA ${schema}`)
     await admin.end()
     pool = new pg.Pool({ connectionString: url, options: `-c search_path=${schema}` })
-    await pool.query(migration)
     for (const m of migrations) await pool.query(m)
-    await pool.query(readFileSync(new URL('../../../db/migrations/0009_profile_links.sql', import.meta.url), 'utf8'))
   })
 
   afterAll(async () => {
