@@ -11,13 +11,10 @@ import { pgOverLimitAsset } from './over-limit-asset.js'
 import { errors, log, metrics, resolverLog } from './obs.js'
 import { originLockWarning } from './origin.js'
 import { MemoryLicenseStore, MemoryRateLimiter, type LicenseStore, type RateLimiter } from './licenses.js'
-import { scheduleLogRetention } from './log-retention.js'
-import { scheduleRateWindowCleanup } from './rate-cleanup.js'
 import { createPool, PgAlertLedger, pgLicenseOwner, PgIndexStore, PgLicenseStore, PgRateLimiter, PgUsageMeter } from './pg-store.js'
 import { BatchedRateLimiter, BatchedUsageMeter } from './batch.js'
 import { limitedResizer, resizeLimitsFromEnv, sandboxedResizer } from './resize.js'
 import { AtprotoResolver } from './resolver.js'
-import { assertFixtureResolverAllowed, selectResolver } from './fixture-resolver.js'
 import { MemoryIndexStore, type IndexStore } from './store.js'
 import { MemoryUsageMeter, type UsageMeter } from './usage.js'
 
@@ -51,10 +48,7 @@ function stores(): Stores {
   return { pool, index: new PgIndexStore(pool), licenses: new PgLicenseStore(pool), limiter, usage, ledger: new PgAlertLedger(pool) }
 }
 
-// Load-test fixture resolver (issue #149): refuse to start before anything else when it is set outside staging.
-assertFixtureResolverAllowed(process.env)
 const { pool, index, licenses, limiter, usage, ledger } = stores()
-if (pool) { scheduleRateWindowCleanup(pool); scheduleLogRetention(pool) }
 // Usage alerts go to the owner's primary email when a database is configured; otherwise they are logged.
 const alertSink = pool
   ? new EmailAlertSink(new Notifier(emailSender(), pgNoticeDirectory(pool)), pgLicenseOwner(pool), process.env.PUBLIC_URL ?? 'https://blueyvatar.com')
@@ -75,14 +69,17 @@ const settings = new SettingsCache(pool ? pgSettingRows(pool) : null, {
   onRejected: (keys) => log.warn('settings rows rejected; defaults kept', { keys }),
 })
 await settings.start()
+// Load-test fixture resolver (issue #149). A static import would evaluate the module on every production start, so it is
+// imported only when LOADTEST_FIXTURE_RESOLVER is "1", the rule fixtureResolverRequested uses; selectResolver runs the startup guard.
+const realResolver = () => new AtprotoResolver({ index, adapters: DEFAULT_ADAPTERS, log: (m, meta) => resolverLog(m, meta) })
+const resolver = process.env.LOADTEST_FIXTURE_RESOLVER === '1'
+  ? (await import('./fixture-resolver.js')).selectResolver(process.env, { real: realResolver, index, pool, warn: (msg) => log.warn(msg) })
+  : realResolver()
 const app = createApp({
   settings,
   overLimitAsset: pool ? pgOverLimitAsset(pool) : { get: async () => null },
   index,
-  resolver: selectResolver(process.env, {
-    real: () => new AtprotoResolver({ index, adapters: DEFAULT_ADAPTERS, log: (m, meta) => resolverLog(m, meta) }),
-    index, pool, warn: (msg) => log.warn(msg),
-  }),
+  resolver,
   licenses,
   limiter,
   usage,

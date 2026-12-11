@@ -6,6 +6,8 @@ import { screenshotPurgeJob } from './bug-report-retention.js'
 import { moderationDigestJob } from './moderation-digest.js'
 import { keyExpiryReminderJob } from './key-expiry-reminder.js'
 import { effectsSwitch, scheduleSwitch } from './switches.js'
+import { logRetentionJob } from './log-retention.js'
+import { rateCleanupJob } from './rate-cleanup.js'
 import { effectOffersJob } from './effect-offers.js'
 import { startJobs, type JobFactory } from './jobs/schedule.js'
 import { purgerFromEnv } from './cloudflare.js'
@@ -45,6 +47,8 @@ const jobs: JobFactory[] = [
   scheduleSwitch.job,
   effectOffersJob,
   (pool) => warmNextLookJob(pool, process.env, warm),
+  logRetentionJob,
+  rateCleanupJob,
 ]
 
 // Postgres when DATABASE_URL is set (schema in db/migrations); console logging for local dev.

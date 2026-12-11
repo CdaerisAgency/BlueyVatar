@@ -1,4 +1,6 @@
 import type pg from 'pg'
+import { persistedJob } from './jobs/persisted-job.js'
+import type { JobFactory } from './jobs/schedule.js'
 
 /** Published retention window. The owner decision is 90 days, so a larger configured value is clamped to it. */
 export const MAX_RETENTION_DAYS = 90
@@ -20,7 +22,7 @@ export function retentionConfig(env: Record<string, string | undefined> = proces
   return { days, maxBytes: Math.floor(gb * 1024 ** 3) }
 }
 
-export interface RetentionResult { expiredIpHashes: number; expiredViewDays: number; trimmedIpHashes: number; trimmedViewDays: number }
+export type RetentionResult = { expiredIpHashes: number; expiredViewDays: number; trimmedIpHashes: number; trimmedViewDays: number }
 
 const BATCH = 1000
 
@@ -59,14 +61,13 @@ export async function enforceLogRetention(pool: pg.Pool, cfg: RetentionConfig = 
   return out
 }
 
-/** Runs the purge shortly after start and then daily. Failures are logged and retried on the next tick. */
-export function scheduleLogRetention(pool: pg.Pool, everyMs = 86_400_000, cfg: RetentionConfig = retentionConfig()): NodeJS.Timeout {
-  const run = () => enforceLogRetention(pool, cfg).then(
-    (r) => { if (r.expiredIpHashes + r.expiredViewDays + r.trimmedIpHashes + r.trimmedViewDays > 0) console.info('log retention purge', r) },
-    (err) => console.error('log retention purge failed', err),
-  )
-  setTimeout(run, 60_000).unref()
-  const timer = setInterval(run, everyMs)
-  timer.unref()
-  return timer
+/** Purges once a day. Failures are logged and retried at the next hourly check. */
+export const logRetentionJob: JobFactory = (pool) => {
+  const cfg = retentionConfig()
+  return persistedJob(pool, {
+    name: 'log_retention',
+    intervalMs: 24 * 60 * 60 * 1000,
+    run: () => enforceLogRetention(pool, cfg),
+    summarize: (r) => (r.expiredIpHashes + r.expiredViewDays + r.trimmedIpHashes + r.trimmedViewDays > 0) && r,
+  })
 }
