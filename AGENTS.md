@@ -5,6 +5,7 @@ Rules for AI agents and people working in this repository. `CLAUDE.md` points he
 ## Layout and commands
 - pnpm workspace: `apps/web` (Next.js site), `apps/delivery` (image and profile API), `apps/indexer`, `packages/*`, `db/migrations`, `lexicons`, `docs`.
 - Install once with `pnpm install`. From the repo root: `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm e2e`, `pnpm db:migrate`.
+- After a fresh install, run `pnpm lex:build` and then `pnpm build:libs`. Typecheck and tests import `packages/core`, `packages/hovercards`, and `packages/avatar` from their built output, so they fail until those are built.
 - Run the fast checks on what you changed before you push (typecheck and the tests for the files you touched).
 
 ## Secrets and safety

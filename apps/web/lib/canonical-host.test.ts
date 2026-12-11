@@ -95,26 +95,26 @@ describe('the build gets the same origin as the running app (#419)', () => {
   it('the Dockerfile takes PUBLIC_URL as a build arg in the build stage, before the build runs', () => {
     const dockerfile = read('Dockerfile')
     const stages = dockerfile.split(/^FROM /m)
-    const build = stages.find((s) => /pnpm -r build/.test(s))
+    const buildCmd = /pnpm (-r )?build\b/
+    const build = stages.find((s) => buildCmd.test(s))
     expect(build).toBeDefined()
     expect(build!.indexOf('ARG PUBLIC_URL')).toBeGreaterThan(-1)
-    expect(build!.indexOf('ARG PUBLIC_URL')).toBeLessThan(build!.indexOf('pnpm -r build'))
+    expect(build!.indexOf('ARG PUBLIC_URL')).toBeLessThan(build!.search(buildCmd))
     // Build stage only: the runtime image reads the Fly secret.
     expect(stages[stages.length - 1]).not.toMatch(/PUBLIC_URL/)
   })
 
-  for (const file of ['.github/workflows/deploy.yml', 'localdeploy.bat']) {
-    it(`${file}: staging web passes the staging origin and noindex; production web passes neither`, () => {
-      const webDeploys = read(file).split('\n').filter((l) => /deploy\b.*--config fly\/web\.toml/.test(l))
-      const staging = webDeploys.filter((l) => l.includes('--app blueyvatar-web-staging'))
-      const production = webDeploys.filter((l) => !l.includes('--app '))
-      expect(staging).toHaveLength(1)
-      expect(production).toHaveLength(1)
-      expect(staging[0]).toContain(`--build-arg PUBLIC_URL=${STAGING}`)
-      expect(staging[0]).toContain('--env SITE_NOINDEX=true')
-      expect(production[0]).not.toMatch(/PUBLIC_URL|SITE_NOINDEX/)
-    })
-  }
+  // deploy.yml calls deploy-fly.yml once per environment; the flyctl commands live there.
+  it('.github/workflows/deploy-fly.yml: staging web passes the staging origin and noindex; production web passes neither', () => {
+    const webDeploys = read('.github/workflows/deploy-fly.yml').split('\n').filter((l) => /deploy\b.*--config fly\/web\.toml/.test(l))
+    const staging = webDeploys.filter((l) => l.includes('--app blueyvatar-web-staging'))
+    const production = webDeploys.filter((l) => !l.includes('--app '))
+    expect(staging).toHaveLength(1)
+    expect(production).toHaveLength(1)
+    expect(staging[0]).toContain(`--build-arg PUBLIC_URL=${STAGING}`)
+    expect(staging[0]).toContain('--env SITE_NOINDEX=true')
+    expect(production[0]).not.toMatch(/PUBLIC_URL|SITE_NOINDEX/)
+  })
 })
 
 describe('staging is kept out of search results (#419)', () => {

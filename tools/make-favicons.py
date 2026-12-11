@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the circle-masked favicon set from apps/web/public/logo.jpg.
 
-Run from the repo root: python3 -I tools/make-favicons.py
+Run by hand from the repo root: python3 -I tools/make-favicons.py. No script or CI job calls it; its outputs are committed.
 
 Outputs (Next.js app router file conventions):
   apps/web/app/favicon.ico      multi-size ICO

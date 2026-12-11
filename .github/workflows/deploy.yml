@@ -18,98 +18,29 @@ concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: false
 
+# Each job calls deploy-fly.yml for one environment. Set FLY_API_TOKEN as an environment secret in
+# staging and production to give each its own token; until then the repository secret is used.
 jobs:
   deploy-staging:
     # Opt-in: set the repository variable FLY_DEPLOY_ENABLED=true (docs/deploy.md).
     if: vars.FLY_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
-    # Runs only on the owner's runner, named by the repository variable DEPLOY_RUNNER.
-    # There is no GitHub-hosted fallback on purpose: this job holds FLY_API_TOKEN, so if
-    # the variable is missing the job fails instead of running somewhere else.
-    runs-on: ${{ vars.DEPLOY_RUNNER }}
-    # GitHub creates this environment on first use, with no reviewers.
-    environment: staging
-    timeout-minutes: 30
-    env:
-      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-    steps:
-      - uses: actions/checkout@v7
+    uses: ./.github/workflows/deploy-fly.yml
+    # inherit: the job reads the staging environment's FLY_API_TOKEN when that secret exists,
+    # else the repository secret, so deploys keep working before per-environment tokens are set.
+    secrets: inherit
+    with:
+      environment: staging
 
-      # https://github.com/superfly/flyctl-actions (README: pin flyctl with the version input)
-      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
-        with:
-          version: 0.5.5
-
-      # Same commands as localdeploy.bat. Delivery goes first: its release_command applies pending migrations.
-      - name: Deploy delivery (staging)
-        run: flyctl deploy --remote-only --config fly/delivery.toml --app blueyvatar-delivery-staging --dockerfile Dockerfile
-
-      - name: Deploy web (staging)
-        # PUBLIC_URL is baked into prerendered pages at build time. SITE_NOINDEX keeps staging out of search results (#419).
-        run: flyctl deploy --remote-only --config fly/web.toml --app blueyvatar-web-staging --dockerfile Dockerfile --build-arg PUBLIC_URL=https://staging.blueyvatar.com --env SITE_NOINDEX=true
-
-      - name: Deploy indexer (staging)
-        run: flyctl deploy --remote-only --config fly/indexer.toml --app blueyvatar-indexer-staging --dockerfile Dockerfile --env TAP_URL=http://blueyvatar-tap-staging.internal:2480
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-
-      # Production only starts if this step passes (needs: deploy-staging).
-      - name: Smoke test staging
-        env:
-          SMOKE_HANDLE: ${{ vars.SMOKE_HANDLE }}
-          SMOKE_OPTED_OUT_HASH: ${{ vars.SMOKE_OPTED_OUT_HASH }}
-        run: |
-          # New machines can take a moment to settle, so retry a few times before failing.
-          for attempt in 1 2 3; do
-            if node --experimental-strip-types tools/smoke/smoke.ts --env staging; then exit 0; fi
-            echo "Smoke test failed (attempt $attempt of 3)"
-            [ "$attempt" -lt 3 ] && sleep 30
-          done
-          exit 1
-
+  # Runs only after deploy-staging succeeded (deploy and smoke test). A manual run with target=staging stops before here.
   deploy-production:
     needs: deploy-staging
-    # Runs only after deploy-staging succeeded (deploy and smoke test). A manual run with target=staging stops before here.
     if: vars.FLY_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' && inputs.target == 'both'
-    runs-on: ${{ vars.DEPLOY_RUNNER }}
-    # Add required reviewers in Settings > Environments > production if you want a manual gate (docs/deploy.md).
-    environment: production
-    timeout-minutes: 30
-    env:
-      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-    steps:
-      - uses: actions/checkout@v7
+    uses: ./.github/workflows/deploy-fly.yml
+    # inherit: the job reads the production environment's FLY_API_TOKEN when that secret exists,
+    # else the repository secret, so deploys keep working before per-environment tokens are set.
+    secrets: inherit
+    with:
+      environment: production
 
-      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
-        with:
-          version: 0.5.5
-
-      # No automatic rollback: if a step fails, the workflow fails. See "Roll back production" in docs/deploy.md.
-      - name: Deploy delivery
-        run: flyctl deploy --remote-only --config fly/delivery.toml --dockerfile Dockerfile
-
-      - name: Deploy web
-        run: flyctl deploy --remote-only --config fly/web.toml --dockerfile Dockerfile
-
-      - name: Deploy indexer
-        run: flyctl deploy --remote-only --config fly/indexer.toml --dockerfile Dockerfile
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-
-      - name: Smoke test production
-        env:
-          SMOKE_HANDLE: ${{ vars.SMOKE_HANDLE }}
-          SMOKE_OPTED_OUT_HASH: ${{ vars.SMOKE_OPTED_OUT_HASH }}
-        run: |
-          for attempt in 1 2 3; do
-            if node --experimental-strip-types tools/smoke/smoke.ts --env production; then exit 0; fi
-            echo "Smoke test failed (attempt $attempt of 3)"
-            [ "$attempt" -lt 3 ] && sleep 30
-          done
-          exit 1
-
-      # Tap is deployed by hand (docs/deploy.md): a restart interrupts the firehose
-      # and a bad upgrade can force a re-backfill, so a person should watch it.
+# Tap is deployed by hand (docs/deploy.md): a restart interrupts the firehose
+# and a bad upgrade can force a re-backfill, so a person should watch it.

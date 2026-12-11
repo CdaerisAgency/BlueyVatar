@@ -34,9 +34,9 @@ Requirements: Node 22 and pnpm 10.28.0 (`corepack enable` picks up the version f
 pnpm install
 cp .env.example .env            # optional for local runs (shared variables; app-specific ones are in apps/*/.env.example)
 pnpm lex:build                  # generate lexicon types into packages/core/src/lexicons
-pnpm --filter @blueyvatar/core build   # other packages import core from its dist output
-pnpm -r typecheck
-pnpm -r test
+pnpm build:libs                # typecheck and tests import the built output of core, hovercards, and avatar
+pnpm typecheck
+pnpm test
 ```
 
 Run the services:
