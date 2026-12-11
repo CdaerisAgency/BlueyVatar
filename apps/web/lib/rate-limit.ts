@@ -141,6 +141,15 @@ export function clientIp(h: { get(name: string): string | null }, originSecret: 
   return h.get('fly-client-ip')?.trim() || 'unknown'
 }
 
+/**
+ * Startup warning when client IPs have no trusted source: `CF-Connecting-IP` is ignored without `ORIGIN_SECRET`, and
+ * `Fly-Client-IP` only exists on Fly (`FLY_APP_NAME`). Null when either is set.
+ */
+export function ipHeaderWarning(env: Record<string, string | undefined> = process.env): string | null {
+  if (env.ORIGIN_SECRET || env.FLY_APP_NAME?.trim()) return null
+  return 'No trusted client IP header: ORIGIN_SECRET and FLY_APP_NAME are both unset, so every client shares the "unknown" rate-limit bucket.'
+}
+
 function subjectKey(name: BucketName, who: Who, secret: string): string | null {
   const kind = name.slice(name.lastIndexOf('.') + 1) as 'ip' | 'did'
   const value = kind === 'ip' ? who.ip : who.did

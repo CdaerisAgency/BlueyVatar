@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { checkUploadForm } from './upload-caps'
 import { MAX_BLOB_BYTES } from './upload-limits'
 import {
-  BUCKETS, checkLimits, clientIp, formatRetry, isLockedOut, limitedMessage, limitedResponse, memoryRateStore, pgRateStore, recordFailure,
+  BUCKETS, checkLimits, clientIp, formatRetry, ipHeaderWarning, isLockedOut, limitedMessage, limitedResponse, memoryRateStore, pgRateStore, recordFailure,
   type BucketName, type RateStore,
 } from './rate-limit'
 import { testDbUrl, useSchema } from './testing/pg-schema'
@@ -126,5 +126,18 @@ describe('upload caps', () => {
     two.append('file', file(5))
     two.append('file', file(5))
     expect(checkUploadForm(two)).toEqual({ ok: false, error: 'Upload one image at a time.' })
+  })
+})
+
+describe('ipHeaderWarning', () => {
+  it('warns when neither the origin secret nor Fly is configured', () => {
+    expect(ipHeaderWarning({})).toContain('unknown')
+  })
+  it('stays quiet with an origin secret or on Fly', () => {
+    expect(ipHeaderWarning({ ORIGIN_SECRET: 'x' })).toBeNull()
+    expect(ipHeaderWarning({ FLY_APP_NAME: 'blueyvatar' })).toBeNull()
+  })
+  it('treats a blank FLY_APP_NAME as unset', () => {
+    expect(ipHeaderWarning({ FLY_APP_NAME: '  ' })).not.toBeNull()
   })
 })

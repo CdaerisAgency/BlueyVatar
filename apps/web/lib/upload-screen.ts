@@ -1,4 +1,4 @@
-import { SCAN_OUTAGE_MESSAGE, SCAN_REJECT_MESSAGE, decideScan, scannerFromEnv, type ContentScanner } from '@blueyvatar/core'
+import { NoopScanner, SCAN_OUTAGE_MESSAGE, SCAN_REJECT_MESSAGE, decideScan, scannerFromEnv, type ContentScanner } from '@blueyvatar/core'
 import { getPool } from './pool'
 import { log, metrics } from './obs'
 
@@ -28,6 +28,11 @@ export async function screenWith(deps: ScreenDeps, did: string, bytes: Uint8Arra
   await deps.record({ did, service, outcome: decision.outcome, flags }).catch((err) => log.error('scan event write failed', { err }))
   if (decision.allow) return { ok: true }
   return { ok: false, error: decision.outcome === 'match' ? SCAN_REJECT_MESSAGE : SCAN_OUTAGE_MESSAGE }
+}
+
+/** Startup warning when no scanner is configured: uploads are not screened. Null once PhotoDNA is set up. */
+export function screeningWarning(env: Record<string, string | undefined> = process.env): string | null {
+  return scannerFromEnv(env) instanceof NoopScanner ? 'Upload screening is off: PHOTODNA_ENDPOINT and PHOTODNA_KEY are not both set.' : null
 }
 
 let scanner: ContentScanner | undefined

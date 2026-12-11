@@ -4,6 +4,10 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     const { assertTokenKey } = await import('@blueyvatar/core/verification')
     assertTokenKey()
+    const { log } = await import('./lib/obs')
+    const { ipHeaderWarning } = await import('./lib/rate-limit')
+    const { screeningWarning } = await import('./lib/upload-screen')
+    for (const warning of [ipHeaderWarning(process.env), screeningWarning(process.env)]) if (warning) log.warn(warning)
   }
 }
 
