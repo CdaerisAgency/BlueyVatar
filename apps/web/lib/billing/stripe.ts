@@ -3,7 +3,7 @@ import Stripe from 'stripe'
 import { PRICING } from '../pricing'
 import { NOT_CONFIGURED, missingForCheckout, priceFor, secretKey, type Env } from './config'
 import { pendingChangeOf, priceIdOf, type PendingChange, type ScheduleLike } from './schedule'
-import { longDate } from './summary'
+import { longDate } from '../long-date'
 import type { BillingStore, SubscriptionRow } from './store'
 import { reportError } from '../obs'
 

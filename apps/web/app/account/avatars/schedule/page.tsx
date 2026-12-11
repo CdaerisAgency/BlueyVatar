@@ -12,7 +12,7 @@ import { liveHolidayData } from '@blueyvatar/core/holiday-data'
 import { activeEntry, isValidTimeZone, localDate, nextChange } from '@blueyvatar/core'
 import { addScheduleDate, removeScheduleDate, saveScheduleTimezone, saveScheduleWeekly } from './actions'
 import { TimezoneInput } from './TimezoneInput'
-import { longDate } from '../../../../components/longDate'
+import { longDate } from '../../../../lib/long-date'
 import { SignedInAs } from '../../../../components/SignedInAs'
 
 export const metadata = { title: 'Avatar calendar' }
@@ -91,7 +91,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               <>
                 <Section title="Right now">
                   <p>{nowEntry ? `Today (${today}) shows ${imageName(byRkey.get(nowEntry.image))}.` : `Today (${today}) shows your own default image.`}</p>
-                  <p>{next ? `Next change: ${longDate(localDate(next, row!.timezone))}, to ${nextEntry ? imageName(byRkey.get(nextEntry.image)) : 'your own default image'}.` : 'No change is scheduled.'}</p>
+                  <p>{next ? `Next change: ${longDate(localDate(next, row!.timezone), { weekday: true })}, to ${nextEntry ? imageName(byRkey.get(nextEntry.image)) : 'your own default image'}.` : 'No change is scheduled.'}</p>
                   {row?.state === 'failed' && row.lastError && <p role="alert">The last change did not work: {row.lastError} It tries again every 15 minutes.</p>}
                 </Section>
 
@@ -126,8 +126,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                           <li key={d.date}>
                             <form action={removeScheduleDate}>
                               <input type="hidden" name="date" value={d.date} />
-                              <time dateTime={d.date}>{longDate(d.date)}</time>: {imageName(img)}{' '}
-                              <Button type="submit" variant="danger" aria-label={`Remove ${longDate(d.date)}`}>Remove</Button>
+                              <time dateTime={d.date}>{longDate(d.date, { weekday: true })}</time>: {imageName(img)}{' '}
+                              <Button type="submit" variant="danger" aria-label={`Remove ${longDate(d.date, { weekday: true })}`}>Remove</Button>
                             </form>
                           </li>
                         )
