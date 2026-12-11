@@ -1,4 +1,5 @@
-import { IdResolver } from '@atproto/identity'
+import { selfLabelHidesAccount } from './label-block.js'
+import { IdResolver, MemoryCache } from '@atproto/identity'
 import {
   BLUESKY_PROFILE_ADAPTER, LabelView, detectAtprotoAppsForRepo, activeAdapters, getPath, isHandle, ratingFromLabels, readBlobRef, selfLabelValues,
   type Candidate, type ProfileAdapter, type Rating,
@@ -8,9 +9,6 @@ import { bytesMatchCid } from './cid.js'
 import { imageUri } from './label-block.js'
 import { BlobError, ByteLru, NegativeCache, normalizePdsEndpoint, parseMb } from './blob.js'
 import type { IndexStore } from './store.js'
-
-/** Self-label that asks apps to hide an account from logged-out viewers (spec section 9). */
-const NO_UNAUTHENTICATED_LABEL = '!no-unauthenticated'
 
 export interface Identity {
   did: string
@@ -32,9 +30,9 @@ export interface AvatarResolver {
    */
   resolveIdentity(identifier: { kind: 'did' | 'handle'; value: string }, opts?: { verifyHandle?: boolean }): Promise<Identity | null>
   /** Candidates in resolution order (spec section 7). */
-  candidates(identity: Identity): Promise<Candidate[]>
+  candidates(identity: Identity, account?: Record<string, unknown> | null): Promise<Candidate[]>
   /** Gallery images in display order, empty when the account label hides the account. Blocked images are left out. */
-  galleryItems(identity: Identity): Promise<GalleryItem[]>
+  galleryItems(identity: Identity, account?: Record<string, unknown> | null): Promise<GalleryItem[]>
   /** Raw record from the user's PDS, or null. */
   getRecord(identity: Identity, collection: string, rkey: string): Promise<Record<string, unknown> | null>
   /** Original blob bytes from the PDS via com.atproto.sync.getBlob. */
@@ -51,6 +49,13 @@ export const AVATAR_TOO_LARGE_LOG = 'adapter avatar over size limit'
  */
 export const NO_RECORD_TTL_MS = 10 * 60_000
 export const NO_RECORD_MAX = 10_000
+
+/** The DID document cache is refetched after 1 minute and dropped after 5, so key and PDS changes land quickly. */
+export const DID_CACHE_STALE_MS = 60_000
+export const DID_CACHE_MAX_MS = 5 * 60_000
+/** Handle-to-DID answers are reused for a minute; the library looks handles up over the network on every call. */
+export const HANDLE_CACHE_TTL_MS = 60_000
+export const HANDLE_CACHE_MAX = 10_000
 
 /** The parts of @atproto/identity's IdResolver the resolver uses. Tests pass a fake. */
 export interface IdentityLookup {
@@ -82,6 +87,26 @@ export interface AtprotoResolverOptions {
   blobCacheMb?: number
 }
 
+/** Handle-to-DID answers that resolved, kept briefly. Failed lookups are not kept, so a new handle is found at once. */
+class HandleCache {
+  private m = new Map<string, { did: string; exp: number }>()
+  constructor(private ttlMs: number, private max: number) {}
+  get(handle: string): string | undefined {
+    const hit = this.m.get(handle)
+    if (!hit) return undefined
+    if (hit.exp <= Date.now()) {
+      this.m.delete(handle)
+      return undefined
+    }
+    return hit.did
+  }
+  set(handle: string, did: string): void {
+    this.m.delete(handle)
+    if (this.m.size >= this.max) this.m.delete(this.m.keys().next().value as string)
+    this.m.set(handle, { did, exp: Date.now() + this.ttlMs })
+  }
+}
+
 /** Resolves identities with @atproto/identity and reads records from the user's PDS. */
 export class AtprotoResolver implements AvatarResolver {
   private id: IdentityLookup
@@ -95,9 +120,10 @@ export class AtprotoResolver implements AvatarResolver {
   private noRecord: NegativeCache
   private originals: ByteLru
   private appsCache = new Map<string, { at: number; apps: { id: string; name: string; url: string }[] }>()
+  private handles = new HandleCache(HANDLE_CACHE_TTL_MS, HANDLE_CACHE_MAX)
 
   constructor(private opts: AtprotoResolverOptions) {
-    this.id = opts.identity ?? new IdResolver({})
+    this.id = opts.identity ?? new IdResolver({ didCache: new MemoryCache(DID_CACHE_STALE_MS, DID_CACHE_MAX_MS) })
     this.fetch = opts.fetch ?? guardedFetch()
     this.log = opts.log ?? (() => {})
     this.timeoutMs = opts.timeoutMs ?? 5000
@@ -112,7 +138,7 @@ export class AtprotoResolver implements AvatarResolver {
   async resolveIdentity(identifier: { kind: 'did' | 'handle'; value: string }, opts: { verifyHandle?: boolean } = {}): Promise<Identity | null> {
     let did = identifier.value
     if (identifier.kind === 'handle') {
-      const resolved = await this.id.handle.resolve(identifier.value)
+      const resolved = await this.resolveHandle(identifier.value)
       if (!resolved) return null
       did = resolved
     }
@@ -129,11 +155,19 @@ export class AtprotoResolver implements AvatarResolver {
     }
   }
 
+  private async resolveHandle(handle: string): Promise<string | undefined> {
+    const cached = this.handles.get(handle)
+    if (cached !== undefined) return cached
+    const did = await this.id.handle.resolve(handle)
+    if (did !== undefined) this.handles.set(handle, did)
+    return did
+  }
+
   /** The DID document's handle when it is well formed and resolves back to the same DID, else null. */
   private async verifiedHandle(handle: string, did: string): Promise<string | null> {
     if (!isHandle(handle)) return null
     try {
-      return (await this.id.handle.resolve(handle)) === did ? handle : null
+      return (await this.resolveHandle(handle)) === did ? handle : null
     } catch (err) {
       this.log('handle check failed', { did, err: String(err) })
       return null
@@ -249,13 +283,15 @@ export class AtprotoResolver implements AvatarResolver {
     })
   }
 
-  async galleryItems(identity: Identity): Promise<GalleryItem[]> {
+  async galleryItems(identity: Identity, account?: Record<string, unknown> | null): Promise<GalleryItem[]> {
     // Same account-level label rule as avatars. Gallery images are never avatar candidates.
-    if ((await this.readAccountLabels(identity)).hidden) return []
+    if ((await this.readAccountLabels(identity, account)).hidden) return []
     const out: GalleryItem[] = []
     const view = new LabelView(identity.did, await this.opts.index.labelsFor(identity.did))
-    for (const img of await this.opts.index.galleryImages(identity.did)) {
-      if (await this.opts.index.isBlocked(identity.did, img.cid)) continue
+    const images = await this.opts.index.galleryImages(identity.did)
+    const blocked = await this.opts.index.blockedAmong(identity.did, images.map((img) => img.cid))
+    for (const img of images) {
+      if (blocked.has(img.cid)) continue
       const uri = imageUri(identity.did, img.rkey)
       if (view.recordRemoved(uri)) continue
       out.push({ cid: img.cid, rating: view.effectiveRating(img.rating, uri), caption: img.caption ?? null })
@@ -276,22 +312,26 @@ export class AtprotoResolver implements AvatarResolver {
     return record
   }
 
-  /** The label covers the whole account. A failed read hides everything: serving could reveal a labeled account. */
-  private async readAccountLabels(identity: Identity): Promise<{ hidden: boolean; record: Record<string, unknown> | null }> {
+  /**
+   * The label covers the whole account, so a failed read hides everything: serving could reveal a labeled account.
+   * A caller that already read the account's Bluesky record passes it in, so the PDS is asked once.
+   */
+  private async readAccountLabels(identity: Identity, account?: Record<string, unknown> | null): Promise<{ hidden: boolean; record: Record<string, unknown> | null }> {
+    if (account !== undefined) return { hidden: selfLabelHidesAccount(account), record: account }
     const bsky = BLUESKY_PROFILE_ADAPTER
     try {
       const record = await this.getRecord(identity, bsky.collection, bsky.rkey)
-      return { hidden: selfLabelValues(getPath(record, bsky.labelsPath)).includes(NO_UNAUTHENTICATED_LABEL), record }
+      return { hidden: selfLabelHidesAccount(record), record }
     } catch (err) {
       this.log('profile label read failed', { did: identity.did, err: String(err) })
       return { hidden: true, record: null }
     }
   }
 
-  async candidates(identity: Identity): Promise<Candidate[]> {
+  async candidates(identity: Identity, account?: Record<string, unknown> | null): Promise<Candidate[]> {
     // The label covers the whole account, so it is read before any source is consulted.
     const bsky = BLUESKY_PROFILE_ADAPTER
-    const labels = await this.readAccountLabels(identity)
+    const labels = await this.readAccountLabels(identity, account)
     if (labels.hidden) return []
     const bskyRecord = labels.record
 

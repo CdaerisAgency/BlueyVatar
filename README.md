@@ -47,7 +47,7 @@ pnpm --filter @blueyvatar/indexer build && pnpm --filter @blueyvatar/indexer sta
 pnpm --filter @blueyvatar/web dev                                                      # port 3000
 ```
 
-Without `DATABASE_URL`, the delivery API uses in-memory stores and the indexer logs its writes to the console. To use Postgres, create a database, apply the migrations, and set `DATABASE_URL`:
+The delivery API refuses to start without `DATABASE_URL`; the indexer logs its writes to the console without it. To use Postgres, create a database, apply the migrations, and set `DATABASE_URL`:
 
 ```sh
 DATABASE_URL=postgres://... pnpm db:migrate

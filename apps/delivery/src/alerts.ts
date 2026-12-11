@@ -1,7 +1,6 @@
-import { entitlementsFor, type Tier } from '@blueyvatar/core'
+import { entitlementsFor, periodStartOf, type Tier } from '@blueyvatar/core'
 import { DEFAULT_SETTINGS, type SiteSettings } from '@blueyvatar/core/settings'
 import { usageNotice, type Notifier } from '@blueyvatar/core/verification'
-import { periodStart } from './usage.js'
 import { errors, log } from './obs.js'
 
 /** Percent of included volume that triggers an alert (spec section 12). */
@@ -45,12 +44,12 @@ export class EmailAlertSink implements AlertSink {
   async send(a: UsageAlert) {
     const did = await this.owner(a.licenseId)
     if (!did) {
-      console.warn(`usage alert: license ${a.licenseId} has no owner on file; logging instead`)
+      log.warn('usage alert has no owner on file; logging instead', { licenseId: a.licenseId })
       return this.fallback.send(a)
     }
     const r = await this.notifier.send(did, 'usage', usageNotice({ did, threshold: a.threshold, used: a.used, included: a.included, period: a.period, publicUrl: this.publicUrl }))
     if (r === 'no_address' || r === 'failed') {
-      console.warn(`usage alert: no email sent for license ${a.licenseId} (${r}); logging instead`)
+      log.warn('usage alert email not sent; logging instead', { licenseId: a.licenseId, reason: r })
       await this.fallback.send(a)
     }
   }
@@ -87,17 +86,23 @@ export function reachedThresholds(used: number, included: number | null): AlertT
 }
 
 export class UsageAlerts {
+  /** Highest threshold this process has claimed per license and period, so later requests skip the ledger. */
+  private claimed = new Map<string, { period: string; threshold: AlertThreshold }>()
   constructor(private sink: AlertSink, private ledger: AlertLedger, private now: () => Date = () => new Date()) {}
 
   /** Call after an origin resolution raised a license's counter to `used`. Never throws. */
   async check(licenseId: string, tier: Tier, used: number, settings: SiteSettings = DEFAULT_SETTINGS): Promise<void> {
     const included = entitlementsFor(tier, settings).keyedMonthly
-    const period = periodStart(this.now())
+    const period = periodStartOf(this.now())
     try {
+      const seen = this.claimed.get(licenseId)
+      const floor = seen?.period === period ? seen.threshold : 0
       for (const threshold of reachedThresholds(used, included)) {
+        if (threshold <= floor) continue
         if (await this.ledger.claim(licenseId, period, threshold)) {
           await this.sink.send({ licenseId, threshold, used, included: included!, period })
         }
+        this.claimed.set(licenseId, { period, threshold })
       }
     } catch (err) {
       log.error('usage alert failed', { err })

@@ -1,6 +1,6 @@
 import type { RateLimiter, RateWindow } from './licenses.js'
 import type { Meter, ServiceMeter, UsageMeter, UsageSnapshot } from './usage.js'
-import { periodStart } from './usage.js'
+import { periodStartOf } from '@blueyvatar/core'
 
 /**
  * First-tier counters that absorb per-request Postgres writes (issue #198). Each process counts in memory and
@@ -115,7 +115,7 @@ export class BatchedUsageMeter extends Flusher implements UsageMeter {
   constructor(private inner: UsageMeter, opts: BatchOptions = {}) { super(opts) }
 
   async add(licenseId: string, meter: Meter, n = 1): Promise<number> {
-    const key = `${periodStart(new Date(this.now()))}|${licenseId}|${meter}`
+    const key = `${periodStartOf(new Date(this.now()))}|${licenseId}|${meter}`
     const s = this.licenses.get(key)
     if (s) {
       s.pending += n

@@ -14,7 +14,7 @@ Nothing here has been run as a self-hosted install by the maintainers. The Fly.i
 | Tap | Sync service that the indexer connects to | image `ghcr.io/bluesky-social/indigo/tap` | 2480 | no |
 | Postgres | Shared database | any Postgres; CI uses `postgres:16` | 5432 | no |
 
-Delivery and the indexer run with in-memory stores or console logging when `DATABASE_URL` is unset, which suits local trials only (README, Local development). A CDN in front of delivery is how production caches `/img/*`; see "CDN" below.
+Delivery refuses to start without `DATABASE_URL`. The indexer falls back to console logging when it is unset, which suits local trials only (README, Local development). A CDN in front of delivery is how production caches `/img/*`; see "CDN" below.
 
 ## Build
 

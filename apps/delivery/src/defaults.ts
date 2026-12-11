@@ -220,7 +220,7 @@ export function initialsFromName(raw: string | null | undefined): string {
  * `initials` is a handle's first letters. With none, or for a hash seed, it draws the silhouette.
  * `mp` and any unknown style also draw the silhouette. `robohashSet` only matters for `robohash`; set1 is the original drawing.
  */
-export function defaultSvg(style: DefaultStyle | 'service', seed: string, initials?: string, robohashSet: RobohashSet = 'set1'): string {
+export function defaultSvg(style: DefaultStyle, seed: string, initials?: string, robohashSet: RobohashSet = 'set1'): string {
   if (style === 'blank') return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"/>'
   if (style === 'initials') {
     const text = cleanInitials(initials)

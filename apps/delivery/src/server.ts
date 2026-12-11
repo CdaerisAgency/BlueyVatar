@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto'
+import { once } from 'node:events'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { serve } from '@hono/node-server'
 import type pg from 'pg'
 import { DEFAULT_ADAPTERS } from '@blueyvatar/core'
@@ -9,7 +11,7 @@ import { createApp } from './app.js'
 import { pgSettingRows } from './site-settings.js'
 import { pgOverLimitAsset } from './over-limit-asset.js'
 import { errors, log, metrics, resolverLog } from './obs.js'
-import { originLockWarning } from './origin.js'
+import { assertOriginLock, originLockWarning } from './origin.js'
 import { MemoryLicenseStore, MemoryRateLimiter, type LicenseStore, type RateLimiter } from './licenses.js'
 import { createPool, PgAlertLedger, pgLicenseOwner, PgIndexStore, PgLicenseStore, PgRateLimiter, PgUsageMeter } from './pg-store.js'
 import { BatchedRateLimiter, BatchedUsageMeter } from './batch.js'
@@ -18,13 +20,13 @@ import { AtprotoResolver } from './resolver.js'
 import { MemoryIndexStore, type IndexStore } from './store.js'
 import { MemoryUsageMeter, type UsageMeter } from './usage.js'
 
-interface Stores { pool?: pg.Pool; index: IndexStore; licenses: LicenseStore; limiter: RateLimiter; usage: UsageMeter; ledger: AlertLedger }
+interface Stores { pool?: pg.Pool; index: IndexStore; licenses: LicenseStore; limiter: RateLimiter; usage: UsageMeter; ledger: AlertLedger; flush?: () => Promise<void> }
 
-// Postgres when DATABASE_URL is set (schema in db/migrations); memory stores for local dev.
+// Postgres when DATABASE_URL is set (schema in db/migrations). Memory stores exist only for NODE_ENV=test.
 function stores(): Stores {
   const url = process.env.DATABASE_URL
   if (!url) {
-    log.warn('DATABASE_URL is not set; using in-memory stores')
+    if (process.env.NODE_ENV !== 'test') throw new Error('Refusing to start: DATABASE_URL is required')
     return { index: new MemoryIndexStore(), licenses: new MemoryLicenseStore(), limiter: new MemoryRateLimiter(), usage: new MemoryUsageMeter(), ledger: new MemoryAlertLedger() }
   }
   const pool = createPool(url)
@@ -41,18 +43,16 @@ function stores(): Stores {
   if (!(flushMs > 0)) return { pool, index: new PgIndexStore(pool), licenses: new PgLicenseStore(pool), limiter: pgLimiter, usage: pgUsage, ledger: new PgAlertLedger(pool) }
   const limiter = new BatchedRateLimiter(pgLimiter, { flushMs, onError })
   const usage = new BatchedUsageMeter(pgUsage, { flushMs, onError })
-  // settings is declared below; the handler only runs after startup, so it is initialized by then.
-  const shutdown = () => { settings.stop(); void Promise.all([limiter.close(), usage.close()]).finally(() => process.exit(0)) }
-  process.once('SIGTERM', shutdown)
-  process.once('SIGINT', shutdown)
-  return { pool, index: new PgIndexStore(pool), licenses: new PgLicenseStore(pool), limiter, usage, ledger: new PgAlertLedger(pool) }
+  return { pool, index: new PgIndexStore(pool), licenses: new PgLicenseStore(pool), limiter, usage, ledger: new PgAlertLedger(pool), flush: async () => { await Promise.all([limiter.close(), usage.close()]) } }
 }
 
-const { pool, index, licenses, limiter, usage, ledger } = stores()
+const { pool, index, licenses, limiter, usage, ledger, flush } = stores()
 // Usage alerts go to the owner's primary email when a database is configured; otherwise they are logged.
 const alertSink = pool
   ? new EmailAlertSink(new Notifier(emailSender(), pgNoticeDirectory(pool)), pgLicenseOwner(pool), process.env.PUBLIC_URL ?? 'https://blueyvatar.com')
   : new ConsoleAlertSink()
+// Production refuses to start when CF-Connecting-IP is trusted without the origin lock.
+assertOriginLock(process.env)
 const originWarning = originLockWarning(process.env)
 if (originWarning) log.warn(originWarning)
 // Without a configured secret, /img URLs only work for this process's lifetime (local dev).
@@ -111,7 +111,25 @@ const app = createApp({
 })
 
 const port = Number(process.env.PORT ?? 3001)
-serve({ fetch: app.fetch, port }, () => log.info('delivery listening', { port }))
+const server = serve({ fetch: app.fetch, port }, () => log.info('delivery listening', { port }))
+// Rolling deploys: stop accepting, let in-flight responses finish for up to 10 s, flush batched counters, then exit.
+const SHUTDOWN_DEADLINE_MS = 10_000
+let stopping: Promise<void> | undefined
+function shutdown() {
+  stopping ??= (async () => {
+    settings.stop()
+    await flush?.()
+    server.close()
+    try {
+      await Promise.race([once(server, 'close'), sleep(SHUTDOWN_DEADLINE_MS)])
+    } finally {
+      await flush?.()
+    }
+  })()
+  void stopping.finally(() => process.exit(0))
+}
+process.once('SIGTERM', shutdown)
+process.once('SIGINT', shutdown)
 
 process.on('unhandledRejection', (err) => {
   log.error('unhandled rejection', { err })

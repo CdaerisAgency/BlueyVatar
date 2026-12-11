@@ -1,9 +1,10 @@
-import { LabelView } from '@blueyvatar/core'
+import { BLUESKY_PROFILE_ADAPTER, LabelView, getPath, selfLabelValues } from '@blueyvatar/core'
 import type { IndexStore } from './store.js'
 
 export const IMAGE_COLLECTION = 'com.blueyvatar.image'
 export const imageUri = (did: string, rkey: string): string => `at://${did}/${IMAGE_COLLECTION}/${rkey}`
 export const BSKY_PROFILE_COLLECTION = 'app.bsky.actor.profile'
+export const NO_UNAUTHENTICATED_LABEL = '!no-unauthenticated'
 
 /**
  * True when atproto labels remove this blob: a removal label (!takedown, !suspend, !hide) on the account, on an
@@ -15,4 +16,9 @@ export async function labelBlocksBlob(index: IndexStore, did: string, cid: strin
   const images = [...(await index.serviceImages(did)), ...(await index.galleryImages(did))].filter((i) => i.cid === cid)
   const uris = [...images.map((i) => imageUri(did, i.rkey)), `at://${did}/${BSKY_PROFILE_COLLECTION}/self`]
   return new LabelView(did, labels).anyRecordRemoved(uris)
+}
+
+/** True when the Bluesky profile record carries the !no-unauthenticated self-label, which hides the whole account. */
+export function selfLabelHidesAccount(record: Record<string, unknown> | null): boolean {
+  return selfLabelValues(getPath(record, BLUESKY_PROFILE_ADAPTER.labelsPath)).includes(NO_UNAUTHENTICATED_LABEL)
 }

@@ -4,19 +4,19 @@ import {
 import { applyHiddenSections, HIDDEN_SECTIONS, parseHiddenSections } from '@blueyvatar/core/profile-sections'
 import { apiContact, privateContactOf } from '@blueyvatar/core/profile-contact'
 import { profileHeader } from '@blueyvatar/core/profile-header'
-import { labelBlocksBlob } from '../label-block.js'
+import { labelBlocksBlob, selfLabelHidesAccount } from '../label-block.js'
 import type { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { gateProfile, type Ctx } from '../context.js'
-import { fail } from '../http.js'
+import { gateProfile, meter, type Ctx } from '../context.js'
+import { fail, type AppEnv } from '../http.js'
 import type { Identity } from '../resolver.js'
 
 /** Export suffixes on /profile/:id. */
 const EXPORT_SUFFIX = new RegExp(`\\.(${EXPORT_FORMATS.join('|')})$`, 'i')
 const isExportFormat = (v: string): v is ExportFormat => (EXPORT_FORMATS as readonly string[]).includes(v)
 
-export function mountProfile(app: Hono, ctx: Ctx): void {
-  const { deps, logger, metrics, profileBase, entitle, isCrossOrigin, signedPath, findIdentity } = ctx
+export function mountProfile(app: Hono<AppEnv>, ctx: Ctx): void {
+  const { deps, logger, metrics, profileBase, entitleOrFail, isCrossOrigin, signedPath, findIdentity } = ctx
 
   // Hovercards on other sites read profile JSON from the browser. No cookies are
   // used, so any origin may read it; publishable keys still enforce their domains.
@@ -27,8 +27,9 @@ export function mountProfile(app: Hono, ctx: Ctx): void {
   }))
 
   app.get('/profile/:id', async (c) => {
-    const e = await entitle(c)
-    if (!e.ok) return fail(c, e.status, e.code, e.message)
+    const entitled = await entitleOrFail(c)
+    if (!entitled.ok) return entitled.res
+    const e = entitled.e
     // Cross-origin browser callers are hovercards embedded on other sites; which plans may do this is an admin setting.
     // Same-origin pages and server-to-server calls without an Origin header are not gated.
     const settings = deps.settings.current()
@@ -59,35 +60,46 @@ export function mountProfile(app: Hono, ctx: Ctx): void {
     if (!id) return fail(c, 400, 'invalid_identifier', 'Expected a hash, handle, or DID')
     if (identity === undefined) identity = await findIdentity(id)
     metrics.inc('delivery_resolutions_total', { route: 'profile', result: identity ? 'found' : 'miss' })
-    if (e.licenseId) await deps.usage.add(e.licenseId, 'profile_json')
+    if (e.licenseId) await meter(ctx, 'profile_json', deps.usage.add(e.licenseId, 'profile_json'))
     const gate = await gateProfile(c, ctx, id, e, identity)
     if (!gate.ok) return gate.res
     identity = gate.identity
     const vis = gate.vis
     // Same condition as the profile_json meter, so the keyed-call count has one source of truth. Never blocks the response.
-    if (e.licenseId) await deps.usage.addProfileCall(identity.did).catch(() => undefined)
+    if (e.licenseId) await meter(ctx, 'profile_call', deps.usage.addProfileCall(identity.did))
 
     let ownReadFailed = false
+    let bskyReadFailed = false
     const [bsky, own] = await Promise.all([
-      deps.resolver.getRecord(identity, 'app.bsky.actor.profile', 'self').catch(() => null),
+      deps.resolver.getRecord(identity, 'app.bsky.actor.profile', 'self').catch(() => {
+        bskyReadFailed = true
+        return null
+      }),
       deps.resolver.getRecord(identity, 'com.blueyvatar.profile', 'self').catch((err) => {
         ownReadFailed = true
         logger.warn('profile record read failed; hiding every hideable section', { did: identity.did, err })
         return null
       }),
     ])
-    const picked = pickCandidate(await deps.resolver.candidates(identity), 'g', false)
+    // The !no-unauthenticated self-label hides the whole account. A failed read cannot rule it out, so it hides too.
+    if (bskyReadFailed || selfLabelHidesAccount(bsky)) return fail(c, 404, 'not_found', 'No profile')
+    const picked = pickCandidate(await deps.resolver.candidates(identity, bsky), 'g', false)
     // Attested claims only. The Free tier cap applies to the JSON (spec section 11.1); the
     // oldest verifications are kept. Hidden accounts stay in the list with hidden: true.
     const cap = entitlementsFor(e.tier, deps.settings.current()).maxVerifiedAccountsInJson
     const verified = await deps.index.verifiedAccounts(identity.did)
-    const atprotoApps = (await deps.resolver.repoApps?.(identity).catch(() => [])) ?? []
+    let appsReadFailed = false
+    const atprotoApps = (await deps.resolver.repoApps?.(identity).catch((err) => {
+      appsReadFailed = true
+      logger.warn('repo apps read failed; sending no-store', { did: identity.did, err })
+      return []
+    })) ?? []
     // Gallery images are a Plus user feature (spec section 11.2). They follow the avatar rules:
     // the rating filter is the avatar default (g), blocked images never come back, and URLs
     // are signed /img paths. The page shows at most GALLERY_MAX.
     const plus = isPlusDid(identity.did, deps.plusDids) || (await deps.index.hasPlusSubscription(identity.did, new Date(deps.now?.() ?? Date.now())))
     const gallery = plus
-      ? (await deps.resolver.galleryItems(identity))
+      ? (await deps.resolver.galleryItems(identity, bsky))
           .filter((g) => ratingAllowed(g.rating, 'g'))
           .slice(0, GALLERY_MAX)
           .map((g) => ({ url: signedPath(c, e, vis, identity.did, g.cid, 512, 'png'), caption: g.caption }))
@@ -99,7 +111,7 @@ export function mountProfile(app: Hono, ctx: Ctx): void {
       ? { url: signedPath(c, e, vis, identity.did, hdr.cid, 1500, 'webp', 85, true), width: 1500, height: 500, alt: hdr.alt, textColor: hdr.textColor }
       : null
     // Fail closed: without the record the hidden list is unknown, so nothing hideable goes out and the response is never cached.
-    c.header('cache-control', ownReadFailed ? 'no-store' : 'private, max-age=300')
+    c.header('cache-control', ownReadFailed || appsReadFailed ? 'no-store' : 'private, max-age=300')
     const full = {
       did: identity.did,
       handle: identity.handle,
