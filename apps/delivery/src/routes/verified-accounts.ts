@@ -4,7 +4,7 @@ import { parseHiddenSections } from '@blueyvatar/core/profile-sections'
 import { PLATFORMS, PLATFORM_LABELS, claimLabel, isPlatform, normalizeClaim } from '@blueyvatar/core/verification'
 import type { Hono } from 'hono'
 import type { Ctx } from '../context.js'
-import { fail } from '../http.js'
+import { fail, type AppEnv } from '../http.js'
 import type { AccountQuery } from '../store.js'
 
 /** Results per page. Fixed so a client cannot ask for a bulk dump. */
@@ -35,7 +35,7 @@ function queriesFor(username: string, service: string | undefined): AccountQuery
   return out
 }
 
-export function mountVerifiedAccounts(app: Hono, ctx: Ctx): void {
+export function mountVerifiedAccounts(app: Hono<AppEnv>, ctx: Ctx): void {
   const { deps, logger, profileBase, entitle } = ctx
 
   // The platforms a verified account can be on: ids as they appear in profile JSON, and display labels.

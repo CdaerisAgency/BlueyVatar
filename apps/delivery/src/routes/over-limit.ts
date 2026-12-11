@@ -1,11 +1,11 @@
 import type { Hono } from 'hono'
 import { entitlementsFor } from '@blueyvatar/core'
 import type { Ctx } from '../context.js'
-import { fail, overloaded } from '../http.js'
+import { fail, overloaded, type AppEnv } from '../http.js'
 import { ResizeBusyError } from '../resize.js'
 import { DEFAULT_IMG_FILE, respondDefaultImage } from './default.js'
 
-export function mountOverLimit(app: Hono, ctx: Ctx): void {
+export function mountOverLimit(app: Hono<AppEnv>, ctx: Ctx): void {
   const { deps } = ctx
 
   // Target of the over-limit redirect. Unsigned and public like /default: the owner's uploaded

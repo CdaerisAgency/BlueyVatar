@@ -1,9 +1,9 @@
 import type { Hono } from 'hono'
 import { historyDays, historyPeriods, includedVolume, periodEndOf, periodStartOf } from '@blueyvatar/core'
 import type { Ctx } from '../context.js'
-import { fail } from '../http.js'
+import { fail, type AppEnv } from '../http.js'
 
-export function mountUsage(app: Hono, ctx: Ctx): void {
+export function mountUsage(app: Hono<AppEnv>, ctx: Ctx): void {
   const { deps, entitle } = ctx
 
   // Usage API (spec sections 10.3 and 11.1). Secret keys only. The call hits the rate limit like any

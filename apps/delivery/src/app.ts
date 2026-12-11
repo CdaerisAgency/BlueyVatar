@@ -3,6 +3,7 @@ import {
 } from '@blueyvatar/core'
 import type { SiteSettings } from '@blueyvatar/core/settings'
 import { Hono, type Context } from 'hono'
+import type { AppEnv } from './http.js'
 import type { UsageAlerts } from './alerts.js'
 import { createCtx } from './context.js'
 import { errorBody } from './errors.js'
@@ -75,14 +76,14 @@ export interface AppDeps {
 }
 
 export function createApp(deps: AppDeps) {
-  const app = new Hono()
+  const app = new Hono<AppEnv>()
   const ctx = createCtx(deps)
   const { logger, metrics } = ctx
 
   // Request id first, so every response, including origin lock rejections and errors, carries it.
   app.use('*', async (c, next) => {
     const id = requestIdFrom(c.req.header(REQUEST_ID_HEADER))
-    c.set('requestId' as never, id as never)
+    c.set('requestId', id)
     c.header(REQUEST_ID_HEADER, id)
     const started = performance.now()
     await next()
@@ -105,7 +106,7 @@ export function createApp(deps: AppDeps) {
   if (deps.originSecret) app.use('*', originLock(deps.originSecret))
 
   app.onError((err, c) => {
-    const requestId = c.get('requestId' as never) as string | undefined
+    const requestId = c.get('requestId')
     logger.error('unhandled error', { requestId, method: c.req.method, route: c.req.routePath, err })
     deps.errors?.captureException(err, { requestId, method: c.req.method, url: c.req.url, headers: c.req.raw.headers })
     c.header(REQUEST_ID_HEADER, requestId ?? '')

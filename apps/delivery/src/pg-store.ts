@@ -9,7 +9,14 @@ import type { Meter, ServiceMeter, UsageMeter, UsageSnapshot } from './usage.js'
 /** Postgres implementations of the delivery stores, against db/migrations/0001_init.sql. */
 
 export function createPool(connectionString: string): pg.Pool {
-  return new pg.Pool({ connectionString, max: Number(process.env.PG_POOL_MAX ?? 10) })
+  return new pg.Pool({
+    connectionString,
+    max: Number(process.env.PG_POOL_MAX ?? 10),
+    // A stalled database fails requests in seconds instead of hanging them, and idle clients are released.
+    connectionTimeoutMillis: 5_000,
+    idleTimeoutMillis: 30_000,
+    statement_timeout: 10_000,
+  })
 }
 
 /** SHA256 hex of an API key. Only this hash is stored (api_keys.key_hash). */

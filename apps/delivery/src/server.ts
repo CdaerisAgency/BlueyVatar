@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto'
+import { once } from 'node:events'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { serve } from '@hono/node-server'
 import type pg from 'pg'
 import { DEFAULT_ADAPTERS } from '@blueyvatar/core'
@@ -21,7 +23,7 @@ import { assertFixtureResolverAllowed, selectResolver } from './fixture-resolver
 import { MemoryIndexStore, type IndexStore } from './store.js'
 import { MemoryUsageMeter, type UsageMeter } from './usage.js'
 
-interface Stores { pool?: pg.Pool; index: IndexStore; licenses: LicenseStore; limiter: RateLimiter; usage: UsageMeter; ledger: AlertLedger }
+interface Stores { pool?: pg.Pool; index: IndexStore; licenses: LicenseStore; limiter: RateLimiter; usage: UsageMeter; ledger: AlertLedger; flush?: () => Promise<void> }
 
 // Postgres when DATABASE_URL is set (schema in db/migrations); memory stores for local dev.
 function stores(): Stores {
@@ -46,16 +48,12 @@ function stores(): Stores {
   if (!(flushMs > 0)) return { pool, index: new PgIndexStore(pool), licenses: new PgLicenseStore(pool), limiter: pgLimiter, usage: pgUsage, ledger: new PgAlertLedger(pool) }
   const limiter = new BatchedRateLimiter(pgLimiter, { flushMs, onError })
   const usage = new BatchedUsageMeter(pgUsage, { flushMs, onError })
-  // settings is declared below; the handler only runs after startup, so it is initialized by then.
-  const shutdown = () => { settings.stop(); void Promise.all([limiter.close(), usage.close()]).finally(() => process.exit(0)) }
-  process.once('SIGTERM', shutdown)
-  process.once('SIGINT', shutdown)
-  return { pool, index: new PgIndexStore(pool), licenses: new PgLicenseStore(pool), limiter, usage, ledger: new PgAlertLedger(pool) }
+  return { pool, index: new PgIndexStore(pool), licenses: new PgLicenseStore(pool), limiter, usage, ledger: new PgAlertLedger(pool), flush: async () => { await Promise.all([limiter.close(), usage.close()]) } }
 }
 
 // Load-test fixture resolver (issue #149): refuse to start before anything else when it is set outside staging.
 assertFixtureResolverAllowed(process.env)
-const { pool, index, licenses, limiter, usage, ledger } = stores()
+const { pool, index, licenses, limiter, usage, ledger, flush } = stores()
 if (pool) { scheduleRateWindowCleanup(pool); scheduleLogRetention(pool) }
 // Usage alerts go to the owner's primary email when a database is configured; otherwise they are logged.
 const alertSink = pool
@@ -118,7 +116,21 @@ const app = createApp({
 })
 
 const port = Number(process.env.PORT ?? 3001)
-serve({ fetch: app.fetch, port }, () => log.info('delivery listening', { port }))
+const server = serve({ fetch: app.fetch, port }, () => log.info('delivery listening', { port }))
+// Rolling deploys: stop accepting, let in-flight responses finish for up to 10 s, flush batched counters, then exit.
+const SHUTDOWN_DEADLINE_MS = 10_000
+let stopping: Promise<void> | undefined
+function shutdown() {
+  stopping ??= (async () => {
+    settings.stop()
+    server.close()
+    await Promise.race([once(server, 'close'), sleep(SHUTDOWN_DEADLINE_MS)])
+    await flush?.()
+  })()
+  void stopping.finally(() => process.exit(0))
+}
+process.once('SIGTERM', shutdown)
+process.once('SIGINT', shutdown)
 
 process.on('unhandledRejection', (err) => {
   log.error('unhandled rejection', { err })

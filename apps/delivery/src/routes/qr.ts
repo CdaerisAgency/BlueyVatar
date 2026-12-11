@@ -5,7 +5,7 @@ import {
 import type { Hono } from 'hono'
 import { gateProfile, type Ctx } from '../context.js'
 import type { ErrorCode } from '../errors.js'
-import { fail, overloaded } from '../http.js'
+import { fail, overloaded, type AppEnv } from '../http.js'
 import { defaultSvg } from '../defaults.js'
 import { ResizeBusyError } from '../resize.js'
 import type { Identity } from '../resolver.js'
@@ -30,7 +30,7 @@ function dataUri(bytes: Uint8Array, mime: 'image/png' | 'image/jpeg'): string {
 }
 const isPng = (b: Uint8Array) => b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47
 
-export function mountQr(app: Hono, ctx: Ctx): void {
+export function mountQr(app: Hono<AppEnv>, ctx: Ctx): void {
   const { deps, logger, profileBase, entitle, findIdentity } = ctx
 
   async function logoImage(): Promise<CenterImage | null> {

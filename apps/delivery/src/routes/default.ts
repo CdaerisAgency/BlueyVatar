@@ -1,7 +1,7 @@
 import type { Context, Hono } from 'hono'
 import { DEFAULT_STYLES, ROBOHASH_SETS, type DefaultStyle, type RobohashSet } from '@blueyvatar/core'
 import type { Ctx } from '../context.js'
-import { fail, overloaded } from '../http.js'
+import { fail, overloaded, type AppEnv } from '../http.js'
 import { cleanInitials, defaultSvg } from '../defaults.js'
 import { ResizeBusyError } from '../resize.js'
 
@@ -26,7 +26,7 @@ export async function respondDefaultImage(c: Context, deps: Ctx['deps'], style: 
   })
 }
 
-export function mountDefault(app: Hono, ctx: Ctx): void {
+export function mountDefault(app: Hono<AppEnv>, ctx: Ctx): void {
   const { deps } = ctx
 
   // Defaults stay unsigned: they carry no user content, no visibility rule applies to them, and

@@ -2,7 +2,7 @@ import type { Hono, Context } from 'hono'
 import { ABSOLUTE_MAX_SIZE, DEFAULT_SIZE, ParamError, entitlementsFor, isMd5Hex, isSha256Hex, parseAvatarParams, parseIdentifier, pickCandidate, type AvatarParams } from '@blueyvatar/core'
 import type { Ctx } from '../context.js'
 import type { ErrorCode } from '../errors.js'
-import { fail } from '../http.js'
+import { fail, type AppEnv } from '../http.js'
 import { cleanInitials, initialsFromName } from '../defaults.js'
 import type { Identity } from '../resolver.js'
 
@@ -19,7 +19,7 @@ function memoPerDid<T>(f: (did: string) => Promise<T>): (did: string) => Promise
   }
 }
 
-export function mountAvatar(app: Hono, ctx: Ctx): void {
+export function mountAvatar(app: Hono<AppEnv>, ctx: Ctx): void {
   const { deps, metrics, entitle, visibilityAllows, signedPath } = ctx
 
   function respondDefault(c: Context, p: AvatarParams, seed: string, initials: string) {

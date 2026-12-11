@@ -8,14 +8,14 @@ import { labelBlocksBlob, selfLabelHidesAccount } from '../label-block.js'
 import type { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { gateProfile, type Ctx } from '../context.js'
-import { fail } from '../http.js'
+import { fail, type AppEnv } from '../http.js'
 import type { Identity } from '../resolver.js'
 
 /** Export suffixes on /profile/:id. */
 const EXPORT_SUFFIX = new RegExp(`\\.(${EXPORT_FORMATS.join('|')})$`, 'i')
 const isExportFormat = (v: string): v is ExportFormat => (EXPORT_FORMATS as readonly string[]).includes(v)
 
-export function mountProfile(app: Hono, ctx: Ctx): void {
+export function mountProfile(app: Hono<AppEnv>, ctx: Ctx): void {
   const { deps, logger, metrics, profileBase, entitle, isCrossOrigin, signedPath, findIdentity } = ctx
 
   // Hovercards on other sites read profile JSON from the browser. No cookies are

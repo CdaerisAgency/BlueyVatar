@@ -2,9 +2,9 @@ import type { Hono } from 'hono'
 import { parseIdentifier } from '@blueyvatar/core'
 import { parseHiddenSections } from '@blueyvatar/core/profile-sections'
 import { gateProfile, type Ctx } from '../context.js'
-import { fail } from '../http.js'
+import { fail, type AppEnv } from '../http.js'
 
-export function mountGo(app: Hono, ctx: Ctx): void {
+export function mountGo(app: Hono<AppEnv>, ctx: Ctx): void {
   const { deps, logger, profileBase, entitle } = ctx
 
   // Public redirect from a QR code to one of the user's verified platforms, or to the profile page

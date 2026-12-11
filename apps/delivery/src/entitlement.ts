@@ -1,3 +1,4 @@
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { entitlementsFor, normalizeTier, type Tier } from '@blueyvatar/core'
 import type { SiteSettings } from '@blueyvatar/core/settings'
 import type { ErrorCode } from './errors.js'
@@ -31,7 +32,7 @@ export function rateKeyForIp(ip: string): string {
 
 export type EntitlementResult =
   | { ok: true; tier: Tier; licenseId: string | null; /** Null for anonymous callers. */ keyKind: 'secret' | 'publishable' | null; window: RateWindow }
-  | { ok: false; status: number; code: ErrorCode; message: string; window?: RateWindow; /** True when a 429 came from a request limit, not a bad key or origin. */ overLimit: boolean }
+  | { ok: false; status: ContentfulStatusCode; code: ErrorCode; message: string; window?: RateWindow; /** True when a 429 came from a request limit, not a bad key or origin. */ overLimit: boolean }
 
 /** Steps 1 to 4 of the request pipeline in spec section 12. */
 export async function checkEntitlement(

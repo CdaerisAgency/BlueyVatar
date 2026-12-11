@@ -1,12 +1,16 @@
 import type { Context } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { errorBody, type ErrorCode } from './errors.js'
 import type { EntitlementResult } from './entitlement.js'
 import type { ResizeBusyError } from './resize.js'
 
-export function fail(c: Context, status: number, code: ErrorCode, message: string) {
+/** Hono variables. requestId is set by the first middleware in app.ts. */
+export type AppEnv = { Variables: { requestId: string } }
+
+export function fail(c: Context<AppEnv>, status: ContentfulStatusCode, code: ErrorCode, message: string) {
   // Server errors carry the request id in the body so a user can quote it. Client errors do not:
   // hash lookups must answer byte for byte the same whether or not a link exists (issue 59).
-  return c.json(errorBody(code, message, status >= 500 ? (c.get('requestId' as never) as string | undefined) : undefined), status as 400)
+  return c.json(errorBody(code, message, status >= 500 ? c.get('requestId') : undefined), status)
 }
 
 /** Shed response when the resize queue is full: 503 with Retry-After, never cached. */
