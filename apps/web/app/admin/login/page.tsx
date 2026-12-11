@@ -3,6 +3,8 @@ import { Button } from '../../../components/Button'
 import { requireAdminDid } from '../../../lib/admin/guard'
 import { adminLogin } from '../actions'
 
+export const metadata = { title: 'Admin sign-in' }
+
 export default async function AdminLoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   await requireAdminDid()
   const { error } = await searchParams

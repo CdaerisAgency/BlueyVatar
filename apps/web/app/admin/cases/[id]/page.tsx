@@ -15,6 +15,12 @@ import { CaseForm, defaultFacts } from './CaseForm'
 
 const label = (k: string) => REASON_LABELS[k as Reason] ?? k
 
+/** The tab title matches the h1, `Case #<id>`. Built from the URL only; bad ids 404 in the page itself. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<{ title?: string }> {
+  const id = Number((await params).id)
+  return Number.isSafeInteger(id) ? { title: `Case #${id}` } : {}
+}
+
 export default async function CasePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string }> }) {
   const { did, pool } = await requireAdmin()
   const id = Number((await params).id)
