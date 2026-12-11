@@ -79,6 +79,9 @@ describe('issue text', () => {
     expect(neutralize('ping @octocat about #12')).not.toMatch(/@octocat|#12/)
     expect(neutralize('mail me at a@b.co')).toBe('mail me at a@b.co')
   })
+  it('neutralizes owner/repo#12 and GH-12 references', () => {
+    expect(neutralize('see owner/repo#12 and GH-12')).not.toMatch(/#12|GH-12/)
+  })
   it('titles from the first line, trimmed', () => {
     expect(issueTitle('Upload fails\nmore detail')).toBe('Upload fails')
     expect(issueTitle('y'.repeat(300)).length).toBe(200)
