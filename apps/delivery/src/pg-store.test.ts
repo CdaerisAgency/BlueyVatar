@@ -100,6 +100,16 @@ describe.skipIf(!url)('postgres stores', () => {
     expect(await index.searchVerifiedAccounts([...gh, { platform: 'x', uri: 'https://x.com/search-me', ci: true }], 1, 1)).toEqual([{ did: 'did:plc:s6', platform: 'x', uri: 'https://x.com/search-me' }])
   })
 
+  it('applies case folding per query in one search and never matches across platforms', async () => {
+    const index = new PgIndexStore(pool)
+    // The exact query misses the cased uri and the folded query finds only its own platform's claim.
+    expect(await index.searchVerifiedAccounts([
+      { platform: 'github', uri: 'https://github.com/search-me', ci: false },
+      { platform: 'x', uri: 'https://x.com/SEARCH-ME', ci: true },
+    ], 10, 0)).toEqual([{ did: 'did:plc:s6', platform: 'x', uri: 'https://x.com/search-me' }])
+    expect(await index.searchVerifiedAccounts([{ platform: 'x', uri: 'https://github.com/search-me', ci: true }], 10, 0)).toEqual([])
+  })
+
   it('looks up MD5 hashes only for links that stored one, with the same opt-out', async () => {
     const index = new PgIndexStore(pool)
     const sha = 'b'.repeat(64)

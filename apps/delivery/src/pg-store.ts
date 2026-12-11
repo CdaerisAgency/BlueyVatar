@@ -155,12 +155,14 @@ export class PgIndexStore implements IndexStore {
   async searchVerifiedAccounts(queries: AccountQuery[], limit: number, offset: number): Promise<VerifiedAccountMatch[]> {
     if (!queries.length) return []
     // Exact match on the canonical uri, same attestation rule as verifiedAccounts, hidden claims excluded.
-    // Without an index on claims (platform, lower(uri)) this reads the claims table; see the PR notes.
+    // Each predicate can use (platform, lower(uri)) from migration 0047. See docs/research/verified-account-search-v1.md.
     const { rows } = await this.pool.query<{ did: string; platform: string; uri: string }>(
       `SELECT c.did, c.platform, c.uri
          FROM claims c
          JOIN unnest($1::text[], $2::text[], $3::boolean[]) AS q(platform, uri, ci)
-           ON q.platform = c.platform AND (CASE WHEN q.ci THEN lower(c.uri) = lower(q.uri) ELSE c.uri = q.uri END)
+           ON q.platform = c.platform
+          AND lower(c.uri) = lower(q.uri)
+          AND (q.ci OR c.uri = q.uri)
          JOIN LATERAL (
            SELECT result, claim_uri FROM attestations
             WHERE claim_did = c.did AND claim_rkey = c.rkey
