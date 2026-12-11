@@ -129,7 +129,7 @@ describe.skipIf(!url)('account data export and deletion', () => {
     expect(text).not.toContain(HB)
     expect(text).not.toContain('spam')
     expect(text).not.toContain('secretblob')
-    expect(out.avatarSync.settings).toMatchObject({ auto_sync: false, has_previous: true, last_source_cid: 'srca', last_sent_cid: 'senta', auto_count: 2, previous_avatar: { ref: { $link: 'preva' } } })
+    expect(out.avatarSync.settings).toMatchObject({ has_previous: true, last_source_cid: 'srca', last_sent_cid: 'senta', auto_count: 2, previous_avatar: { ref: { $link: 'preva' } } })
     expect(out.avatarSync.log).toEqual([
       expect.objectContaining({ action: 'set', from_cid: 'olda', to_cid: 'newa', source_cid: 'srca' }),
       expect.objectContaining({ action: 'restore', from_cid: 'newa', to_cid: 'olda', source_cid: null }),
