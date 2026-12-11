@@ -7,7 +7,7 @@ import type { BillingStore, BillingTx, SubscriptionRow } from './store'
 import { log, metrics, reportError } from '../obs'
 import { siteUrl } from '../site'
 
-/** Events the endpoint acts on. Subscribe the Stripe webhook endpoint to exactly these (docs/deploy.md). */
+/** Events the endpoint acts on. Subscribe the Stripe webhook endpoint to exactly these (docs/deploy/stripe-v1.md). */
 export const HANDLED_EVENTS = [
   'checkout.session.completed',
   'customer.subscription.created',

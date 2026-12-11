@@ -4,7 +4,7 @@ export const EXPIRY_CHOICES = ['forever', '30d', '90d', '1y'] as const
 export type ExpiryChoice = (typeof EXPIRY_CHOICES)[number]
 export const DEFAULT_EXPIRY: ExpiryChoice = 'forever'
 
-/** Stored as `api_keys.expires_at`: null is Forever, so no migration is needed beyond 0035. */
+/** Stored as `api_keys.expires_at`: null is Forever. */
 export const EXPIRY_LABELS: Record<ExpiryChoice, string> = {
   forever: 'Forever',
   '30d': '30 days',

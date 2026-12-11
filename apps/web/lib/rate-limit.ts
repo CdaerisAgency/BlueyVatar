@@ -4,7 +4,7 @@ import type pg from 'pg'
 import { saltSecret } from '@blueyvatar/core/hash'
 
 /**
- * Shared limiter for the web app's expensive or abusable routes (issue 151, spec sections 9, 12 and 13).
+ * Shared limiter for the web app's expensive or abusable routes.
  * Counts live in the same `rate_windows` table that delivery uses, so every web instance shares them.
  * Bucket keys are prefixed `web:` and carry only a salted hash of the IP or DID, never the raw value.
  */

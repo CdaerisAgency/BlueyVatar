@@ -1,9 +1,9 @@
 import type { Plan } from '../records'
 
 /**
- * The effects catalog (issues #218 and #283). Closed lists, so a saved look is always one of a few known values and
- * the number of rendered variants stays small. Each effect says who may use it. Admin-issued free effects (#308)
- * will add a grant check in `canUse` and nothing else here: the catalog and renderer stay as they are.
+ * The effects catalog. Closed lists, so a saved look is always one of a few known values and the number of rendered
+ * variants stays small. Each effect says who may use it. Admin-issued free effect offers feed `grants` in `canUse`
+ * and nothing else here, so the catalog and renderer stay as they are.
  */
 export type FrameStyle = 'ring' | 'double' | 'dashed' | 'thick' | 'dotted' | 'inset'
 export type FilterId = 'mono' | 'sepia' | 'warm' | 'cool' | 'contrast'
@@ -56,14 +56,13 @@ export const EFFECT_ACCESS: Record<EffectId, Access> = {
 }
 
 /**
- * Whether an effect may be used now. `grants` is the room for #308: effect ids an admin issued to this account for a
- * window. Nothing passes grants yet, so today this is the plan check alone.
+ * Whether an effect may be used now. `grants` holds the effect ids an admin offered this account for a window (see
+ * grants.ts). Frames and filters need Plus or a grant; the away badge is always free.
  */
 export function canUse(effect: EffectId, plan: Plan, grants: readonly EffectId[] = []): boolean {
   return EFFECT_ACCESS[effect] === 'free' || plan === 'plus' || grants.includes(effect)
 }
 
-/** One look per profile for now. Per-image looks later can reuse this type as a field on one image. */
 /** A look may combine one frame and one filter, plus the out-of-office badge. */
 export type Look = { frame?: { style: FrameStyle; color: string }; filter?: FilterId; badge?: Badge }
 
