@@ -108,10 +108,11 @@ export async function performCaseAction(pool: pg.Pool, actor: string, input: Act
   if (!allowedActions(c0).includes(input.action)) return { ok: false, error: `${ACTION_LABELS[input.action]} is not available for this case.` }
 
   // Inputs and the owner notice are checked before any change.
-  const cid = input.cid && CID_RE.test(input.cid) ? input.cid : c0.subject_cid
+  if (input.cid && !CID_RE.test(input.cid)) return { ok: false, error: 'That image ID is not valid.' }
+  const cid = input.cid || c0.subject_cid
   if (input.action === 'rating_change') {
     if (!input.rating || !RATINGS.includes(input.rating)) return { ok: false, error: 'Choose a rating.' }
-    if (!cid || !detail0.images.some((i) => i.cid === cid)) return { ok: false, error: 'Choose an indexed image of this account.' }
+    if (!cid || !(await pool.query('SELECT 1 FROM images WHERE did = $1 AND cid = $2', [c0.subject_did, cid])).rowCount) return { ok: false, error: 'Choose an indexed image of this account.' }
   }
   if (input.action === 'remove_image' && input.scope === 'image' && !cid) return { ok: false, error: 'This case has no single image. Remove all images or open a case on the image.' }
   let tag = ''

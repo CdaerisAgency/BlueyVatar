@@ -387,4 +387,25 @@ describe.skipIf(!url)('review portal', () => {
     expect(m.backlog).toMatchObject({ open: 1, oldestHours: 36, medianHours: 36 })
     expect(m.overturn).toEqual({ decided: 0, overturned: 0, rate: null })
   })
+
+  it('refuses a malformed image ID instead of acting on the subject image', async () => {
+    const d = did()
+    const img = cid()
+    await image(d, img)
+    const id = (await sig(d, 'illegal', { cid: img })).caseId
+    await claimCase(pool, id, A, T0)
+    expect(await act(id, 'remove_image', { scope: 'image', cid: 'not a cid!' })).toMatchObject({ ok: false })
+    expect((await pool.query('SELECT 1 FROM blocked_images WHERE did = $1', [d])).rows).toEqual([])
+  })
+
+  it('changes the rating of an image older than the 12 the case page shows', async () => {
+    const d = did()
+    const old = cid()
+    await image(d, old, 'g')
+    for (let i = 0; i < 12; i++) await image(d, cid(), 'g')
+    const id = (await sig(d, 'explicit', { cid: old })).caseId
+    await claimCase(pool, id, A, T0)
+    expect(await act(id, 'rating_change', { cid: old, rating: 'x' })).toMatchObject({ ok: true })
+    expect((await pool.query('SELECT rating FROM images WHERE did = $1 AND cid = $2', [d, old])).rows[0].rating).toBe('x')
+  })
 })
