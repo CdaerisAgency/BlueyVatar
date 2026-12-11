@@ -20,7 +20,7 @@ The test drives the same wiring as production. `src/wiring.ts` (`createIndexer`)
 
 ## How it works
 
-1. `apps/indexer/live-stack` (its own `package.json`, not a pnpm workspace member) starts an in-memory PLC directory and a PDS from `@atproto/dev-env` and creates one account. Nothing is sent to the network and no real account is used.
+1. `apps/indexer/live-stack` (a pnpm workspace member with pinned dependencies) starts an in-memory PLC directory and a PDS from `@atproto/dev-env` and creates one account. Nothing is sent to the network and no real account is used.
 2. The test starts Tap with `TAP_PLC_URL` pointing at that PLC directory and `TAP_RELAY_URL` pointing at that PDS (a PDS serves `com.atproto.sync.subscribeRepos` itself, so no relay is needed). It uses `TAP_NO_REPLAY=true`, a random admin password, and `TAP_RETRY_TIMEOUT=3s`.
 3. The test signs in, writes records over XRPC, calls `tap.addRepos`, and consumes events through `@atproto/tap`.
 4. Postgres: a throwaway schema in `TEST_DATABASE_URL` with all migrations applied, dropped at the end.
@@ -36,7 +36,7 @@ export TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/blueyvatar_
 pnpm tap:live:local
 ```
 
-`tools/tap-live-local.sh` runs `npm ci` in `apps/indexer/live-stack`, builds core, sets `LIVE_TAP_TEST=1`, and runs `pnpm --filter @blueyvatar/indexer test:tap-live`. The first run pulls the Tap image. Each wait times out after 90 seconds (`TAP_LIVE_TIMEOUT_MS`), and a timeout message lists the events seen and the tail of Tap's logs.
+`tools/tap-live.sh --local` (run by `pnpm tap:live:local`) builds core, sets `LIVE_TAP_TEST=1`, and runs `pnpm --filter @blueyvatar/indexer test:tap-live`. `pnpm install` at the root installs `apps/indexer/live-stack` too. The first run pulls the Tap image. Each wait times out after 90 seconds (`TAP_LIVE_TIMEOUT_MS`), and a timeout message lists the events seen and the tail of Tap's logs.
 
 Skip rules:
 

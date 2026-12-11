@@ -30,24 +30,12 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Point the test at the service port
         run: echo "TEST_DATABASE_URL=postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/blueyvatar_test" >> "$GITHUB_ENV"
 
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 10.28.0
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-
-      - name: Install
-        run: pnpm install --frozen-lockfile
-
-      - name: Generate lexicon types
-        run: pnpm lex:build
+      - uses: ./.github/actions/setup
 
       - name: Live Tap test
         run: pnpm tap:live:local

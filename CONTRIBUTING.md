@@ -17,9 +17,9 @@ See the README for the repository layout and how to run each service.
 
 | Command | What it does |
 | --- | --- |
-| `pnpm -r typecheck` | Typecheck every package |
-| `pnpm -r test` | Run every test suite |
-| `pnpm -r build` | Build every package |
+| `pnpm typecheck` | Typecheck every package |
+| `pnpm test` | Run every test suite |
+| `pnpm build` | Build every package |
 | `pnpm db:migrate` | Apply `db/migrations` to the database in `DATABASE_URL` |
 | `pnpm e2e` | Run the browser tests in `apps/web/e2e` (see "Browser tests") |
 | `pnpm smoke -- --env staging\|production` | Smoke test deployed apps (see "Smoke test") |
@@ -32,13 +32,13 @@ Pull requests that change what users or API developers see add one fragment file
 
 ## Tests with a local Postgres
 
-The Postgres integration tests run when `TEST_DATABASE_URL` is set and skip otherwise. Each run creates and drops its own schema, so a shared scratch database is fine. CI uses `postgres:16`:
+The Postgres integration tests run when `TEST_DATABASE_URL` is set and skip otherwise; without it, `pnpm test` prints a warning, and CI fails instead (`tools/check-test-db.mjs`). Each run creates and drops its own schema, so a shared scratch database is fine. CI uses `postgres:16`:
 
 ```sh
 docker run -d --name blueyvatar-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=blueyvatar_test -p 5432:5432 postgres:16
 export TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/blueyvatar_test
 DATABASE_URL=$TEST_DATABASE_URL pnpm db:migrate
-pnpm -r test
+pnpm test
 ```
 
 ## Browser tests
@@ -73,7 +73,7 @@ SMOKE_ORIGIN_SECRET=... SMOKE_HANDLE=alice.bsky.social pnpm smoke -- --env stagi
 | `SMOKE_HANDLE` | An account with an avatar. Without it the cache and profile checks are skipped |
 | `SMOKE_OPTED_OUT_HASH` | SHA256 of an email whose owner opted out. Without it the script compares two random unlinked hashes |
 
-`.github/workflows/deploy.yml` runs it against production after each deploy and fails the workflow on error. Set the repository variables `SMOKE_HANDLE` and `SMOKE_OPTED_OUT_HASH` to enable the optional checks. Its unit tests run with `pnpm -r test`.
+`.github/workflows/deploy.yml` runs it against production after each deploy and fails the workflow on error. Set the repository variables `SMOKE_HANDLE` and `SMOKE_OPTED_OUT_HASH` to enable the optional checks. Its unit tests run with `pnpm test`.
 
 ## Migrations
 

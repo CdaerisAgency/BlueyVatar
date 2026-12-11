@@ -11,7 +11,7 @@ name: Tangled mirror
 #                                 or ssh://git@knot.example.com:2222/<handle>/<repo>
 #   variable TANGLED_KNOWN_HOSTS  optional, one or more known_hosts lines for the knot. When set,
 #                                 the host key is pinned. When unset, the job runs ssh-keyscan.
-# If TANGLED_SSH_KEY or TANGLED_REMOTE is unset, the job prints a notice and stops with success.
+# The job is skipped while TANGLED_REMOTE is unset. Once it is set, a missing TANGLED_SSH_KEY fails the run.
 on:
   push:
     branches:
@@ -35,31 +35,27 @@ jobs:
     # nothing behind on the owner's runner.
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    if: vars.TANGLED_REMOTE != ''
     env:
       TANGLED_SSH_KEY: ${{ secrets.TANGLED_SSH_KEY }}
       TANGLED_REMOTE: ${{ vars.TANGLED_REMOTE }}
       TANGLED_KNOWN_HOSTS: ${{ vars.TANGLED_KNOWN_HOSTS }}
     steps:
       - name: Check configuration
-        id: config
         run: |
-          if [ -z "$TANGLED_SSH_KEY" ] || [ -z "$TANGLED_REMOTE" ]; then
-            echo "::notice title=Tangled mirror skipped::Set the TANGLED_SSH_KEY secret and the TANGLED_REMOTE variable to turn on the mirror. See docs/research/tangled-mirror-v1.md."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          if [ -z "$TANGLED_SSH_KEY" ]; then
+            echo "::error title=Tangled mirror::Set the TANGLED_SSH_KEY secret. See docs/research/tangled-mirror-v1.md."
+            exit 1
           fi
 
       # fetch-depth 0 brings all history, branches and tags, so origin/main and every tag exist
       # locally even when the run was started by a tag (detached HEAD).
-      - uses: actions/checkout@v7
-        if: steps.config.outputs.enabled == 'true'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Set up SSH
-        if: steps.config.outputs.enabled == 'true'
         run: |
           umask 077
           ssh_dir="$RUNNER_TEMP/tangled-ssh"
@@ -108,12 +104,11 @@ jobs:
       # Tags are pushed without "+" as well, so a moved tag fails and a deleted tag stays on
       # Tangled until removed by hand.
       - name: Push main and tags
-        if: steps.config.outputs.enabled == 'true'
         run: |
           git push "$TANGLED_REMOTE" \
             "refs/remotes/origin/main:refs/heads/main" \
             "refs/tags/*:refs/tags/*"
 
       - name: Remove the key
-        if: always() && steps.config.outputs.enabled == 'true'
+        if: always()
         run: rm -rf "$RUNNER_TEMP/tangled-ssh"

@@ -28,10 +28,17 @@ export function assertTargetAllowed(urlString, iKnow = false) {
   return c
 }
 
-/** Database guard for the seed script: loopback or a host that names staging. */
+/** Host libpq connects to: the ?host= query parameter, then the URL host, then PGHOST. */
+function databaseHost(connectionString) {
+  const url = new URL(connectionString)
+  return (url.searchParams.get('host') || url.hostname || process.env.PGHOST || '').toLowerCase()
+}
+
+/** Database guard for the seed script: loopback or a host that names staging. An empty host is always refused. */
 export function assertDatabaseAllowed(connectionString, iKnow = false) {
-  const host = new URL(connectionString).hostname.toLowerCase()
-  const ok = LOOPBACK.has(host) || /^127\./.test(host) || STAGING.test(host) || host === ''
+  const host = databaseHost(connectionString)
+  if (host === '') throw new Error('Refusing to seed: the connection string has no host and PGHOST is unset.')
+  const ok = LOOPBACK.has(host) || /^127\./.test(host) || STAGING.test(host)
   if (!ok && !iKnow) {
     throw new Error(`Refusing to seed ${host}: not loopback and the host name does not contain "staging". Pass --i-know to override.`)
   }

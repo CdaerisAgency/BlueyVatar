@@ -7,8 +7,8 @@ name: WordPress.org release
 #   must match the plugin header "Version" and the readme.txt "Stable tag".
 # - Run it from the Actions tab (workflow_dispatch) to build the zip only, for example for the first
 #   submission. Manual runs never deploy.
-# - The deploy step needs the repository secrets WPORG_SVN_USERNAME and WPORG_SVN_PASSWORD. When they are
-#   missing the job builds the zip, prints a notice, and skips the deploy.
+# - The deploy step needs the repository secrets WPORG_SVN_USERNAME and WPORG_SVN_PASSWORD. A tag push fails
+#   after the zip is built when they are missing. Manual runs do not need them.
 
 on:
   push:
@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Read and check the version
         id: version
@@ -76,30 +76,27 @@ jobs:
           zip -r "$SLUG-${{ steps.version.outputs.version }}.zip" "$SLUG"
           unzip -l "$SLUG-${{ steps.version.outputs.version }}.zip"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ env.SLUG }}-${{ steps.version.outputs.version }}
           path: build/${{ env.SLUG }}-${{ steps.version.outputs.version }}.zip
           if-no-files-found: error
 
       - name: Check for SVN credentials
-        id: creds
         if: github.event_name == 'push' && github.ref_type == 'tag'
         env:
           WPORG_SVN_USERNAME: ${{ secrets.WPORG_SVN_USERNAME }}
           WPORG_SVN_PASSWORD: ${{ secrets.WPORG_SVN_PASSWORD }}
         run: |
-          if [ -n "$WPORG_SVN_USERNAME" ] && [ -n "$WPORG_SVN_PASSWORD" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::WPORG_SVN_USERNAME or WPORG_SVN_PASSWORD is not set. The zip was built; the wordpress.org deploy was skipped."
-            echo "present=false" >> "$GITHUB_OUTPUT"
+          if [ -z "$WPORG_SVN_USERNAME" ] || [ -z "$WPORG_SVN_PASSWORD" ]; then
+            echo "::error title=wordpress.org deploy::WPORG_SVN_USERNAME and WPORG_SVN_PASSWORD must be set before a wordpress-v tag can be published."
+            exit 1
           fi
 
       # 10up/action-wordpress-plugin-deploy 2.3.0. It copies BUILD_DIR to SVN trunk, ASSETS_DIR to SVN
       # assets, and tags trunk as VERSION, in one SVN commit. It skips the deploy when the tag already exists.
       - name: Deploy to wordpress.org
-        if: github.event_name == 'push' && github.ref_type == 'tag' && steps.creds.outputs.present == 'true'
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         uses: 10up/action-wordpress-plugin-deploy@54bd289b8525fd23a5c365ec369185f2966529c2 # 2.3.0
         env:
           SVN_USERNAME: ${{ secrets.WPORG_SVN_USERNAME }}
