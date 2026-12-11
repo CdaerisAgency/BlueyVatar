@@ -16,7 +16,7 @@ Optional: `SMOKE_HANDLE` and `SMOKE_OPTED_OUT_HASH` (variables) enable the extra
 
 **Choosing the target.** When you start the run, pick `target`: `both` (the default) or `staging`. `staging` stops after the staging smoke test. Both choices need `FLY_DEPLOY_ENABLED` and the `main` branch.
 
-**Other rules.** The jobs install flyctl with `superfly/flyctl-actions/setup-flyctl` (<https://github.com/superfly/flyctl-actions>), run only for `refs/heads/main`, and GitHub creates the `staging` and `production` environments on first use with no reviewers. CI (`ci.yml`), the npm publish and Live Tap workflows run on GitHub-hosted `ubuntu-latest`; the old `CI_RUNNER` variable is retired. Runs queue under `concurrency: deploy-<ref>` and never cancel each other. The flyctl version is `latest`; pin an exact release when you pick one.
+**Other rules.** The jobs install flyctl with `superfly/flyctl-actions/setup-flyctl` (<https://github.com/superfly/flyctl-actions>), run only for `refs/heads/main`, and GitHub creates the `staging` and `production` environments on first use with no reviewers. CI (`ci.yml`), the npm publish and Live Tap workflows run on GitHub-hosted `ubuntu-latest`; the `CI_RUNNER` variable gates CI on the owner's runner, with a GitHub-hosted fallback when unset. Runs queue under `concurrency: deploy-<ref>` and never cancel each other. The flyctl version is `0.5.5`.
 
 `localdeploy.bat` remains for emergencies, such as when Actions or the runner is down.
 
