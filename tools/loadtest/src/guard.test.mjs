@@ -21,3 +21,19 @@ test('database guard follows the same rule', () => {
   assert.doesNotThrow(() => assertDatabaseAllowed('postgres://u:p@ep-staging-1.neon.tech/db'))
   assert.throws(() => assertDatabaseAllowed('postgres://u:p@ep-prod-1.neon.tech/db'), /Refusing/)
 })
+
+test('database guard resolves the host libpq would use', () => {
+  const saved = process.env.PGHOST
+  try {
+    process.env.PGHOST = 'ep-prod-1.neon.tech'
+    assert.throws(() => assertDatabaseAllowed('postgres:///blueyvatar'), /Refusing/)
+    assert.throws(() => assertDatabaseAllowed('postgres:///blueyvatar?host=ep-prod-1.neon.tech'), /Refusing/)
+    process.env.PGHOST = 'localhost'
+    assert.equal(assertDatabaseAllowed('postgres:///blueyvatar'), 'localhost')
+    delete process.env.PGHOST
+    assert.throws(() => assertDatabaseAllowed('postgres:///blueyvatar'), /Refusing/)
+  } finally {
+    if (saved === undefined) delete process.env.PGHOST
+    else process.env.PGHOST = saved
+  }
+})
