@@ -26,6 +26,7 @@ describe('import urls', () => {
     expect(isAllowedImportUrl('https://user@gravatar.com/x')).toBe(false)
     expect(isAllowedImportUrl('https://169.254.169.254/')).toBe(false)
     expect(isAllowedImportUrl('nope')).toBe(false)
+    expect(isAllowedImportUrl('https://0.gravatar.com/x')).toBe(false)
   })
 })
 
