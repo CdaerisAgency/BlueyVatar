@@ -55,7 +55,8 @@ export function mountImg(app: Hono, ctx: Ctx): void {
     if (!scope && isRestricted(await deps.index.visibility(did))) {
       return fail(c, 403, 'access_denied', 'Avatar is restricted; fetch it through /avatar or /u')
     }
-    const identity = await deps.resolver.resolveIdentity({ kind: 'did', value: did })
+    // Serving bytes needs only the DID and PDS, so the handle lookup is skipped on this hot path.
+    const identity = await deps.resolver.resolveIdentity({ kind: 'did', value: did }, { verifyHandle: false })
     if (!identity) return fail(c, 404, 'not_found', 'Unknown identity')
     let bytes: Uint8Array
     try {

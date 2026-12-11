@@ -7,6 +7,9 @@
  * sources in docs/research/atproto-apps-v1.md.
  */
 
+import { PDS_JSON_MAX_BYTES, discardBody, guardedFetch, readJsonCapped } from './untrusted-fetch.js'
+import { parseSafeHttpsUrl } from './verification/safe-url.js'
+
 export interface AtprotoApp {
   id: string
   name: string
@@ -47,16 +50,24 @@ export interface RepoCollectionsOptions {
   timeoutMs?: number
 }
 
+const defaultFetch = guardedFetch()
+
 /**
  * The collections in a repo, from the PDS's public `com.atproto.repo.describeRepo`.
+ * Only a public https endpoint is contacted, a redirect is an error, and the body is capped.
  * Throws on a network error or a non-OK status, so callers decide how to fall back.
  */
 export async function fetchRepoCollections(o: RepoCollectionsOptions): Promise<string[]> {
-  const url = new URL('/xrpc/com.atproto.repo.describeRepo', o.pds)
+  const base = parseSafeHttpsUrl(o.pds)
+  if (!base) throw new Error('describeRepo: PDS endpoint is not a public https origin')
+  const url = new URL('/xrpc/com.atproto.repo.describeRepo', base)
   url.searchParams.set('repo', o.did)
-  const res = await (o.fetch ?? globalThis.fetch)(url, { signal: AbortSignal.timeout(o.timeoutMs ?? 5000) })
-  if (!res.ok) throw new Error(`describeRepo returned ${res.status}`)
-  const body = (await res.json()) as { collections?: unknown }
+  const res = await (o.fetch ?? defaultFetch)(url, { signal: AbortSignal.timeout(o.timeoutMs ?? 5000), redirect: 'manual' })
+  if (!res.ok) {
+    discardBody(res)
+    throw new Error(`describeRepo returned ${res.status}`)
+  }
+  const body = (await readJsonCapped(res, PDS_JSON_MAX_BYTES)) as { collections?: unknown }
   return Array.isArray(body.collections) ? body.collections.filter((c): c is string => typeof c === 'string') : []
 }
 
