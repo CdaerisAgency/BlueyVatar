@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS } from '@blueyvatar/core/settings'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { checkEntitlement } from './entitlement.js'
@@ -7,22 +7,8 @@ import { hashApiKey, PgAlertLedger, PgIndexStore, PgLicenseStore, PgRateLimiter,
 
 // Runs against a real Postgres when TEST_DATABASE_URL is set; each run uses a throwaway schema.
 const url = process.env.TEST_DATABASE_URL
-const migration = readFileSync(new URL('../../../db/migrations/0001_init.sql', import.meta.url), 'utf8')
-const migration3 = readFileSync(new URL('../../../db/migrations/0003_usage_alerts.sql', import.meta.url), 'utf8')
-const migration2 = readFileSync(new URL('../../../db/migrations/0002_web_auth.sql', import.meta.url), 'utf8')
-const migration7 = readFileSync(new URL('../../../db/migrations/0008_blocked_images.sql', import.meta.url), 'utf8')
-const migration14 = readFileSync(new URL('../../../db/migrations/0014_gallery.sql', import.meta.url), 'utf8')
-const migration29 = readFileSync(new URL('../../../db/migrations/0029_image_crop.sql', import.meta.url), 'utf8')
-const migration15 = readFileSync(new URL('../../../db/migrations/0015_billing.sql', import.meta.url), 'utf8')
-const migration16 = readFileSync(new URL('../../../db/migrations/0016_email_domain.sql', import.meta.url), 'utf8')
-const migration17 = readFileSync(new URL('../../../db/migrations/0017_plus_subscriptions.sql', import.meta.url), 'utf8')
-const migration24 = readFileSync(new URL('../../../db/migrations/0024_usage_daily.sql', import.meta.url), 'utf8')
-const migration25 = readFileSync(new URL('../../../db/migrations/0025_profile_view_counters.sql', import.meta.url), 'utf8')
-const migration26 = readFileSync(new URL('../../../db/migrations/0026_organizations.sql', import.meta.url), 'utf8')
-const migration35 = readFileSync(new URL('../../../db/migrations/0035_api_key_expiry.sql', import.meta.url), 'utf8')
-const migration36 = readFileSync(new URL('../../../db/migrations/0036_license_tier_plus.sql', import.meta.url), 'utf8')
-const migration6 = readFileSync(new URL('../../../db/migrations/0006_email_md5.sql', import.meta.url), 'utf8')
-const migration4 = readFileSync(new URL('../../../db/migrations/0004_verification.sql', import.meta.url), 'utf8')
+const migrationsDir = new URL('../../../db/migrations/', import.meta.url)
+const migrations = readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort().map((f) => readFileSync(new URL(f, migrationsDir), 'utf8'))
 const schema =`t_delivery_${process.pid}_${Date.now()}`
 const DID = 'did:plc:alice'
 const HASH = 'a'.repeat(64)
@@ -36,22 +22,7 @@ describe.skipIf(!url)('postgres stores', () => {
     await admin.query(`CREATE SCHEMA ${schema}`)
     await admin.end()
     pool = new pg.Pool({ connectionString: url, options: `-c search_path=${schema}` })
-    await pool.query(migration)
-    await pool.query(migration2)
-    await pool.query(migration3)
-    await pool.query(migration4)
-    await pool.query(migration6)
-    await pool.query(migration7)
-    await pool.query(migration14)
-    await pool.query(migration29)
-    await pool.query(migration15)
-    await pool.query(migration16)
-    await pool.query(migration17)
-    await pool.query(migration24)
-    await pool.query(migration25)
-    await pool.query(migration26)
-    await pool.query(migration35)
-    await pool.query(migration36)
+    for (const sql of migrations) await pool.query(sql)
   }, 60_000)
 
   afterAll(async () => {
@@ -128,7 +99,7 @@ describe.skipIf(!url)('postgres stores', () => {
   })
 
   it('applies migration 0006 twice and rejects a malformed or duplicate MD5', async () => {
-    await pool.query(migration6)
+    await pool.query(readFileSync(new URL('../../../db/migrations/0006_email_md5.sql', import.meta.url), 'utf8'))
     await expect(pool.query(`INSERT INTO email_links (email_hash, did, method, email_md5) VALUES ($1, 'did:plc:x', 'code', 'nothex')`, ['d'.repeat(64)])).rejects.toThrow()
     await pool.query(`INSERT INTO email_links (email_hash, did, method, email_md5) VALUES ($1, 'did:plc:x', 'code', $2)`, ['d'.repeat(64), 'e'.repeat(32)])
     await expect(pool.query(`INSERT INTO email_links (email_hash, did, method, email_md5) VALUES ($1, 'did:plc:y', 'code', $2)`, ['f'.repeat(64), 'e'.repeat(32)])).rejects.toThrow()
@@ -248,8 +219,8 @@ describe.skipIf(!url)('postgres stores', () => {
     await pool.query(`INSERT INTO licenses (license_id, owner, tier) VALUES ('lic_old_pro', 'did:plc:oldpro', 'pro')`)
     await pool.query(`INSERT INTO api_keys (key_hash, prefix, license_id, kind) VALUES ($1, 'sk_old', 'lic_old_pro', 'secret')`, [hashApiKey('sk_oldpro_1')])
     expect((await licenses.findKey('sk_oldpro_1'))?.license).toMatchObject({ licenseId: 'lic_old_pro', tier: 'plus' })
-    await pool.query(migration36)
-    await pool.query(migration36)
+    await pool.query(readFileSync(new URL('../../../db/migrations/0036_license_tier_plus.sql', import.meta.url), 'utf8'))
+    await pool.query(readFileSync(new URL('../../../db/migrations/0036_license_tier_plus.sql', import.meta.url), 'utf8'))
     expect((await pool.query(`SELECT tier FROM licenses WHERE license_id = 'lic_old_pro'`)).rows[0].tier).toBe('plus')
     expect((await licenses.findKey('sk_oldpro_1'))?.license).toMatchObject({ tier: 'plus' })
     await expect(pool.query(`INSERT INTO licenses (license_id, owner, tier) VALUES ('lic_bad', 'did:plc:bad', 'gold')`)).rejects.toThrow()
