@@ -63,7 +63,7 @@ describe('avatar parameters', () => {
       const res = await app.request(img(128, 'webp', 60))
       expect(res.status).toBe(200)
       expect(res.headers.get('content-type')).toBe('image/webp')
-      expect((await app.request(raw('128-q101.webp'))).status).toBe(404)
+      expect((await app.request(raw('128-q101.webp'))).status).toBe(400)
       expect((await app.request(img(128).replace(/\.png$/, '.avif'))).status).toBe(404)
     })
   })

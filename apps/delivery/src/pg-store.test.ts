@@ -1,28 +1,14 @@
 import { DEFAULT_SETTINGS } from '@blueyvatar/core/settings'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { checkEntitlement } from './entitlement.js'
+import { checkEntitlement, UnknownKeyCache } from './entitlement.js'
 import { hashApiKey, PgAlertLedger, PgIndexStore, PgLicenseStore, PgRateLimiter, PgUsageMeter } from './pg-store.js'
 
 // Runs against a real Postgres when TEST_DATABASE_URL is set; each run uses a throwaway schema.
 const url = process.env.TEST_DATABASE_URL
-const migration = readFileSync(new URL('../../../db/migrations/0001_init.sql', import.meta.url), 'utf8')
-const migration3 = readFileSync(new URL('../../../db/migrations/0003_usage_alerts.sql', import.meta.url), 'utf8')
-const migration2 = readFileSync(new URL('../../../db/migrations/0002_web_auth.sql', import.meta.url), 'utf8')
-const migration7 = readFileSync(new URL('../../../db/migrations/0008_blocked_images.sql', import.meta.url), 'utf8')
-const migration14 = readFileSync(new URL('../../../db/migrations/0014_gallery.sql', import.meta.url), 'utf8')
-const migration29 = readFileSync(new URL('../../../db/migrations/0029_image_crop.sql', import.meta.url), 'utf8')
-const migration15 = readFileSync(new URL('../../../db/migrations/0015_billing.sql', import.meta.url), 'utf8')
-const migration16 = readFileSync(new URL('../../../db/migrations/0016_email_domain.sql', import.meta.url), 'utf8')
-const migration17 = readFileSync(new URL('../../../db/migrations/0017_plus_subscriptions.sql', import.meta.url), 'utf8')
-const migration24 = readFileSync(new URL('../../../db/migrations/0024_usage_daily.sql', import.meta.url), 'utf8')
-const migration25 = readFileSync(new URL('../../../db/migrations/0025_profile_view_counters.sql', import.meta.url), 'utf8')
-const migration26 = readFileSync(new URL('../../../db/migrations/0026_organizations.sql', import.meta.url), 'utf8')
-const migration35 = readFileSync(new URL('../../../db/migrations/0035_api_key_expiry.sql', import.meta.url), 'utf8')
-const migration36 = readFileSync(new URL('../../../db/migrations/0036_license_tier_plus.sql', import.meta.url), 'utf8')
-const migration6 = readFileSync(new URL('../../../db/migrations/0006_email_md5.sql', import.meta.url), 'utf8')
-const migration4 = readFileSync(new URL('../../../db/migrations/0004_verification.sql', import.meta.url), 'utf8')
+const migrationsDir = new URL('../../../db/migrations/', import.meta.url)
+const migrations = readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort().map((f) => readFileSync(new URL(f, migrationsDir), 'utf8'))
 const schema =`t_delivery_${process.pid}_${Date.now()}`
 const DID = 'did:plc:alice'
 const HASH = 'a'.repeat(64)
@@ -36,22 +22,7 @@ describe.skipIf(!url)('postgres stores', () => {
     await admin.query(`CREATE SCHEMA ${schema}`)
     await admin.end()
     pool = new pg.Pool({ connectionString: url, options: `-c search_path=${schema}` })
-    await pool.query(migration)
-    await pool.query(migration2)
-    await pool.query(migration3)
-    await pool.query(migration4)
-    await pool.query(migration6)
-    await pool.query(migration7)
-    await pool.query(migration14)
-    await pool.query(migration29)
-    await pool.query(migration15)
-    await pool.query(migration16)
-    await pool.query(migration17)
-    await pool.query(migration24)
-    await pool.query(migration25)
-    await pool.query(migration26)
-    await pool.query(migration35)
-    await pool.query(migration36)
+    for (const sql of migrations) await pool.query(sql)
   }, 60_000)
 
   afterAll(async () => {
@@ -100,6 +71,16 @@ describe.skipIf(!url)('postgres stores', () => {
     expect(await index.searchVerifiedAccounts([...gh, { platform: 'x', uri: 'https://x.com/search-me', ci: true }], 1, 1)).toEqual([{ did: 'did:plc:s6', platform: 'x', uri: 'https://x.com/search-me' }])
   })
 
+  it('applies case folding per query in one search and never matches across platforms', async () => {
+    const index = new PgIndexStore(pool)
+    // The exact query misses the cased uri and the folded query finds only its own platform's claim.
+    expect(await index.searchVerifiedAccounts([
+      { platform: 'github', uri: 'https://github.com/search-me', ci: false },
+      { platform: 'x', uri: 'https://x.com/SEARCH-ME', ci: true },
+    ], 10, 0)).toEqual([{ did: 'did:plc:s6', platform: 'x', uri: 'https://x.com/search-me' }])
+    expect(await index.searchVerifiedAccounts([{ platform: 'x', uri: 'https://github.com/search-me', ci: true }], 10, 0)).toEqual([])
+  })
+
   it('looks up MD5 hashes only for links that stored one, with the same opt-out', async () => {
     const index = new PgIndexStore(pool)
     const sha = 'b'.repeat(64)
@@ -118,7 +99,7 @@ describe.skipIf(!url)('postgres stores', () => {
   })
 
   it('applies migration 0006 twice and rejects a malformed or duplicate MD5', async () => {
-    await pool.query(migration6)
+    await pool.query(readFileSync(new URL('../../../db/migrations/0006_email_md5.sql', import.meta.url), 'utf8'))
     await expect(pool.query(`INSERT INTO email_links (email_hash, did, method, email_md5) VALUES ($1, 'did:plc:x', 'code', 'nothex')`, ['d'.repeat(64)])).rejects.toThrow()
     await pool.query(`INSERT INTO email_links (email_hash, did, method, email_md5) VALUES ($1, 'did:plc:x', 'code', $2)`, ['d'.repeat(64), 'e'.repeat(32)])
     await expect(pool.query(`INSERT INTO email_links (email_hash, did, method, email_md5) VALUES ($1, 'did:plc:y', 'code', $2)`, ['f'.repeat(64), 'e'.repeat(32)])).rejects.toThrow()
@@ -142,6 +123,15 @@ describe.skipIf(!url)('postgres stores', () => {
     expect(await index.isBlocked(DID, 'bafyone')).toBe(true)
     await pool.query(`UPDATE blocked_images SET unblocked_at = now() WHERE did = $1`, [DID])
     expect(await index.isBlocked(DID, 'bafyone')).toBe(false)
+  })
+
+  it('returns only the active blocks among the requested CIDs', async () => {
+    const index = new PgIndexStore(pool)
+    const did = 'did:plc:blocker'
+    await pool.query(`INSERT INTO blocked_images (did, cid) VALUES ($1, 'bafyhit'), ($1, 'bafygone')`, [did])
+    await pool.query(`UPDATE blocked_images SET unblocked_at = now() WHERE did = $1 AND cid = 'bafygone'`, [did])
+    expect(await index.blockedAmong(did, ['bafyhit', 'bafygone', 'bafymiss'])).toEqual(new Set(['bafyhit']))
+    expect(await index.blockedAmong(did, [])).toEqual(new Set())
   })
 
   it('reads the crop saved with an image and treats a missing or partial crop as the center crop', async () => {
@@ -229,8 +219,8 @@ describe.skipIf(!url)('postgres stores', () => {
     await pool.query(`INSERT INTO licenses (license_id, owner, tier) VALUES ('lic_old_pro', 'did:plc:oldpro', 'pro')`)
     await pool.query(`INSERT INTO api_keys (key_hash, prefix, license_id, kind) VALUES ($1, 'sk_old', 'lic_old_pro', 'secret')`, [hashApiKey('sk_oldpro_1')])
     expect((await licenses.findKey('sk_oldpro_1'))?.license).toMatchObject({ licenseId: 'lic_old_pro', tier: 'plus' })
-    await pool.query(migration36)
-    await pool.query(migration36)
+    await pool.query(readFileSync(new URL('../../../db/migrations/0036_license_tier_plus.sql', import.meta.url), 'utf8'))
+    await pool.query(readFileSync(new URL('../../../db/migrations/0036_license_tier_plus.sql', import.meta.url), 'utf8'))
     expect((await pool.query(`SELECT tier FROM licenses WHERE license_id = 'lic_old_pro'`)).rows[0].tier).toBe('plus')
     expect((await licenses.findKey('sk_oldpro_1'))?.license).toMatchObject({ tier: 'plus' })
     await expect(pool.query(`INSERT INTO licenses (license_id, owner, tier) VALUES ('lic_bad', 'did:plc:bad', 'gold')`)).rejects.toThrow()
@@ -245,10 +235,10 @@ describe.skipIf(!url)('postgres stores', () => {
     expect((await licenses.findKey(raw))?.license).toMatchObject({ tier: 'business', status: 'past_due' })
     const info = { headerKey: undefined, tokenParam: raw, origin: undefined, referer: undefined, clientIp: '1.1.1.1' }
     const limiter = new PgRateLimiter(pool)
-    expect(await checkEntitlement(info, licenses, limiter, DEFAULT_SETTINGS)).toMatchObject({ ok: true, tier: 'business' })
+    expect(await checkEntitlement(info, licenses, limiter, DEFAULT_SETTINGS, new UnknownKeyCache())).toMatchObject({ ok: true, tier: 'business' })
     await pool.query(`UPDATE licenses SET grace_ends_at = now() - interval '1 second' WHERE license_id = 'lic_pd'`)
     expect((await licenses.findKey(raw))?.license.tier).toBe('free')
-    expect(await checkEntitlement(info, licenses, limiter, DEFAULT_SETTINGS)).toMatchObject({ ok: true, tier: 'free' })
+    expect(await checkEntitlement(info, licenses, limiter, DEFAULT_SETTINGS, new UnknownKeyCache())).toMatchObject({ ok: true, tier: 'free' })
   })
 
   it('counts rate windows and resets expired ones', async () => {

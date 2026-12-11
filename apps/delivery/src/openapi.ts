@@ -28,6 +28,7 @@ const errors = {
   '500': errRef('internal'),
 } as const
 const keyErrors = { '401': errors['401'], '402': errors['402'], '403': errors['403'], '429': errors['429'], '500': errors['500'] }
+const overloadedRes = { ...errRef('overloaded: the resize queue is full. Retry after the delay in the retry-after header.'), headers: { 'retry-after': { schema: { type: 'integer' } } } }
 
 const avatarOp = (summary: string, idParam: string, extra: Json[] = []): Json => ({
   summary,
@@ -105,6 +106,7 @@ export const openApiDocument = {
         responses: {
           '200': { description: 'QR image.', headers: { ...okHeaders, 'x-qr-style': { schema: { type: 'string', enum: ['square', 'dots'] } }, 'x-qr-version': { schema: { type: 'integer' } }, 'x-qr-modules': { schema: { type: 'integer' } }, 'x-qr-pixels': { schema: { type: 'integer' } } }, content: { 'image/svg+xml': { schema: { type: 'string' } }, 'image/png': { schema: { type: 'string', format: 'binary' } } } },
           '400': errRef('invalid_qr_option: center is not none, logo, or avatar, quiet is outside 4 to 16, style is not square or dots, version is not 1 or 3, style and version disagree, or the text does not fit in a QR code. The other 400 codes are as for avatars.'), ...keyErrors, '404': errRef('not_found'), '502': errRef('upstream_error'),
+          '503': overloadedRes,
         },
       },
     },
@@ -155,12 +157,13 @@ export const openApiDocument = {
         tags: ['Images'],
         parameters: [ref('parameters/Did'), ref('parameters/Cid'), ref('parameters/Sig'), ref('parameters/ImgFile')],
         responses: {
-          '200': { description: 'Image bytes. Cache-Control public, max-age=31536000, immutable.', content: { 'image/png': { schema: { type: 'string', format: 'binary' } }, 'image/jpeg': { schema: { type: 'string', format: 'binary' } }, 'image/webp': { schema: { type: 'string', format: 'binary' } } } },
+          '200': { description: 'Image bytes. Cache-Control public, max-age=31536000, immutable. A scoped path (a restricted avatar) answers private, max-age=300 instead.', content: { 'image/png': { schema: { type: 'string', format: 'binary' } }, 'image/jpeg': { schema: { type: 'string', format: 'binary' } }, 'image/webp': { schema: { type: 'string', format: 'binary' } } } },
           '302': { description: 'Redirect to the canonical signed path.', headers: { location: { schema: { type: 'string' } } } },
           '403': errRef('invalid_signature, signature_expired, or access_denied.'),
-          '404': errRef('not_found, invalid_size (size outside 1 to 2048), or invalid_quality (quality outside 1 to 100).'),
+          '400': errRef('invalid_size (size outside 1 to 2048) or invalid_quality (quality outside 1 to 100).'),
+          '404': errRef('not_found'),
           '502': errRef('upstream_error'),
-          '503': { ...errRef('overloaded: the resize queue is full. Retry after the delay in the retry-after header.'), headers: { 'retry-after': { schema: { type: 'integer' } } } },
+          '503': overloadedRes,
           '500': errors['500'],
         },
       },
@@ -185,6 +188,7 @@ export const openApiDocument = {
         responses: {
           '200': { description: 'Image bytes. Cache-Control public, max-age=86400.', content: { 'image/png': { schema: { type: 'string', format: 'binary' } }, 'image/jpeg': { schema: { type: 'string', format: 'binary' } }, 'image/webp': { schema: { type: 'string', format: 'binary' } } } },
           '400': errRef('invalid_format'),
+          '503': overloadedRes,
         },
       },
     },
@@ -201,8 +205,11 @@ export const openApiDocument = {
           { name: 'set', in: 'query', description: 'Robohash drawing: set2 or set3. Only read when style is robohash; anything else draws set1.', schema: { type: 'string', enum: ['set1', 'set2', 'set3'] } },
         ],
         responses: {
-          '200': { description: 'Image bytes. Cache-Control public, max-age=86400.', content: { 'image/png': { schema: { type: 'string', format: 'binary' } } } },
+          '200': { description: 'Image bytes. Cache-Control public, max-age=86400.', content: { 'image/png': { schema: { type: 'string', format: 'binary' } }, 'image/jpeg': { schema: { type: 'string', format: 'binary' } }, 'image/webp': { schema: { type: 'string', format: 'binary' } } } },
           '404': errRef('not_found'),
+          '302': { description: 'Over the anonymous daily limit: redirects to /default/over-limit/{size}.{format} (Cache-Control private, max-age=300).', headers: { location: { schema: { type: 'string' } } } },
+          '400': errRef('invalid_size (size below 1; sizes above 2048 are clamped to 2048) or invalid_default (seed longer than 200 characters).'),
+          '503': overloadedRes,
         },
       },
     },

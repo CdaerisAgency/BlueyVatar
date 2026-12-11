@@ -385,6 +385,13 @@ describe('handle check when resolving by DID (F-102)', () => {
     expect(lookups).toEqual([])
   })
 
+  it('reuses a handle that resolved a moment ago instead of looking it up again', async () => {
+    const { resolver, lookups } = withIdentity('alice.bsky.social', { 'alice.bsky.social': DID })
+    const first = await resolver.resolveIdentity({ kind: 'did', value: DID })
+    expect(await resolver.resolveIdentity({ kind: 'did', value: DID })).toEqual(first)
+    expect(lookups).toEqual(['alice.bsky.social'])
+  })
+
   it('drops a claimed handle that does not resolve', async () => {
     const { resolver } = withIdentity('nobody.example.com', {})
     expect((await resolver.resolveIdentity({ kind: 'did', value: DID }))?.handle).toBeNull()

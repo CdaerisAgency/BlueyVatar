@@ -1,16 +1,15 @@
 import type { Hono } from 'hono'
 import { headerImagePath, parseHeaderFile } from '@blueyvatar/core/profile-header'
 import { ABSOLUTE_MAX_SIZE, CANONICAL_QUALITY, IMMUTABLE_CACHE_CONTROL, imagePath, scopeExpired, verifyImageSig, type ImageFormat, WARM_HEADER } from '@blueyvatar/core'
-import { isRestricted, type Ctx } from '../context.js'
-import { fail, overloaded } from '../http.js'
+import { isRestricted, meter, type Ctx } from '../context.js'
+import { fail, overloaded, type AppEnv } from '../http.js'
 import { secretsEqual } from '../origin.js'
 import { BlobError } from '../blob.js'
 import { ResizeBusyError } from '../resize.js'
-import { labelBlocksBlob } from '../label-block.js'
+import { BSKY_PROFILE_COLLECTION, labelBlocksBlob, selfLabelHidesAccount } from '../label-block.js'
+import { IMG_FILE } from './default.js'
 
-const IMG_FILE = /^(\d{1,4})(?:-q(\d{1,3}))?\.(png|jpeg|webp)$/
-
-export function mountImg(app: Hono, ctx: Ctx): void {
+export function mountImg(app: Hono<AppEnv>, ctx: Ctx): void {
   const { deps, logger, metrics } = ctx
 
   // Immutable resized image. Cached by Cloudflare by file extension (spec section 14.1).
@@ -21,7 +20,7 @@ export function mountImg(app: Hono, ctx: Ctx): void {
   // variant and lets the indexer purge exactly the URLs that can exist. Redirecting is cheaper
   // than a resize.
   app.get('/img/:did/:cid/:sig/:file', async (c) => {
-    const did = decodeURIComponent(c.req.param('did'))
+    const did = c.req.param('did')
     const cid = c.req.param('cid')
     const file = c.req.param('file')
     // Header images (issue #289) use a width-only file name (h1500.webp) and are 3:1; everything else is a square.
@@ -31,8 +30,8 @@ export function mountImg(app: Hono, ctx: Ctx): void {
     const size = header ? header.width : Number(m![1])
     const quality = header ? header.quality : m![2] ? Number(m![2]) : undefined
     const format = (header ? header.format : m![3]) as ImageFormat
-    if (size < 1 || size > ABSOLUTE_MAX_SIZE) return fail(c, 404, 'invalid_size', 'Size must be from 1 to 2048')
-    if (quality !== undefined && (quality < 1 || quality > 100)) return fail(c, 404, 'invalid_quality', 'Quality must be from 1 to 100')
+    if (size < 1 || size > ABSOLUTE_MAX_SIZE) return fail(c, 400, 'invalid_size', 'Size must be from 1 to 2048')
+    if (quality !== undefined && (quality < 1 || quality > 100)) return fail(c, 400, 'invalid_quality', 'Quality must be from 1 to 100')
     // The signature covers the file name as requested, so an edited size or quality fails here
     // before any redirect; a non-canonical path only reaches the redirect when it was signed.
     const scope = verifyImageSig(deps.imgSigningSecret, did, cid, file, c.req.param('sig'))
@@ -58,6 +57,13 @@ export function mountImg(app: Hono, ctx: Ctx): void {
     // Serving bytes needs only the DID and PDS, so the handle lookup is skipped on this hot path.
     const identity = await deps.resolver.resolveIdentity({ kind: 'did', value: did }, { verifyHandle: false })
     if (!identity) return fail(c, 404, 'not_found', 'Unknown identity')
+    // The !no-unauthenticated self-label hides the whole account, and only the Bluesky profile record carries it. A failed read cannot rule it out, so it hides too.
+    const profile = await deps.resolver.getRecord(identity, BSKY_PROFILE_COLLECTION, 'self').catch(() => undefined)
+    if (profile === undefined) {
+      c.header('cache-control', 'no-store')
+      return fail(c, 404, 'not_found', 'Image unavailable')
+    }
+    if (selfLabelHidesAccount(profile)) return fail(c, 404, 'not_found', 'Image unavailable')
     let bytes: Uint8Array
     try {
       const original = await deps.resolver.getBlob(identity, cid)
@@ -67,7 +73,7 @@ export function mountImg(app: Hono, ctx: Ctx): void {
       bytes = await deps.resize({ input: original, size, format, quality: quality ?? CANONICAL_QUALITY, ...(crop ? { crop } : {}), ...(header ? { height: Math.round(size / 3) } : {}) })
     } catch (err) {
       if (err instanceof ResizeBusyError) return overloaded(c, err)
-      logger.warn('image fetch or resize failed', { requestId: c.get('requestId' as never), did, kind: err instanceof BlobError ? err.kind : 'resize', err })
+      logger.warn('image fetch or resize failed', { requestId: c.get('requestId'), did, kind: err instanceof BlobError ? err.kind : 'resize', err })
       if (err instanceof BlobError && err.kind === 'not_found') return fail(c, 404, 'not_found', 'Original image not found')
       return fail(c, 502, 'upstream_error', 'Could not fetch or process the image')
     }
@@ -77,12 +83,13 @@ export function mountImg(app: Hono, ctx: Ctx): void {
     const warm = c.req.header(WARM_HEADER)
     const isWarm = !!deps.warmSecret && !!warm && secretsEqual(warm, deps.warmSecret)
     if (!isWarm) {
-      await deps.usage.addService(did, 'transform')
-      await deps.usage.addService(did, 'bytes_delivered', bytes.byteLength)
+      await meter(ctx, 'transform', deps.usage.addService(did, 'transform'))
+      await meter(ctx, 'bytes_delivered', deps.usage.addService(did, 'bytes_delivered', bytes.byteLength))
     }
     return c.body(bytes as Uint8Array<ArrayBuffer>, 200, {
       'content-type': `image/${format}`,
-      'cache-control': IMMUTABLE_CACHE_CONTROL,
+      // A scoped path expires, so a shared cache must not keep it past the scope.
+      'cache-control': scope ? 'private, max-age=300' : IMMUTABLE_CACHE_CONTROL,
     })
   })
 

@@ -21,12 +21,12 @@ Branch on `code` and the HTTP status. `code` is stable. `message` is for people 
 | Code | Status | Meaning |
 | --- | --- | --- |
 | `invalid_identifier` | 400 | The path identifier is malformed. `/avatar/{hash}` needs a 64-hex SHA-256 or 32-hex MD5 hash. `/u/{id}` needs a handle or DID. `/profile/{id}` and `/qr/{id}` need a SHA-256 hash, handle, or DID. Emails are always invalid. |
-| `invalid_size` | 400 (404 on `/img`) | `s` is not an integer of at least 1. Values above your plan's maximum size are clamped, not rejected. On `/img`, a size outside 1 to 2048 returns this code with status 404. |
+| `invalid_size` | 400 | `s` is not an integer of at least 1. Values above your plan's maximum size are clamped, not rejected. On `/img`, a size outside 1 to 2048 also returns this code. |
 | `invalid_default` | 400 | `d` is neither a known style nor a parseable URL. |
 | `default_url_not_allowed` | 400 | `d` is a URL that is not HTTPS or whose host is not on the allowlist. |
 | `invalid_rating` | 400 | `r` is not `g`, `pg`, `r`, or `x`. |
 | `invalid_format` | 400 | `fmt` is not `png`, `jpeg`, or `webp`. |
-| `invalid_quality` | 400 (404 on `/img`) | `q` is not an integer from 1 to 100. On `/img`, a `-q` value outside 1 to 100 returns this code with status 404. |
+| `invalid_quality` | 400 | `q` is not an integer from 1 to 100. On `/img`, a `-q` value outside 1 to 100 also returns this code. |
 | `invalid_ttl` | 400 | `ttl` is not `<n>h` or `<n>d` within 1h to 28d. |
 | `invalid_platform` | 400 | `to` on `/qr` is not a lowercase platform name such as `github`, or `service` on `/profiles/search/by-verified-account` is not an id from `GET /verified-accounts/services`. |
 | `invalid_query` | 400 | On `/profiles/search/by-verified-account`, `username` is missing, longer than 200 characters, or has control characters, or `page` is not a whole number from 1 to 100. See [verified-account-search-v1.md](verified-account-search-v1.md). |

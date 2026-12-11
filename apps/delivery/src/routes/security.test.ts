@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { emailHash } from '@blueyvatar/core'
+import { emailHash, imageSig } from '@blueyvatar/core'
 import { createApp } from '../app.js'
 import { PUBLIC_VISIBILITY } from '../store.js'
-import { DID, img, setup, setupDeps } from '../test/harness.js'
+import { CID, DID, img, SECRET, setup, setupDeps } from '../test/harness.js'
 
 describe('security and errors', () => {
   it('sends retry-after on 429 and no x-cache-status on /img', async () => {
@@ -32,6 +32,45 @@ describe('security and errors', () => {
     expect((await app.request('/u/alice.test?d=404')).status).toBe(404)
     expect((await app.request('/u/alice.test', { headers: { 'x-api-key': 'sk_test' } })).status).toBe(302)
     expect((await app.request('/profile/alice.test')).status).toBe(404)
+  })
+
+  it('answers a malformed percent-encoded /img DID with a 4xx, not a 500', async () => {
+    const { app } = setup()
+    const res = await app.request(`/img/%25zz/${CID}/AAAAAAAAAAAAAAAAAAAAAA/80.png`)
+    expect(res.status).toBeGreaterThanOrEqual(400)
+    expect(res.status).toBeLessThan(500)
+  })
+
+  it('verifies an img signature for a did:web whose port is percent-encoded', async () => {
+    const { app } = setup()
+    const sig = imageSig(SECRET, 'did:web:localhost%3A3000', CID, '80.png')
+    const res = await app.request(`/img/did%3Aweb%3Alocalhost%253A3000/${CID}/${sig}/80.png`)
+    expect(res.status).not.toBe(403)
+    expect(res.status).toBeLessThan(500)
+  })
+
+  it('applies a publishable key domain list to the x-api-key header', async () => {
+    const { app } = setup()
+    expect((await app.request('/u/alice.test', { headers: { 'x-api-key': 'pk_test', origin: 'https://evil.test' } })).status).toBe(403)
+    expect((await app.request('/u/alice.test', { headers: { 'x-api-key': 'pk_test', origin: 'https://app.example.com' } })).status).toBe(302)
+  })
+
+  it('limits an IPv6 client per /64, not per address', async () => {
+    const { app } = setup()
+    const h = emailHash('alice@example.com')
+    let res: Response | undefined
+    for (let i = 1; i <= 101; i++) res = await app.request(`/avatar/${h}?json=true`, { headers: { 'cf-connecting-ip': `2001:db8:1:2::${i.toString(16)}` } })
+    expect(res!.status).toBe(429)
+    expect((await app.request(`/avatar/${h}?json=true`, { headers: { 'cf-connecting-ip': '2001:db8:1:3::1' } })).status).not.toBe(429)
+  })
+
+  it('refuses a client that keeps sending unknown API keys, and only that client', async () => {
+    const { app } = setup()
+    let res: Response | undefined
+    for (let i = 0; i < 31; i++) res = await app.request('/usage', { headers: { 'x-api-key': `sk_bogus${i}`, 'cf-connecting-ip': '203.0.113.40' } })
+    expect(res!.status).toBe(429)
+    expect((await res!.json()).error.code).toBe('rate_limited')
+    expect((await app.request('/usage', { headers: { 'x-api-key': 'sk_bogus', 'cf-connecting-ip': '203.0.113.41' } })).status).toBe(401)
   })
 })
 
@@ -104,6 +143,20 @@ describe('origin lockdown wiring', () => {
       const unlinked = await app.request(`/profile/${emailHash('nobody@example.com')}`)
       expect(restricted.status).toBe(404)
       expect(await restricted.json()).toEqual(await unlinked.json())
+    })
+
+    it('answers a self-labeled account on profile JSON like an unlinked hash', async () => {
+      const { app, deps } = setup()
+      const labels = { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: '!no-unauthenticated' }] }
+      const base = deps.resolver.getRecord
+      const labeledApp = createApp({
+        ...deps,
+        resolver: { ...deps.resolver, getRecord: async (i, c, r) => (c === 'app.bsky.actor.profile' ? { labels } : base(i, c, r)) },
+      })
+      const labeled = await labeledApp.request(`/profile/${emailHash('alice@example.com')}`)
+      const unlinked = await app.request(`/profile/${emailHash('nobody@example.com')}`)
+      expect(labeled.status).toBe(404)
+      expect(await labeled.text()).toBe(await unlinked.text())
     })
   })
 })

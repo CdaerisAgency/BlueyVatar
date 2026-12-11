@@ -9,7 +9,15 @@ import type { Meter, ServiceMeter, UsageMeter, UsageSnapshot } from './usage.js'
 /** Postgres implementations of the delivery stores, against db/migrations/0001_init.sql. */
 
 export function createPool(connectionString: string): pg.Pool {
-  return new pg.Pool({ connectionString, max: Number(process.env.PG_POOL_MAX ?? 10) })
+  return new pg.Pool({
+    connectionString,
+    max: Number(process.env.PG_POOL_MAX ?? 10),
+    // A stalled database fails requests in seconds instead of hanging them, and idle clients are released.
+    connectionTimeoutMillis: 5_000,
+    idleTimeoutMillis: 30_000,
+    // Client-side, so it works through Neon's pooler (a startup statement_timeout is rejected there).
+    query_timeout: 10_000,
+  })
 }
 
 /** SHA256 hex of an API key. Only this hash is stored (api_keys.key_hash). */
@@ -124,6 +132,11 @@ export class PgIndexStore implements IndexStore {
     return (rowCount ?? 0) > 0
   }
 
+  async blockedAmong(did: string, cids: string[]): Promise<Set<string>> {
+    const { rows } = await this.pool.query<{ cid: string }>('SELECT cid FROM blocked_images WHERE did = $1 AND cid = ANY($2) AND unblocked_at IS NULL', [did, cids])
+    return new Set(rows.map((r) => r.cid))
+  }
+
   async labelsFor(did: string): Promise<SubjectLabel[]> {
     const { rows } = await this.pool.query<SubjectLabel>(
       'SELECT subject, val FROM moderation_labels WHERE subject_did = $1 AND (exp IS NULL OR exp > now())',
@@ -155,12 +168,14 @@ export class PgIndexStore implements IndexStore {
   async searchVerifiedAccounts(queries: AccountQuery[], limit: number, offset: number): Promise<VerifiedAccountMatch[]> {
     if (!queries.length) return []
     // Exact match on the canonical uri, same attestation rule as verifiedAccounts, hidden claims excluded.
-    // Without an index on claims (platform, lower(uri)) this reads the claims table; see the PR notes.
+    // Each predicate can use (platform, lower(uri)) from migration 0047. See docs/research/verified-account-search-v1.md.
     const { rows } = await this.pool.query<{ did: string; platform: string; uri: string }>(
       `SELECT c.did, c.platform, c.uri
          FROM claims c
          JOIN unnest($1::text[], $2::text[], $3::boolean[]) AS q(platform, uri, ci)
-           ON q.platform = c.platform AND (CASE WHEN q.ci THEN lower(c.uri) = lower(q.uri) ELSE c.uri = q.uri END)
+           ON q.platform = c.platform
+          AND lower(c.uri) = lower(q.uri)
+          AND (q.ci OR c.uri = q.uri)
          JOIN LATERAL (
            SELECT result, claim_uri FROM attestations
             WHERE claim_did = c.did AND claim_rkey = c.rkey

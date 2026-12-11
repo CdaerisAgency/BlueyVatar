@@ -1,11 +1,24 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { emailHash, qrSvg } from '@blueyvatar/core'
 import { PUBLIC_VISIBILITY } from '../store.js'
 import { DID, setup } from '../test/harness.js'
+import { cachedLogo } from './qr.js'
 
 describe('/qr', () => {
   describe('QR code (F23)', () => {
     const biz = { 'x-api-key': 'sk_biz' }
+
+    it('ignores avatar options a QR does not use, but still validates ttl', async () => {
+      const { app } = setup()
+      expect((await app.request('/qr/alice.test.svg?fmt=bogus&q=999&d=nope&robohash=set9', { headers: biz })).status).toBe(200)
+      expect((await app.request('/qr/alice.test.svg?ttl=5x', { headers: biz })).status).toBe(400)
+    })
+
+    it('still returns the code when metering fails', async () => {
+      const { app, usage } = setup()
+      vi.spyOn(usage, 'add').mockRejectedValue(new Error('metering down'))
+      expect((await app.request('/qr/alice.test.svg', { headers: biz })).status).toBe(200)
+    })
 
     it('is available to everyone, with or without a key', async () => {
       const { app } = setup()
@@ -66,4 +79,29 @@ describe('/qr', () => {
       expect((await app.request('/qr/alice.test.svg', { headers: biz })).status).toBe(404)
     })
   })
+
+describe('cachedLogo', () => {
+  it('re-reads a failed logo only after 60 seconds', async () => {
+    let t = 0
+    let reads = 0
+    const read = cachedLogo(async () => { reads++; throw new Error('ENOENT') }, () => t)
+    await expect(read()).rejects.toThrow('ENOENT')
+    await expect(read()).rejects.toThrow('ENOENT')
+    expect(reads).toBe(1)
+    t = 60_000
+    await expect(read()).rejects.toThrow('ENOENT')
+    expect(reads).toBe(2)
+  })
+
+  it('keeps a successful logo for the life of the process', async () => {
+    let t = 0
+    let reads = 0
+    const bytes = new Uint8Array([1])
+    const read = cachedLogo(async () => { reads++; return bytes }, () => t)
+    await read()
+    t = 10 ** 9
+    expect(await read()).toBe(bytes)
+    expect(reads).toBe(1)
+  })
+})
 })

@@ -4,7 +4,7 @@ import { parseHiddenSections } from '@blueyvatar/core/profile-sections'
 import { PLATFORMS, PLATFORM_LABELS, claimLabel, isPlatform, normalizeClaim } from '@blueyvatar/core/verification'
 import type { Hono } from 'hono'
 import type { Ctx } from '../context.js'
-import { fail } from '../http.js'
+import { fail, type AppEnv } from '../http.js'
 import type { AccountQuery } from '../store.js'
 
 /** Results per page. Fixed so a client cannot ask for a bulk dump. */
@@ -35,13 +35,14 @@ function queriesFor(username: string, service: string | undefined): AccountQuery
   return out
 }
 
-export function mountVerifiedAccounts(app: Hono, ctx: Ctx): void {
-  const { deps, logger, profileBase, entitle } = ctx
+export function mountVerifiedAccounts(app: Hono<AppEnv>, ctx: Ctx): void {
+  const { deps, logger, profileBase, entitleOrFail } = ctx
 
   // The platforms a verified account can be on: ids as they appear in profile JSON, and display labels.
   app.get('/verified-accounts/services', async (c) => {
-    const e = await entitle(c)
-    if (!e.ok) return fail(c, e.status, e.code, e.message)
+    const entitled = await entitleOrFail(c)
+    if (!entitled.ok) return entitled.res
+    const e = entitled.e
     c.header('cache-control', 'private, max-age=3600')
     return c.json({ services: PLATFORMS.map((id) => ({ id, label: PLATFORM_LABELS[id] ?? id })) })
   })
@@ -50,8 +51,9 @@ export function mountVerifiedAccounts(app: Hono, ctx: Ctx): void {
   // x-api-key header (any plan), has its own per-key window, matches the full account name exactly, and
   // returns only claims that are attested, not hidden, and visible in the profile JSON for the caller's plan.
   app.get('/profiles/search/by-verified-account', async (c) => {
-    const e = await entitle(c)
-    if (!e.ok) return fail(c, e.status, e.code, e.message)
+    const entitled = await entitleOrFail(c)
+    if (!entitled.ok) return entitled.res
+    const e = entitled.e
     c.header('cache-control', 'private, no-store')
     const rawKey = c.req.header('x-api-key')
     if (!e.licenseId || rawKey === undefined) return fail(c, 401, 'invalid_key', 'Send an API key in the x-api-key header')
