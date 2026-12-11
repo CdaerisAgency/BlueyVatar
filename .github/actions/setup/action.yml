@@ -17,14 +17,14 @@ runs:
         echo "npm_config_store_dir=$home/store" >> "$GITHUB_ENV"
         echo "$home" >> "$GITHUB_PATH"
 
-    - uses: pnpm/action-setup@v6
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       with:
         version: 10.28.0
         # Install into the per-job folder. The default (~/setup-pnpm) is shared by
         # every runner on the machine, so concurrent jobs removed each other's pnpm.
         dest: ${{ env.PNPM_HOME }}/setup
 
-    - uses: actions/setup-node@v7
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
       with:
         node-version: 22
 
