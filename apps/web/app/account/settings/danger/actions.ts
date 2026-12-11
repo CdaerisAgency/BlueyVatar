@@ -23,6 +23,8 @@ export async function deleteMyData(form: FormData): Promise<void> {
   if (!pool) return back('Deleting data needs the database, which is not configured here.')
   const stripe = stripeClient()
   const cf = cfSaasConfig()
+  // Production always has both services. Without them a live subscription or domain could not be removed, so refuse before anything is deleted.
+  if (process.env.NODE_ENV === 'production' && (!stripe || !cf)) return back('Deleting your data is unavailable right now because billing or custom-domain service is not configured. Nothing was deleted. Try again later.')
   try {
     await deleteAccountData(pool, did, {
       cancelSubscription: stripe ? async (id) => void (await stripe.subscriptions.cancel(id)) : undefined,

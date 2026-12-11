@@ -1,5 +1,5 @@
 /** Account export queries, one per source, each bound to the DID as $1 (the licenses owner for api keys). Add a feature's query next to its siblings; `exportAccountData` shapes the result. */
-export type SourceKey = 'links' | 'holds' | 'notice' | 'profileLinks' | 'claims' | 'attestations' | 'rules' | 'licenses' | 'keys' | 'domains' | 'customers' | 'subs' | 'images' | 'profile' | 'views' | 'orgs' | 'orgAudit' | 'appeals' | 'avatarSync' | 'avatarLog' | 'bugShots' | 'effects' | 'offers' | 'calendar'
+export type SourceKey = 'links' | 'holds' | 'notice' | 'profileLinks' | 'claims' | 'attestations' | 'rules' | 'licenses' | 'keys' | 'domains' | 'customers' | 'subs' | 'images' | 'profile' | 'views' | 'orgs' | 'orgAudit' | 'appeals' | 'avatarSync' | 'avatarLog' | 'bugShots' | 'effects' | 'offers' | 'calendar' | 'uploadScans'
 export type ExportSource = { key: SourceKey; sql: string }
 
 export const EXPORT_SOURCES: ExportSource[] = [
@@ -27,6 +27,7 @@ export const EXPORT_SOURCES: ExportSource[] = [
   { key: 'effects', sql: "SELECT frame_style, frame_color, filter_id, to_char(away_start_on, 'YYYY-MM-DD') AS away_start_on, to_char(away_end_on, 'YYYY-MM-DD') AS away_end_on, away_timezone, away_prev_default_rkey FROM avatar_effects WHERE did = $1" },
   { key: 'offers', sql: "SELECT o.name, o.effect, u.listed, u.emailed_at, u.dismissed_at FROM effect_offer_users u JOIN effect_offers o ON o.id = u.offer_id WHERE u.did = $1 ORDER BY o.id" },
   { key: 'calendar', sql: 'SELECT schedule, holidays, timezone, next_change_at, state, applied_image, prev_default, created_at, updated_at FROM avatar_schedule WHERE did = $1' },
+  { key: 'uploadScans', sql: 'SELECT service, outcome, flags, created_at FROM upload_scan_events WHERE did = $1 ORDER BY id' },
 ]
 
 /** A plain `DELETE FROM table WHERE column = $1` for the DID. */
@@ -53,4 +54,5 @@ export const DELETE_STEPS: DeleteStep[] = [
   { table: 'profiles', column: 'did' },
   { table: 'claims', column: 'did' },
   { table: 'attestations', column: 'claim_did' },
+  { table: 'upload_scan_events', column: 'did' },
 ]
