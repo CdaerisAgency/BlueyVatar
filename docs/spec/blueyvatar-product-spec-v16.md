@@ -1,6 +1,6 @@
-# BlueyVatar - Product Spec v15
+# BlueyVatar - Product Spec v16
 
-Nov 27, 2026 by @Chris Duncan
+Dec 11, 2026 by @Chris Duncan
 
 ## 1. Overview
 
