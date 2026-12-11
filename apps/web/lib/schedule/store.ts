@@ -125,19 +125,22 @@ export function pgScheduleStore(pool: Pick<pg.Pool, 'query' | 'connect'>): Sched
     },
     async update(did, change) {
       const client = await pool.connect()
+      let broken = false
       try {
         await client.query('BEGIN')
         const { rows } = await client.query(`${SELECT} FOR UPDATE`, [did])
         const current = rows[0] ? fromDb(rows[0]) : null
         const fields = current && change(current)
-        if (fields) await upsert((sql, params) => client.query(sql, params), did, fields)
+        // The upsert's INSERT half checks NOT NULL timezone before it resolves the conflict, so the stored zone goes along.
+        if (current && fields) await upsert((sql, params) => client.query(sql, params), did, { timezone: current.timezone, ...fields })
         await client.query('COMMIT')
-        return fields ? (await store.get(did))! : current
+        return fields ? fromDb((await client.query(SELECT, [did])).rows[0]) : current
       } catch (err) {
-        await client.query('ROLLBACK')
+        // A failed ROLLBACK leaves the connection in an unknown transaction state: drop it, and keep the original error.
+        await client.query('ROLLBACK').catch(() => { broken = true })
         throw err
       } finally {
-        client.release()
+        client.release(broken)
       }
     },
     async lease(did, now, until) {
