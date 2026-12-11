@@ -61,7 +61,13 @@ function accountName(input: string, hosts: string[]): string | null {
   if (!s.includes('/')) return hosts.includes(s.toLowerCase()) ? null : s
   const u = tryUrl(s)
   if (!u || !hosts.includes(u.hostname.toLowerCase())) return null
-  return decodeURIComponent(u.pathname.split('/').filter(Boolean)[0] ?? '').replace(/^@/, '') || null
+  let name: string
+  try {
+    name = decodeURIComponent(u.pathname.split('/').filter(Boolean)[0] ?? '')
+  } catch {
+    return null // malformed percent-encoding is not an account name
+  }
+  return name.replace(/^@/, '') || null
 }
 
 export function mastodonUri(instance: string, user: string): string {
