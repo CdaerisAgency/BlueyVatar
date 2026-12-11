@@ -16,7 +16,7 @@ export function historyPeriods(tierValue: Tier | string, now: Date): string[] {
 }
 
 /** Days of per-day history for a tier (spec section 11.1): Plus and Business see the last 30 days, Free sees none. */
-export function historyDayCount(tier: Tier | string): number {
+function historyDayCount(tier: Tier | string): number {
   return normalizeTier(tier) === 'free' ? 0 : 30
 }
 
