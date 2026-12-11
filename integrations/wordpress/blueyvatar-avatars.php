@@ -116,9 +116,9 @@ add_filter( 'pre_get_avatar_data', 'blueyvatar_no_referrer' );
 function blueyvatar_sanitize_settings( $input ): array {
 	$input    = is_array( $input ) ? $input : array();
 	$defaults = blueyvatar_settings();
-	$base     = isset( $input['base_url'] ) ? esc_url_raw( trim( (string) $input['base_url'] ), array( 'https' ) ) : '';
+	$base     = blueyvatar_normalize_base_url( isset( $input['base_url'] ) ? (string) $input['base_url'] : '' );
 	return array(
-		'base_url' => '' !== $base ? untrailingslashit( $base ) : BLUEYVATAR_DEFAULT_BASE_URL,
+		'base_url' => $base ?? BLUEYVATAR_DEFAULT_BASE_URL,
 		'style'    => isset( $input['style'] ) && in_array( $input['style'], BLUEYVATAR_STYLES, true ) ? $input['style'] : $defaults['style'],
 		'rating'   => isset( $input['rating'] ) && in_array( $input['rating'], BLUEYVATAR_RATINGS, true ) ? $input['rating'] : $defaults['rating'],
 	);

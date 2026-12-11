@@ -16,13 +16,16 @@ final class UrlBuilder
     public const DEFAULT_STYLE = 'identicon';
     public const STYLES = ['404', 'mp', 'identicon', 'monsterid', 'wavatar', 'retro', 'robohash', 'pagan', 'initials', 'blank'];
     public const RATINGS = ['g', 'pg', 'r', 'x'];
+    // The base URL rule shared by every BlueyVatar plugin: https, a host name, an optional port (1 to 65535), and an
+    // optional path. Case-insensitive.
+    public const BASE_URL_PATTERN = '#^https://((?:[a-z0-9-]+\.)*[a-z0-9-]+)(?::(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?((?:/[a-z0-9._~!$&()*+,;=:@%\x27/-]*)?)$#iD';
 
     /**
      * Trim and lowercase an email the same way the API and @blueyvatar/avatar do.
      */
     public static function normalizeEmail(string $email): string
     {
-        $trimmed = preg_replace('/^\s+|\s+$/u', '', $email);
+        $trimmed = preg_replace('/^[\x{0009}-\x{000D}\x{FEFF}\p{Z}]+|[\x{0009}-\x{000D}\x{FEFF}\p{Z}]+$/u', '', $email);
         if ($trimmed === null) {
             $trimmed = trim($email);
         }
@@ -39,26 +42,25 @@ final class UrlBuilder
     }
 
     /**
-     * Accept only an https origin. Anything else returns the default. A path, query, or fragment is dropped.
+     * Normalize a delivery base URL: an https origin with an optional port and path. Returns null when it is not one,
+     * or when it has a query, fragment, or credentials. The result has a lowercase host and no trailing slash.
+     */
+    public static function normalizeBaseUrl(string $value): ?string
+    {
+        if (1 !== preg_match(self::BASE_URL_PATTERN, trim($value), $m)) {
+            return null;
+        }
+        $port = ($m[2] ?? '') !== '' ? ':' . $m[2] : '';
+
+        return 'https://' . strtolower($m[1]) . $port . rtrim($m[3], '/');
+    }
+
+    /**
+     * Use the normalized base URL, or the default when the setting is empty or not usable.
      */
     public static function sanitizeBaseUrl(?string $value): string
     {
-        $parts = parse_url(trim((string) $value));
-        if (
-            ! is_array($parts)
-            || ($parts['scheme'] ?? '') !== 'https'
-            || empty($parts['host'])
-            || isset($parts['user'])
-            || isset($parts['pass'])
-        ) {
-            return self::DEFAULT_BASE_URL;
-        }
-        $host = strtolower($parts['host']);
-        if (1 !== preg_match('/^[a-z0-9.-]+$/', $host)) {
-            return self::DEFAULT_BASE_URL;
-        }
-
-        return 'https://' . $host . (isset($parts['port']) ? ':' . (int) $parts['port'] : '');
+        return self::normalizeBaseUrl((string) $value) ?? self::DEFAULT_BASE_URL;
     }
 
     public static function sanitizeStyle(?string $value): string

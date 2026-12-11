@@ -142,14 +142,16 @@ public func avatarUrl(_ o: AvatarUrlOptions) throws -> String {
         }
         path = "/avatar/\(h)"
     } else {
-        let id = stripAt(jsTrim(o.did ?? o.handle ?? ""))
-        if o.did != nil && !isDid(id) {
+        let did = (o.did?.isEmpty ?? true) ? nil : o.did
+        let handle = (o.handle?.isEmpty ?? true) ? nil : o.handle
+        let id = stripAt(jsTrim(did ?? handle ?? ""))
+        if did != nil && !isDid(id) {
             throw BlueyVatarError("did must look like did:plc:... or did:web:...")
         }
-        if o.handle != nil && !isHandle(id) {
+        if handle != nil && !isHandle(id) {
             throw BlueyVatarError("handle contains invalid characters")
         }
-        path = "/u/" + encodeUriComponent(o.did != nil ? id : id.lowercased())
+        path = "/u/" + encodeUriComponent(did != nil ? id : id.lowercased())
     }
     let qs = q.map { formEncode($0.0) + "=" + formEncode($0.1) }.joined(separator: "&")
     return origin(o.baseUrl) + path + (qs.isEmpty ? "" : "?" + qs)

@@ -42,13 +42,15 @@ test('a raw email is rejected as a hash', () => {
 	assert.throws(() => url.avatarUrl('https://x.test', 'ada@example.com'), TypeError);
 });
 
-test('sanitizeBaseUrl accepts https origins only', () => {
-	assert.equal(url.sanitizeBaseUrl('https://avatars.example.org/'), 'https://avatars.example.org');
-	assert.equal(url.sanitizeBaseUrl('https://avatars.example.org/path?q=1#x'), 'https://avatars.example.org');
-	assert.equal(url.sanitizeBaseUrl('http://avatars.example.org'), url.DEFAULT_BASE_URL);
-	assert.equal(url.sanitizeBaseUrl('https://user:pw@avatars.example.org'), url.DEFAULT_BASE_URL);
-	assert.equal(url.sanitizeBaseUrl('javascript:alert(1)'), url.DEFAULT_BASE_URL);
-	assert.equal(url.sanitizeBaseUrl(''), url.DEFAULT_BASE_URL);
+const sharedBaseUrls = require('../../sdk-test-vectors.json').baseUrl;
+
+for (const { name, input, expected } of sharedBaseUrls) {
+	test(`base URL: ${name}`, () => {
+		assert.equal(url.sanitizeBaseUrl(input), expected ?? url.DEFAULT_BASE_URL);
+	});
+}
+
+test('sanitizeBaseUrl maps missing input to the default', () => {
 	assert.equal(url.sanitizeBaseUrl(undefined), url.DEFAULT_BASE_URL);
 });
 
