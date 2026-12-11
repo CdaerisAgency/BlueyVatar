@@ -1,13 +1,14 @@
 import { emailHash } from '@blueyvatar/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getStore } from '../../../../../lib/store'
+import { pngBytes } from '../../../../../lib/testing/fixtures'
 import { GET } from './route'
 
 const h = vi.hoisted(() => ({ did: null as string | null }))
 vi.mock('../../../../../lib/auth', () => ({ currentDid: async () => h.did }))
 
-// A solid 80x80 PNG, the smallest size `validateImageBytes` accepts.
-const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAIAAAABc2X6AAAAuklEQVR4nO3YgQ2AMAwDwY7DTJ2OUVki6KX2pAwAdRL7s579XlUr/wI/TGEtbYYtLVuaLdX2KHhIWqKlLA0e0BI8vKAcAGoFKKylzbClZUuzpd4t2JKkJVrK0uABLcHD2iTh4fwTuHicXhSuFaCwlraDFtatjRb6t2CLUlaoqUsDR7QEjysTRIezj+Bi8fpReHdi/BrfeLOU6WhxgakAAAAAElFTkSuQmCC', 'base64'))
+// A PNG header at 80x80, the smallest size `validateImageBytes` accepts.
+const PNG = pngBytes(80, 80)
 
 const preview = (source: string) => new Request(`http://localhost/account/avatars/import/preview?source=${encodeURIComponent(source)}`)
 

@@ -77,4 +77,46 @@ describe('loadImport', () => {
     await loadImport(did, raw)
     expect(fetchSpy).toHaveBeenCalledTimes(2)
   })
+
+  it('shares one fetch between loads of the same account and email', async () => {
+    const did = 'did:plc:importsharedhhhhhhhhhhhhhh'
+    const email = 'shared@example.test'
+    await getStore().links.link(emailHash(email), did, 'code')
+    const fetchSpy = vi.fn(async () => new Response(pngBytes(80, 80), { headers: { 'content-type': 'image/png' } }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const raw = `gravatar:${emailHash(email)}`
+
+    const first = await loadImport(did, raw)
+    const second = await loadImport(did, raw)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(second).toBe(first)
+  })
+
+  it('refuses another account the kept copy of an email it has not linked', async () => {
+    const did = 'did:plc:importkeptiiiiiiiiiiiiiiii'
+    const stranger = 'did:plc:importstrangerjjjjjjjjjjjj'
+    const email = 'kept@example.test'
+    await getStore().links.link(emailHash(email), did, 'code')
+    const fetchSpy = vi.fn(async () => new Response(pngBytes(80, 80), { headers: { 'content-type': 'image/png' } }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const raw = `gravatar:${emailHash(email)}`
+    await loadImport(did, raw)
+
+    await expect(loadImport(stranger, raw)).rejects.toThrow('That email is not linked to your account.')
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses the kept copy once the account has released the email', async () => {
+    const did = 'did:plc:importreleasekkkkkkkkkkkkkk'
+    const email = 'released@example.test'
+    await getStore().links.link(emailHash(email), did, 'code')
+    const fetchSpy = vi.fn(async () => new Response(pngBytes(80, 80), { headers: { 'content-type': 'image/png' } }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const raw = `gravatar:${emailHash(email)}`
+    await loadImport(did, raw)
+    await getStore().links.releaseAll(did)
+
+    await expect(loadImport(did, raw)).rejects.toThrow('That email is not linked to your account.')
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
 })
