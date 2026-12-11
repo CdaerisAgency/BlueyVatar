@@ -2,7 +2,7 @@ import { headerImagePath } from '@blueyvatar/core/profile-header'
 import { createLogger, restrictedScope, imagePath, Metrics, type ImageFormat, type Logger, type parseIdentifier } from '@blueyvatar/core'
 import type { Context } from 'hono'
 import type { AppDeps } from './app.js'
-import { checkEntitlement, type EntitlementResult } from './entitlement.js'
+import { checkEntitlement, rateKeyForIp, type EntitlementResult } from './entitlement.js'
 import { fail, isCrossOriginRequest, originHost, rateHeaders } from './http.js'
 import { hostAllowed } from './licenses.js'
 import type { Identity } from './resolver.js'
@@ -39,10 +39,12 @@ export function createCtx(deps: AppDeps): Ctx {
   const profileBase = (deps.profileBaseUrl ?? DEFAULT_PROFILE_BASE_URL).replace(/\/+$/, '')
   const profileHost = new URL(profileBase).host
 
-  const clientIp = (c: Context) =>
+  // Limits key on the client address; an IPv6 client is limited per /64 (see rateKeyForIp).
+  const clientIp = (c: Context) => rateKeyForIp(
     (deps.trustCloudflare ? c.req.header('cf-connecting-ip') : undefined)
     ?? deps.remoteAddress?.(c)
-    ?? 'unknown'
+    ?? 'unknown',
+  )
 
   async function entitle(c: Context, metered = true) {
     const e = await checkEntitlement(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Hono } from 'hono'
-import { ORIGIN_AUTH_HEADER, originLock, originLockWarning, secretsEqual } from './origin.js'
+import { ORIGIN_AUTH_HEADER, assertOriginLock, originLock, originLockWarning, secretsEqual } from './origin.js'
 
 function app() {
   const a = new Hono()
@@ -40,5 +40,10 @@ describe('originLockWarning', () => {
     expect(originLockWarning({ TRUST_CLOUDFLARE: 'true' })).toContain('ORIGIN_SECRET')
     expect(originLockWarning({ TRUST_CLOUDFLARE: 'true', ORIGIN_SECRET: 'x' })).toBeNull()
     expect(originLockWarning({})).toBeNull()
+  })
+  it('refuses to start in production when CF-Connecting-IP is trusted without ORIGIN_SECRET', () => {
+    expect(() => assertOriginLock({ TRUST_CLOUDFLARE: 'true', NODE_ENV: 'production' })).toThrow(/Refusing to start/)
+    expect(() => assertOriginLock({ TRUST_CLOUDFLARE: 'true', NODE_ENV: 'development' })).not.toThrow()
+    expect(() => assertOriginLock({ TRUST_CLOUDFLARE: 'true', ORIGIN_SECRET: 'x', NODE_ENV: 'production' })).not.toThrow()
   })
 })

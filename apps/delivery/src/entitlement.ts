@@ -12,6 +12,23 @@ export interface RequestInfo {
   clientIp: string
 }
 
+/** Requests per hour that may carry an unknown key before the client is refused. */
+const INVALID_KEY_PER_HOUR = 30
+
+/**
+ * The address a client's limits are keyed on. An IPv6 client is limited per /64, since one host
+ * controls a whole /64 and could rotate through its addresses. IPv4 and IPv4-mapped addresses are their own key.
+ */
+export function rateKeyForIp(ip: string): string {
+  const [addr = ip] = ip.split('%')
+  if (!addr.includes(':') || addr.includes('.')) return ip
+  const [headPart = '', tailPart = ''] = addr.split('::')
+  const head = headPart ? headPart.split(':') : []
+  const tail = tailPart ? tailPart.split(':') : []
+  const groups = [...head, ...Array<string>(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail]
+  return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(':')}::/64`
+}
+
 export type EntitlementResult =
   | { ok: true; tier: Tier; licenseId: string | null; /** Null for anonymous callers. */ keyKind: 'secret' | 'publishable' | null; window: RateWindow }
   | { ok: false; status: number; code: ErrorCode; message: string; window?: RateWindow; /** True when a 429 came from a request limit, not a bad key or origin. */ overLimit: boolean }
@@ -34,7 +51,12 @@ export async function checkEntitlement(
   }
 
   const found = await licenses.findKey(raw)
-  if (!found) return { ok: false, status: 401, code: 'invalid_key', message: 'Unknown API key', overLimit: false }
+  if (!found) {
+    // Each miss costs a Postgres lookup, so misses are counted per client and refused past the cap.
+    const miss = await limiter.hit(`badkey:${info.clientIp}`, INVALID_KEY_PER_HOUR, 3600)
+    if (miss.exceeded) return { ok: false, status: 429, code: 'rate_limited', message: 'Too many invalid API keys', window: miss, overLimit: true }
+    return { ok: false, status: 401, code: 'invalid_key', message: 'Unknown API key', overLimit: false }
+  }
   const { key, license } = found
   if (keyExpired(key.expiresAt, now)) {
     return { ok: false, status: 401, code: 'key_expired', message: 'This API key has expired. Create a new key in your account.', overLimit: false }
@@ -43,7 +65,8 @@ export async function checkEntitlement(
   if (license.status !== 'active' && license.status !== 'past_due') {
     return { ok: false, status: 402, code: 'license_inactive', message: `License is ${license.status}`, overLimit: false }
   }
-  if (key.kind === 'publishable' && info.headerKey === undefined && key.domains.length > 0) {
+  // A publishable key's domain list applies to every request, header or token, not only browser ones.
+  if (key.kind === 'publishable' && key.domains.length > 0) {
     const host = requestHost(info)
     if (!host || !hostAllowed(host, key.domains)) {
       return { ok: false, status: 403, code: 'origin_not_allowed', message: 'Origin is not on this key\'s domain list', overLimit: false }

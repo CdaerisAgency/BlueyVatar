@@ -9,7 +9,7 @@ import { createApp } from './app.js'
 import { pgSettingRows } from './site-settings.js'
 import { pgOverLimitAsset } from './over-limit-asset.js'
 import { errors, log, metrics, resolverLog } from './obs.js'
-import { originLockWarning } from './origin.js'
+import { assertOriginLock, originLockWarning } from './origin.js'
 import { MemoryLicenseStore, MemoryRateLimiter, type LicenseStore, type RateLimiter } from './licenses.js'
 import { scheduleLogRetention } from './log-retention.js'
 import { scheduleRateWindowCleanup } from './rate-cleanup.js'
@@ -59,6 +59,8 @@ if (pool) { scheduleRateWindowCleanup(pool); scheduleLogRetention(pool) }
 const alertSink = pool
   ? new EmailAlertSink(new Notifier(emailSender(), pgNoticeDirectory(pool)), pgLicenseOwner(pool), process.env.PUBLIC_URL ?? 'https://blueyvatar.com')
   : new ConsoleAlertSink()
+// Production refuses to start when CF-Connecting-IP is trusted without the origin lock.
+assertOriginLock(process.env)
 const originWarning = originLockWarning(process.env)
 if (originWarning) log.warn(originWarning)
 // Without a configured secret, /img URLs only work for this process's lifetime (local dev).

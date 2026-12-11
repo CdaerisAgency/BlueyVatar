@@ -36,3 +36,9 @@ export function originLockWarning(env: { ORIGIN_SECRET?: string; TRUST_CLOUDFLAR
   }
   return null
 }
+
+/** Production refuses to start in the spoofable-IP configuration; elsewhere the startup warning is enough. */
+export function assertOriginLock(env: { ORIGIN_SECRET?: string; TRUST_CLOUDFLARE?: string; NODE_ENV?: string }): void {
+  const warning = originLockWarning(env)
+  if (warning && env.NODE_ENV === 'production') throw new Error(`Refusing to start: ${warning}`)
+}

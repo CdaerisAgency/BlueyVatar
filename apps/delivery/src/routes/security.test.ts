@@ -33,6 +33,24 @@ describe('security and errors', () => {
     expect((await app.request('/u/alice.test', { headers: { 'x-api-key': 'sk_test' } })).status).toBe(302)
     expect((await app.request('/profile/alice.test')).status).toBe(404)
   })
+
+  it('limits an IPv6 client per /64, not per address', async () => {
+    const { app } = setup()
+    const h = emailHash('alice@example.com')
+    let res: Response | undefined
+    for (let i = 1; i <= 101; i++) res = await app.request(`/avatar/${h}?json=true`, { headers: { 'cf-connecting-ip': `2001:db8:1:2::${i.toString(16)}` } })
+    expect(res!.status).toBe(429)
+    expect((await app.request(`/avatar/${h}?json=true`, { headers: { 'cf-connecting-ip': '2001:db8:1:3::1' } })).status).not.toBe(429)
+  })
+
+  it('refuses a client that keeps sending unknown API keys, and only that client', async () => {
+    const { app } = setup()
+    let res: Response | undefined
+    for (let i = 0; i < 31; i++) res = await app.request('/usage', { headers: { 'x-api-key': `sk_bogus${i}`, 'cf-connecting-ip': '203.0.113.40' } })
+    expect(res!.status).toBe(429)
+    expect((await res!.json()).error.code).toBe('rate_limited')
+    expect((await app.request('/usage', { headers: { 'x-api-key': 'sk_bogus', 'cf-connecting-ip': '203.0.113.41' } })).status).toBe(401)
+  })
 })
 
 describe('origin lockdown wiring', () => {
