@@ -2,6 +2,7 @@ import sharp from 'sharp'
 import { centerPixelCrop, pixelCrop, type CropParams } from '@blueyvatar/core'
 import type { ImageMime } from './records'
 import { MAX_INPUT_PIXELS } from './server-resize'
+import { reportError } from './obs'
 
 /** Each step keeps this share of the previous side, so every size comes from the source and none is fixed. */
 const SHRINK_FACTORS = [1, 0.85, 0.7, 0.55, 0.4, 0.3] as const
@@ -35,7 +36,8 @@ export async function prepareAvatar(source: Uint8Array, crop: CropParams | null 
       }
     }
     return { ok: false, error: AVATAR_TOO_LARGE(limit.label) }
-  } catch {
+  } catch (err) {
+    reportError('profile picture preparation failed', err)
     return { ok: false, error: 'The image could not be prepared as a profile picture. Choose a different PNG or JPEG.' }
   }
 }

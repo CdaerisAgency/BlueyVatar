@@ -3,7 +3,7 @@ import { BackLink, EmptyState, Note, Notices, PageHeader, PageMain, Section } fr
 import { Button } from '../../../../components/Button'
 import { Field } from '../../../../components/Field'
 import { requireDid } from '../../../../lib/auth'
-import { RepoError, blobUrl, listImages, pdsUrl, repoSession, type StoredImage } from '../../../../lib/repo'
+import { blobUrl, listImages, pdsUrl, repoSession, type StoredImage, readFailureMessage, imageName } from '../../../../lib/repo'
 import { resolvePlan } from '../../../../lib/plan'
 import { getEffectsStore } from '../../../../lib/effects/store'
 import { getScheduleStore } from '../../../../lib/schedule/store'
@@ -18,8 +18,6 @@ import { SignedInAs } from '../../../../components/SignedInAs'
 
 export const metadata = { title: 'Holiday avatars' }
 
-
-const imageName = (i: StoredImage | undefined) => (i ? i.value.alt || `Image from ${i.value.createdAt.slice(0, 10)}` : 'Image missing')
 
 export default async function HolidaysPage({ searchParams }: { searchParams: Promise<{ error?: string; done?: string; popular?: string; observances?: string }> }) {
   const did = await requireDid('/account/avatars/holidays')
@@ -42,7 +40,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
     const session = await repoSession(did)
     ;[images, pds] = await Promise.all([listImages(session), pdsUrl(session)])
   } catch (err) {
-    loadError = err instanceof RepoError ? err.message : 'Could not read your repository.'
+    loadError = readFailureMessage(err)
   }
   const renders = new Set([effects.frameImageRkey, effects.awayImageRkey])
   const originals = images.filter((i) => !renders.has(i.rkey))

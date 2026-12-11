@@ -1,6 +1,7 @@
 import sharp, { type Sharp } from 'sharp'
 import { BusyError, centerPixelCrop, limitConcurrency, pixelCrop, resizeLimitsFromEnv, type CropParams } from '@blueyvatar/core'
-import { MAX_BLOB_BYTES, MAX_BLOB_MESSAGE, type Check } from '../records'
+import { MAX_BLOB_BYTES, MAX_BLOB_MESSAGE } from '../upload-limits'
+import type { Check } from '../check'
 import { MAX_INPUT_PIXELS, BUSY_MESSAGE } from '../server-resize'
 import { colorHex, type FilterId, type Look } from './catalog'
 

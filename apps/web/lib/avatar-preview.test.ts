@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ownerAvatarUrl, publicDeliveryBase } from './avatar-preview'
+import { ownerAvatarUrl } from './avatar-preview'
+import { publicDeliveryBase } from './delivery-base'
 
 const H = '9739039a'.padEnd(64, '0')
 

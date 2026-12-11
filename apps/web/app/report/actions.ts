@@ -2,7 +2,7 @@
 
 import { headers } from 'next/headers'
 import { currentDid } from '../../lib/auth'
-import { getPool } from '../../lib/store'
+import { getPool } from '../../lib/pool'
 import { clientIp, hashSubject } from '../../lib/rate-limit'
 import { saltSecret } from '@blueyvatar/core/hash'
 import { submitReport } from '../../lib/reports'

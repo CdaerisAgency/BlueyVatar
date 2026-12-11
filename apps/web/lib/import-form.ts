@@ -2,8 +2,6 @@ import { SESSION_EXPIRED_MESSAGE } from './form-state'
 import { IMPORT_FIELDS, type ImportField, type ImportState, type ImportValues } from './import-limits'
 import { parseRLabel, parseRating, validateAlt, validateNewImage, type NewImageFields } from './records'
 
-export { IMPORT_FIELDS, type ImportField, type ImportState, type ImportValues }
-
 export function readImportForm(form: FormData): ImportValues {
   return {
     alt: String(form.get('alt') ?? ''),

@@ -15,9 +15,10 @@ import sharp from 'sharp'
 import { BusyError, MIN_TEXT_CONTRAST, TEXT_COLOR_CANDIDATES, contrastRatio } from '@blueyvatar/core'
 import { HEADER_ASPECT, HEADER_MAX_BYTES, HEADER_MAX_WIDTH, HEADER_MIN_WIDTH } from '@blueyvatar/core/profile-header'
 import { BUSY_MESSAGE, MAX_INPUT_PIXELS, inResizeSlot } from './server-resize'
-import { validateImageBytes, type Check, type ImageMime } from './records'
+import { validateImageBytes, type ImageMime } from './records'
+import type { Check } from './check'
 import { reportError } from './obs'
-import { headerRectFromCrop, type HeaderCrop, type HeaderFocus } from './header-crop'
+import { headerRectFromCrop, type HeaderCrop } from './header-crop'
 
 sharp.cache(false)
 sharp.concurrency(1)
@@ -25,9 +26,6 @@ sharp.concurrency(1)
 export const HEADER_MIN_HEIGHT = HEADER_MIN_WIDTH / HEADER_ASPECT
 export const HEADER_TOO_SMALL = `Header images must be at least ${HEADER_MIN_WIDTH} by ${HEADER_MIN_HEIGHT} pixels. Choose a larger image.`
 export const HEADER_TOO_BIG = 'The header image is still over 1 MB after resizing. Choose a simpler image or a smaller one.'
-
-// The old top, middle, or bottom choice (PR #400) and the drag cropper's region both live in header-crop.ts.
-export { HEADER_FOCUS, isHeaderFocus, type HeaderFocus } from './header-crop'
 
 /** Share of the image height, measured from the bottom, where overlaid text sits. */
 export const HEADER_TEXT_BAND = 0.4
@@ -61,12 +59,11 @@ export function headerTextColor(areas: readonly Rgb[]): string | null {
 
 export type PreparedHeader = { bytes: Uint8Array; mime: ImageMime; width: number; height: number; textColor: string | null }
 
-const POSITIONS: Record<HeaderFocus, string> = { top: 'top', center: 'centre', bottom: 'bottom' }
 const JPEG_QUALITY_STEPS = [90, 82, 74, 66] as const
 const SHRINK_STEPS = [1, 0.85, 0.7, 0.55] as const
 
-/** Where to crop: the old top, middle, or bottom choice, or a 3:1 region from the drag cropper. */
-export type HeaderCropChoice = HeaderFocus | HeaderCrop
+/** Where to crop: the centered region, or a 3:1 region from the drag cropper. */
+export type HeaderCropChoice = 'center' | HeaderCrop
 
 async function processHeader(bytes: Uint8Array, mime: ImageMime, choice: HeaderCropChoice): Promise<Check<PreparedHeader>> {
   const open = () => sharp(Buffer.from(bytes), { limitInputPixels: MAX_INPUT_PIXELS, failOn: 'warning' })
@@ -77,7 +74,7 @@ async function processHeader(bytes: Uint8Array, mime: ImageMime, choice: HeaderC
   if (w < HEADER_MIN_WIDTH || h < HEADER_MIN_HEIGHT) return { ok: false, error: HEADER_TOO_SMALL }
   // A cropper region is measured on the displayed image, so it is cut after rotate(), the same order
   // delivery uses for avatar crops. Its height is rounded down so it never runs past the bottom edge.
-  const region = typeof choice === 'string' ? null : headerRectFromCrop(choice, w, h)
+  const region = choice === 'center' ? null : headerRectFromCrop(choice, w, h)
   const extract = region && { left: region.x, top: region.y, width: region.width, height: Math.floor(region.width / HEADER_ASPECT) }
   // The largest 3:1 area that fits both the region (or the image) and the 1500 by 500 limit.
   const fullWidth = extract ? Math.min(HEADER_MAX_WIDTH, extract.width) : Math.min(HEADER_MAX_WIDTH, w, h * HEADER_ASPECT)
@@ -87,7 +84,7 @@ async function processHeader(bytes: Uint8Array, mime: ImageMime, choice: HeaderC
     const base = () => {
       const img = open().rotate().keepIccProfile()
       if (extract) return img.extract(extract).resize({ width, height, fit: 'cover', position: 'centre' })
-      return img.resize({ width, height, fit: 'cover', position: POSITIONS[choice as HeaderFocus] })
+      return img.resize({ width, height, fit: 'cover', position: 'centre' })
     }
     let out: { bytes: Buffer; mime: ImageMime } | null = null
     if (mime === 'image/png') {

@@ -6,8 +6,9 @@ import { COPY } from './copy'
 import { log } from './obs'
 import { OAuthLockUnavailableError } from './oauth-lock'
 import { bskyAvatarBlob, readCapped } from './import'
-import { IMAGE_COLLECTION, MAX_BLOB_BYTES, PROFILE_COLLECTION, canAddImage, labelValues, limitMessage, validateImageBytes, type ImageMime, type NewImageFields } from './records'
+import { IMAGE_COLLECTION, PROFILE_COLLECTION, canAddImage, labelValues, limitMessage, validateImageBytes, type ImageMime, type NewImageFields } from './records'
 import { resolvePlan } from './plan'
+import { MAX_BLOB_BYTES, MAX_BLOB_MB } from './upload-limits'
 import { trimSlash } from './trim-slash'
 
 /** Shapes of the XRPC responses used here (com.atproto.repo.*). */
@@ -50,8 +51,12 @@ export type ProfileRecord = {
   [k: string]: unknown
 }
 export type StoredImage = { uri: string; cid: string; rkey: string; value: ImageRecord }
+/** A stored image's label: its alt text, or the day it was added. */
+export const imageName = (i: StoredImage | undefined): string => (i ? i.value.alt || `Image from ${i.value.createdAt.slice(0, 10)}` : 'Image missing')
 
 export class RepoError extends Error {}
+/** What a page shows when its repository cannot be read. */
+export const readFailureMessage = (err: unknown): string => (err instanceof RepoError ? err.message : 'Could not read your repository.')
 /** The stored link to the person's atproto account cannot be restored. They need to sign in again. */
 export class SessionExpiredError extends RepoError {}
 
@@ -272,7 +277,7 @@ export async function fetchBlueskyAvatar(session: OAuthSession): Promise<{ bytes
   const res = await session.fetchHandler(`/xrpc/com.atproto.sync.getBlob?${new URLSearchParams({ did: session.did, cid: meta.value.cid })}`, { signal: AbortSignal.timeout(8000) })
   if (!res.ok) throw new RepoError("Your Bluesky account's home server did not return your profile avatar.")
   const bytes = await readCapped(res, MAX_BLOB_BYTES)
-  if (!bytes) throw new RepoError('Your profile avatar is larger than 5 MB. Upload a smaller file directly instead.')
+  if (!bytes) throw new RepoError(`Your profile avatar is larger than ${MAX_BLOB_MB} MB. Upload a smaller file directly instead.`)
   const v = validateImageBytes(bytes)
   if (!v.ok) throw new RepoError(v.error)
   return { bytes, mime: v.value.mime, labels: value?.labels }

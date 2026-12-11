@@ -7,7 +7,7 @@
 import { privateContactOf, type PublicContact } from '@blueyvatar/core/profile-contact'
 import { parseSafeHttpsUrl } from '@blueyvatar/core'
 import { discardBody, PDS_JSON_MAX_BYTES, readJsonCapped } from '@blueyvatar/core/untrusted-fetch'
-import { didDoc, pdsFromDidDoc, untrustedFetch } from './admin/blob'
+import { didDoc, pdsFromDidDoc, untrustedFetch } from './did-doc'
 import { TtlCache } from './host-cache'
 
 /** Five minutes, the window the page's old fetch cache used. Misses are cached too, so a dead PDS is not re-queried per view. */

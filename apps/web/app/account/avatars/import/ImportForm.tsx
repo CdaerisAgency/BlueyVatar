@@ -1,4 +1,5 @@
 'use client'
+import { IMAGE_ALT_MAX } from '../../../../lib/upload-limits'
 
 import { useActionState, useRef } from 'react'
 import { Button } from '../../../../components/Button'
@@ -32,8 +33,8 @@ export function ImportForm({ source, previewUri, label, suggested }: { source: s
         rLabelError={e.rLabel}
       />
       <label>
-        Alt text (up to 300 characters){' '}
-        <textarea {...fieldProps('import', 'alt', e.alt)} name="alt" key={v ? 'r' : 'i'} defaultValue={v?.alt ?? ''} maxLength={3000} rows={2} />
+        Alt text (up to {IMAGE_ALT_MAX} characters){' '}
+        <textarea {...fieldProps('import', 'alt', e.alt)} name="alt" key={v ? 'r' : 'i'} defaultValue={v?.alt ?? ''} maxLength={IMAGE_ALT_MAX} rows={2} />
         <FieldError prefix="import" name="alt" error={e.alt} />
       </label>
       <label>

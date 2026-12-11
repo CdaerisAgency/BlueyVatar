@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test'
-import { randomBytes } from 'node:crypto'
 import { SEEDED } from './global-setup'
 
 test.describe('public pages', () => {

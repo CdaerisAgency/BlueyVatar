@@ -21,10 +21,6 @@ export function displayPrefix(key: string): string {
   return key.slice(0, 9)
 }
 
-export function keyKindOf(key: string): KeyKind | null {
-  return key.startsWith('sk_') ? 'secret' : key.startsWith('pk_') ? 'publishable' : null
-}
-
 export interface ActiveKey {
   hash: string
   kind: KeyKind
@@ -106,8 +102,6 @@ export function cleanLabel(input: string): string | null {
   const v = input.trim().replace(/\s+/g, ' ').slice(0, MAX_LABEL)
   return v === '' ? null : v
 }
-
-export { historyPeriods, includedVolume, periodStartOf, type Included } from '@blueyvatar/core'
 
 export type AlertState = 'ok' | 'warn80' | 'over100' | 'n/a'
 

@@ -28,13 +28,22 @@ export async function setHolidayCountry(deps: ScheduleDeps, did: string, input: 
     await deps.store.patch(did, { holidays: emptyHolidaySettings(), nextChangeAt: deps.now() })
     return done('Holiday avatars are off. Your picks were removed.')
   }
-  if (!deps.holidays?.hasCountry(country)) return fail('Choose a country from the list.')
-  const same = row.holidays.country === country
+  const data = deps.holidays
+  if (!data?.hasCountry(country)) return fail('Choose a country from the list.')
   // The region list belongs to the saved country, so a new country starts with no region.
-  const region = same ? input.region.trim().toUpperCase() : ''
-  if (!deps.holidays.hasRegion(country, region)) return fail('Choose a region from the list.')
-  const holidays: HolidaySettings = { country, region, picks: same ? row.holidays.picks : row.holidays.picks.filter((p) => isObservanceId(p.id)) }
-  await deps.store.patch(did, { holidays, nextChangeAt: deps.now() })
+  let same = false as boolean
+  let failure = null as string | null
+  await deps.store.update(did, (cur) => {
+    same = cur.holidays.country === country
+    const region = same ? input.region.trim().toUpperCase() : ''
+    if (!data.hasRegion(country, region)) {
+      failure = 'Choose a region from the list.'
+      return null
+    }
+    const picks = same ? cur.holidays.picks : cur.holidays.picks.filter((p) => isObservanceId(p.id))
+    return { holidays: { country, region, picks }, nextChangeAt: deps.now() }
+  })
+  if (failure) return fail(failure)
   return done(same ? 'Country saved.' : 'Country saved. Pick the holidays you want an avatar for.')
 }
 
@@ -64,16 +73,25 @@ export async function setHolidayPick(
   if (!ok.has(input.image)) return fail('Choose one of your original images.')
   if (!images.some((i) => i.value.isDefault === true)) return fail(NO_DEFAULT)
   const pick = { id: input.id, image: input.image, daysBefore: before, daysAfter: after }
-  const exists = row.holidays.picks.some((p) => p.id === input.id)
-  if (!exists && row.holidays.picks.length >= MAX_HOLIDAY_PICKS) return fail('You have reached the holiday limit.')
-  const picks = exists ? row.holidays.picks.map((p) => (p.id === input.id ? pick : p)) : [...row.holidays.picks, pick]
-  await deps.store.patch(did, { holidays: { country, region, picks }, nextChangeAt: deps.now() })
+  let failure = null as string | null
+  await deps.store.update(did, (cur) => {
+    const exists = cur.holidays.picks.some((p) => p.id === input.id)
+    if (!exists && cur.holidays.picks.length >= MAX_HOLIDAY_PICKS) {
+      failure = 'You have reached the holiday limit.'
+      return null
+    }
+    const picks = exists ? cur.holidays.picks.map((p) => (p.id === input.id ? pick : p)) : [...cur.holidays.picks, pick]
+    return { holidays: { ...cur.holidays, picks }, nextChangeAt: deps.now() }
+  })
+  if (failure) return fail(failure)
   return done('Holiday saved.')
 }
 
 export async function removeHolidayPick(deps: ScheduleDeps, did: string, id: string): Promise<Result> {
   const row = await deps.store.get(did)
   if (!row || !row.holidays.picks.some((p) => p.id === id)) return done('That holiday was already removed.')
-  await deps.store.patch(did, { holidays: { ...row.holidays, picks: row.holidays.picks.filter((p) => p.id !== id) }, nextChangeAt: deps.now() })
+  await deps.store.update(did, (cur) =>
+    cur.holidays.picks.some((p) => p.id === id) ? { holidays: { ...cur.holidays, picks: cur.holidays.picks.filter((p) => p.id !== id) }, nextChangeAt: deps.now() } : null,
+  )
   return done('Holiday removed.')
 }

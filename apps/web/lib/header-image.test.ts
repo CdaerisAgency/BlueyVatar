@@ -118,29 +118,23 @@ describe('cropping a chosen region (drag cropper) and the old top, middle, botto
   }
   const near = (got: readonly number[], want: readonly number[]) => got.every((v, i) => Math.abs(v - want[i]!) < 40)
 
-  it.each([
-    ['top', [255, 0, 0]],
-    ['center', [0, 255, 0]],
-    ['bottom', [0, 0, 255]],
-  ] as const)('the old %s choice still keeps the same band', async (focus, color) => {
-    const r = await prepareHeader(await banded(), focus)
+  it('the centered choice keeps the same band', async () => {
+    const r = await prepareHeader(await banded())
     expect(r.ok).toBe(true)
     if (!r.ok) return
     expect([r.value.width, r.value.height]).toEqual([1500, 500])
-    expect(near(await pixel(r.value.bytes, 1400, 250), color)).toBe(true)
+    expect(near(await pixel(r.value.bytes, 1400, 250), [0, 255, 0])).toBe(true)
   }, 30_000)
 
-  it('a cropper region equal to an old choice gives the same picture as that choice', async () => {
+  it('a cropper region equal to the centered region gives the same picture', async () => {
     const src = await banded()
-    for (const [focus, y] of [['top', 0], ['center', 3333], ['bottom', 6667]] as const) {
-      const old = await prepareHeader(src, focus)
-      const cropped = await prepareHeader(src, { x: 0, y, width: 10000 })
-      expect(old.ok && cropped.ok).toBe(true)
-      if (!old.ok || !cropped.ok) return
-      expect([cropped.value.width, cropped.value.height]).toEqual([old.value.width, old.value.height])
-      for (const [px, py] of [[100, 100], [1400, 250], [750, 450]] as const) {
-        expect(near(await pixel(cropped.value.bytes, px, py), await pixel(old.value.bytes, px, py))).toBe(true)
-      }
+    const old = await prepareHeader(src)
+    const cropped = await prepareHeader(src, { x: 0, y: 3333, width: 10000 })
+    expect(old.ok && cropped.ok).toBe(true)
+    if (!old.ok || !cropped.ok) return
+    expect([cropped.value.width, cropped.value.height]).toEqual([old.value.width, old.value.height])
+    for (const [px, py] of [[100, 100], [1400, 250], [750, 450]] as const) {
+      expect(near(await pixel(cropped.value.bytes, px, py), await pixel(old.value.bytes, px, py))).toBe(true)
     }
   }, 60_000)
 

@@ -3,7 +3,7 @@ import { exportAccountData } from '../../../../lib/account-data'
 import { currentDid } from '../../../../lib/auth'
 import { limitedResult } from '../../../../lib/rate-guard'
 import { limitedResponse } from '../../../../lib/rate-limit'
-import { getPool } from '../../../../lib/store'
+import { getPool } from '../../../../lib/pool'
 
 export const dynamic = 'force-dynamic'
 

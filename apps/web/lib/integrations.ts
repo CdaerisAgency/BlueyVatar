@@ -1,4 +1,4 @@
-import { ATPROTO_APPS, PLATFORM_LABELS, type Platform } from '@blueyvatar/core'
+import { PLATFORM_LABELS, type Platform } from '@blueyvatar/core'
 import { platformAvailable } from './claim-providers'
 
 type Env = Record<string, string | undefined>
@@ -25,5 +25,3 @@ export const PROOF_METHODS = [
   { name: 'Bluesky', how: 'Your own Bluesky account verifies at once. For a second account, put a proof line in its bio.' },
   { name: 'X and Instagram pages', how: 'Link back with rel="me" from the profile page. These platforms may hide bio links from crawlers, so a check can fail.' },
 ] as const
-
-export const ATPROTO_APP_LIST = ATPROTO_APPS

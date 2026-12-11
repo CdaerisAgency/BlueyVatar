@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseReport, RATE_LIMIT, RATE_LIMIT_DID, RATE_WINDOW_MS, submitReport } from './reports'
 import { hashSubject } from './rate-limit'
-import { decryptJson } from './token-crypto'
+import { decryptJson } from '@blueyvatar/core/verification'
 import { testDbUrl, useSchema } from './testing/pg-schema'
 
 describe('parseReport', () => {

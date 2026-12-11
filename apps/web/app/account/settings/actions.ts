@@ -1,12 +1,13 @@
 'use server'
 
 import { redirect } from 'next/navigation'
+import { makeBack } from '../../../lib/action-run'
 import { clearSessionCookie, currentSession, oauthClient } from '../../../lib/auth'
 import { log, reportError } from '../../../lib/obs'
 import { limited } from '../../../lib/rate-guard'
 import { getStore } from '../../../lib/store'
 
-const back = (key: 'error' | 'done', msg: string): never => redirect(`/account/settings?${key}=${encodeURIComponent(msg)}#sessions`)
+const back = makeBack<'error' | 'done'>('/account/settings', '#sessions')
 
 /** Signs out one other session. Signing out this browser goes through /logout. */
 export async function signOutSession(form: FormData): Promise<void> {

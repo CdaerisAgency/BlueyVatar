@@ -3,7 +3,7 @@ import type { AddMemberState, CreateOrgState } from './form-limits'
 import { DID_RE, isRole, type Role } from './roles'
 
 const NO_DB = 'Organizations need the database, which is not configured here.'
-type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string }
+type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string; code?: 'already_member' }
 
 export type CreateOrgDeps = {
   limited: (did: string) => Promise<string | null>
@@ -48,6 +48,6 @@ export async function runAddMember(did: string | null, form: FormData, deps: Add
   if (!deps.hasDb) return { values, formError: NO_DB }
   if (!deps.canManage(await deps.roleOf(orgId, did))) return { values, formError: 'Only organization owners can change membership.' }
   const r = await deps.add(orgId, did, target, values.role as Role)
-  if (!r.ok) return { values, ...(/already a member/.test(r.error) ? { errors: { member: r.error } } : { formError: r.error }) }
+  if (!r.ok) return { values, ...(r.code === 'already_member' ? { errors: { member: r.error } } : { formError: r.error }) }
   return { done: 'Member added.' }
 }

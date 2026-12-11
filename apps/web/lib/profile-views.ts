@@ -1,6 +1,5 @@
 import type pg from 'pg'
 import { reportError } from './obs'
-import type { Plan } from './records'
 
 /**
  * Profile view statistics (issue #173). Only aggregate daily counters are kept, one row per DID per UTC day
@@ -66,9 +65,4 @@ export async function lastDaysStats(pool: Q | null, did: string, now: Date = new
     out.push({ day, views: found.get(day)?.views ?? 0, jsonCalls: found.get(day)?.jsonCalls ?? 0 })
   }
   return { days: out, totalViews: out.reduce((s, d) => s + d.views, 0), totalJsonCalls: out.reduce((s, d) => s + d.jsonCalls, 0) }
-}
-
-/** The Plus gate for /account/stats: statistics for Plus, null (show the upgrade prompt) for everyone else. */
-export async function statsForPlan(pool: Q | null, did: string, plan: Plan, now: Date = new Date()): Promise<Stats | null> {
-  return plan === 'plus' ? lastDaysStats(pool, did, now) : null
 }

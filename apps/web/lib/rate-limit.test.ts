@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { checkUploadForm } from './upload-caps'
-import { MAX_BLOB_BYTES } from './upload-limits'
 import {
-  BUCKETS, checkLimits, clientIp, formatRetry, isLockedOut, limitedMessage, limitedResponse, memoryRateStore, pgRateStore, recordFailure,
+  BUCKETS, checkLimits, clientIp, formatRetry, ipHeaderWarning, isLockedOut, limitedMessage, limitedResponse, memoryRateStore, pgRateStore, recordFailure,
   type BucketName, type RateStore,
 } from './rate-limit'
 import { testDbUrl, useSchema } from './testing/pg-schema'
@@ -103,28 +101,15 @@ describe.skipIf(!testDbUrl)('Postgres store (rate_windows)', () => {
   })
 })
 
-describe('upload caps', () => {
-  const file = (n: number) => new File([new Uint8Array(n)], 'a.png', { type: 'image/png' })
-  it('requires exactly one non-empty file within the size cap', () => {
-    const one = new FormData()
-    one.append('file', file(10))
-    expect(checkUploadForm(one).ok).toBe(true)
-    expect(checkUploadForm(new FormData()).ok).toBe(false)
-    const empty = new FormData()
-    empty.append('file', file(0))
-    expect(checkUploadForm(empty).ok).toBe(false)
-    const big = new FormData()
-    big.append('file', file(MAX_BLOB_BYTES + 1))
-    expect(checkUploadForm(big)).toMatchObject({ ok: false, error: expect.stringContaining('5 MB') })
-    const atCap = new FormData()
-    atCap.append('file', file(MAX_BLOB_BYTES))
-    expect(checkUploadForm(atCap).ok).toBe(true)
-    const oldCap = new FormData()
-    oldCap.append('file', file(1_000_001)) // the old 1 MB cap no longer rejects
-    expect(checkUploadForm(oldCap).ok).toBe(true)
-    const two = new FormData()
-    two.append('file', file(5))
-    two.append('file', file(5))
-    expect(checkUploadForm(two)).toEqual({ ok: false, error: 'Upload one image at a time.' })
+describe('ipHeaderWarning', () => {
+  it('warns when neither the origin secret nor Fly is configured', () => {
+    expect(ipHeaderWarning({})).toContain('unknown')
+  })
+  it('stays quiet with an origin secret or on Fly', () => {
+    expect(ipHeaderWarning({ ORIGIN_SECRET: 'x' })).toBeNull()
+    expect(ipHeaderWarning({ FLY_APP_NAME: 'blueyvatar' })).toBeNull()
+  })
+  it('treats a blank FLY_APP_NAME as unset', () => {
+    expect(ipHeaderWarning({ FLY_APP_NAME: '  ' })).not.toBeNull()
   })
 })

@@ -1,7 +1,7 @@
 import { getDashboardStore, type LicenseRow } from '../dashboard-store'
 import { getPool } from '../pool'
-import { listOrganizations, listMembers, memberRole, orgLicense, recordOrgAudit, type AuditAction } from './store'
-import { canManageBilling, canManageKeys, type Role } from './roles'
+import { memberRole, orgLicense, recordOrgAudit, type AuditAction } from './store'
+import { canManageKeys, type Role } from './roles'
 
 /** The license a signed-in DID is working on: their personal one, or an organization's when they are a member. */
 export interface Scope {
@@ -29,5 +29,3 @@ export async function resolveScope(did: string, orgId: string | null): Promise<S
 }
 
 export const isScope = (s: Scope | { error: string }): s is Scope => !('error' in s)
-
-export { canManageBilling, listOrganizations, listMembers }

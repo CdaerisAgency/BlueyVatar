@@ -1,4 +1,4 @@
-import { SCAN_OUTAGE_MESSAGE, SCAN_REJECT_MESSAGE, decideScan, scannerFromEnv, type ContentScanner } from '@blueyvatar/core'
+import { NoopScanner, SCAN_OUTAGE_MESSAGE, SCAN_REJECT_MESSAGE, decideScan, scannerFromEnv, type ContentScanner } from '@blueyvatar/core'
 import { getPool } from './pool'
 import { log, metrics } from './obs'
 
@@ -30,6 +30,11 @@ export async function screenWith(deps: ScreenDeps, did: string, bytes: Uint8Arra
   return { ok: false, error: decision.outcome === 'match' ? SCAN_REJECT_MESSAGE : SCAN_OUTAGE_MESSAGE }
 }
 
+/** Startup warning when no scanner is configured: uploads are not screened. Null once PhotoDNA is set up. */
+export function screeningWarning(env: Record<string, string | undefined> = process.env): string | null {
+  return scannerFromEnv(env) instanceof NoopScanner ? 'Upload screening is off: PHOTODNA_ENDPOINT and PHOTODNA_KEY are not both set.' : null
+}
+
 let scanner: ContentScanner | undefined
 
 export function screenUpload(did: string, bytes: Uint8Array, mime: string): Promise<ScreenResult> {
@@ -46,13 +51,4 @@ export function screenUpload(did: string, bytes: Uint8Array, mime: string): Prom
     },
     did, bytes, mime,
   )
-}
-
-/** Counts per outcome and service in a window, for the daily digest. */
-export async function scanCounts(pool: NonNullable<ReturnType<typeof getPool>>, since: Date): Promise<{ outcome: string; service: string; n: number }[]> {
-  const { rows } = await pool.query<{ outcome: string; service: string; n: number }>(
-    'SELECT outcome, service, count(*)::int AS n FROM upload_scan_events WHERE created_at >= $1 GROUP BY outcome, service ORDER BY outcome, service',
-    [since],
-  )
-  return rows
 }

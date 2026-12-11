@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { assertTokenKey, decryptJson, encryptJson, masterKey, parseKey } from './token-crypto'
+import { assertTokenKey, decryptJson, encryptJson, masterKey, parseKey } from '@blueyvatar/core/verification'
 
 const key = randomBytes(32)
 const payload = { tokenSet: { access_token: 'secret-at', refresh_token: 'secret-rt' }, dpopJwk: { d: 'x' } }

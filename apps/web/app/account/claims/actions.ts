@@ -2,27 +2,27 @@
 
 import { randomBytes } from 'node:crypto'
 import { redirect, unstable_rethrow } from 'next/navigation'
-import { currentDid } from '../../../lib/auth'
+import { signedInDid } from '../../../lib/auth'
+import { failureMessage, makeBack } from '../../../lib/action-run'
 import { getClaimStore } from '../../../lib/claim-store'
-import { MAX_CLAIMS, PLATFORM_LABELS, isOAuthProvider, isPlatform, normalizeClaim, parseMastodonUri, profileLinkFor, providerAuthorizeUrl, providerConfig, verifyBluesky, verifyDnsTxt, type ClaimRecord } from '../../../lib/claims'
+import { MAX_CLAIMS, PLATFORM_LABELS, isOAuthProvider, isPlatform, normalizeClaim, parseMastodonUri, profileLinkFor, providerAuthorizeUrl, providerConfig, verifyBluesky, verifyDnsTxt, type ClaimRecord } from '@blueyvatar/core/verification'
 import { methodFor, platformAvailable } from '../../../lib/claim-providers'
 import { createClaim, getClaim, listClaims, putClaim, repoHandle } from '../../../lib/claims-repo'
 import { githubAuthorizeUrl, githubConfig } from '../../../lib/github-oauth'
-import { authorizeUrl, registerApp } from '../../../lib/mastodon-oauth'
+import { authorizeUrl, registerApp } from '@blueyvatar/core/verification'
 import { PUBLIC_URL } from '../../../lib/oauth'
 import { limited } from '../../../lib/rate-guard'
-import { RepoError, repoSession } from '../../../lib/repo'
-import { safeFetch } from '../../../lib/safe-fetch'
-import { verifyRelMe } from '../../../lib/verify'
+import { repoSession } from '../../../lib/repo'
+import { safeFetch } from '@blueyvatar/core/verification'
+import { verifyRelMe } from '@blueyvatar/core/verification'
 import { attestVerified, coolingDown, removeClaim } from '../../../lib/verification-service'
 import { reportError } from '../../../lib/obs'
 
 const CALLBACK_PATH = '/account/claims/callback'
-const back = (key: 'error' | 'done', value: string): never => redirect(`/account/claims?${key}=${encodeURIComponent(value)}`)
-const message = (err: unknown) => (err instanceof RepoError ? err.message : 'Something went wrong. Try again.')
+const back = makeBack<'error' | 'done'>('/account/claims')
 
 export async function addClaim(form: FormData): Promise<void> {
-  const did = (await currentDid()) ?? redirect('/login')
+  const did = await signedInDid()
   const checked = normalizeClaim(String(form.get('platform') ?? ''), String(form.get('account') ?? ''))
   if (!checked.ok) return back('error', checked.error)
   const wait = await limited(['claimAdd.did'], did)
@@ -40,25 +40,25 @@ export async function addClaim(form: FormData): Promise<void> {
   } catch (err) {
     unstable_rethrow(err) // a redirect inside the try block must pass through
     reportError('claim add failed', err)
-    return back('error', message(err))
+    return back('error', failureMessage(err))
   }
   return back('done', 'Account added. Follow the next step under it, then check it to show it on your profile.')
 }
 
 export async function deleteClaimAction(form: FormData): Promise<void> {
-  const did = (await currentDid()) ?? redirect('/login')
+  const did = await signedInDid()
   try {
     await removeClaim(await repoSession(did), String(form.get('rkey') ?? ''))
   } catch (err) {
     unstable_rethrow(err) // a redirect inside the try block must pass through
     reportError('claim delete failed', err)
-    return back('error', message(err))
+    return back('error', failureMessage(err))
   }
   return back('done', 'Account deleted and its verification removed.')
 }
 
 export async function setHidden(form: FormData): Promise<void> {
-  const did = (await currentDid()) ?? redirect('/login')
+  const did = await signedInDid()
   const hidden = form.get('hidden') === 'true'
   try {
     const session = await repoSession(did)
@@ -70,14 +70,14 @@ export async function setHidden(form: FormData): Promise<void> {
   } catch (err) {
     unstable_rethrow(err) // a redirect inside the try block must pass through
     reportError('claim hide failed', err)
-    return back('error', message(err))
+    return back('error', failureMessage(err))
   }
   return back('done', hidden ? 'Hidden from your profile.' : 'Shown on your profile.')
 }
 
 /** Starts the right verification for the claim. OAuth methods redirect away; rel="me" answers at once. */
 export async function verifyClaim(form: FormData): Promise<void> {
-  const did = (await currentDid()) ?? redirect('/login')
+  const did = await signedInDid()
   const rkey = String(form.get('rkey') ?? '')
   const wait = await limited(['claimVerify.did', 'claimVerify.ip'], did)
   if (wait) return back('error', wait)
@@ -144,7 +144,7 @@ export async function verifyClaim(form: FormData): Promise<void> {
   } catch (err) {
     unstable_rethrow(err) // a redirect inside the try block must pass through
     reportError('claim verify failed', err)
-    return back('error', message(err))
+    return back('error', failureMessage(err))
   }
   return redirect(target)
 }

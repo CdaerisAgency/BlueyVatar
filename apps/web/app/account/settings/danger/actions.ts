@@ -1,21 +1,20 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { clearSessionCookie, currentDid, oauthClient } from '../../../../lib/auth'
+import { clearSessionCookie, oauthClient, signedInDid } from '../../../../lib/auth'
 import { confirmationMatches, deleteAccountData, DeletionBlocked } from '../../../../lib/account-data'
-import { attestationWriter } from '../../../../lib/attestation'
+import { attestationWriter } from '@blueyvatar/core/verification'
 import { stripeClient } from '../../../../lib/billing/stripe'
 import { purgeImagePrefixes } from '../../../../lib/cache-purge'
 import { cfSaasConfig, deleteHostname } from '../../../../lib/cf-saas'
 import { limited } from '../../../../lib/rate-guard'
-import { getPool } from '../../../../lib/store'
+import { getPool } from '../../../../lib/pool'
 
 const back = (error: string): never => redirect(`/account/settings/danger?error=${encodeURIComponent(error)}`)
 
 /** Deletes everything except billing records, signs the person out, and shows what was kept. */
 export async function deleteMyData(form: FormData): Promise<void> {
-  const did = await currentDid()
-  if (!did) return redirect('/login')
+  const did = await signedInDid()
   const wait = await limited(['deleteData.did', 'deleteData.ip'], did)
   if (wait) return back(wait)
   if (!confirmationMatches(String(form.get('confirm') ?? ''))) return back('Type the confirmation phrase exactly to delete your data.')

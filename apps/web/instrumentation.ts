@@ -2,8 +2,16 @@ import type { Instrumentation } from 'next'
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
-    const { assertTokenKey } = await import('./lib/token-crypto')
+    // Production needs Postgres. next build also runs register, and it has no database then.
+    if (process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build' && !process.env.DATABASE_URL) {
+      throw new Error('DATABASE_URL is not set: the web app needs Postgres in production')
+    }
+    const { assertTokenKey } = await import('@blueyvatar/core/verification')
     assertTokenKey()
+    const { log } = await import('./lib/obs')
+    const { ipHeaderWarning } = await import('./lib/rate-limit')
+    const { screeningWarning } = await import('./lib/upload-screen')
+    for (const warning of [ipHeaderWarning(process.env), screeningWarning(process.env)]) if (warning) log.warn(warning)
   }
 }
 

@@ -1,8 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import pg from 'pg'
 import sharp from 'sharp'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { testDbUrl, useSchema } from '../testing/pg-schema'
 import { DEFAULT_SETTINGS } from '@blueyvatar/core/settings'
 import { getAssetMeta, listSettingRows, putOverLimitAsset, removeOverLimitAsset, resetSetting, saveSettings } from './site-settings'
 
@@ -114,28 +114,12 @@ describe('site settings store (no database)', () => {
   })
 })
 
-const url = process.env.TEST_DATABASE_URL
-const schema = `t_site_settings_${process.pid}_${Date.now()}`
-const sql = (f: string) => readFileSync(new URL(`../../../../db/migrations/${f}`, import.meta.url), 'utf8')
 const ADMIN = 'did:plc:settingsadmin'
 
-describe.skipIf(!url)('site settings store (postgres)', () => {
-  let pool: pg.Pool
+describe.skipIf(!testDbUrl)('site settings store (postgres)', () => {
+  const pool = useSchema('site_settings', { migrations: 'all' })
   const audits = async () =>
     (await pool.query("SELECT actor, detail FROM admin_actions WHERE action = 'settings_change' ORDER BY id")).rows as { actor: string; detail: { key: string; before: unknown; after: unknown } }[]
-
-  beforeAll(async () => {
-    const admin = new pg.Client({ connectionString: url })
-    await admin.connect()
-    await admin.query(`CREATE SCHEMA ${schema}`)
-    await admin.end()
-    pool = new pg.Pool({ connectionString: url, options: `-c search_path=${schema}` })
-    for (const f of readdirSync(new URL('../../../../db/migrations/', import.meta.url)).filter((x) => x.endsWith('.sql')).sort()) await pool.query(sql(f))
-  })
-  afterAll(async () => {
-    await pool?.query(`DROP SCHEMA ${schema} CASCADE`)
-    await pool?.end()
-  })
 
   it('saves changed keys and audits each', async () => {
     const r = await saveSettings(pool, ADMIN, [

@@ -1,7 +1,7 @@
 import { MAX_BLUR_PX, WELLNESS_DEFAULTS } from '@blueyvatar/core/moderation'
 import type pg from 'pg'
 import type { ReviewBlob } from './blob'
-import { recordAction, type Q } from './moderation'
+import { recordAction, type Q } from '../audit-log'
 import { getCase } from './review-queue'
 
 export type Wellness = { blurPx: number; grayscale: boolean }

@@ -9,19 +9,15 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getDomainStore } from './lib/domain-store'
 import { TtlCache } from './lib/host-cache'
 import { reportError } from './lib/obs'
-import { NOINDEX_HEADER, siteNoindex } from './lib/site'
+import { NOINDEX_HEADER, siteNoindex, siteUrl } from './lib/site'
 
 const HIT_TTL_MS = 60_000
 const MISS_TTL_MS = 15_000
 const cache = new TtlCache<string | null>(HIT_TTL_MS)
 
-const appHost = (): string => {
-  try {
-    return new URL(process.env.PUBLIC_URL ?? 'http://localhost:3000').host.toLowerCase()
-  } catch {
-    return 'localhost:3000'
-  }
-}
+const DEV_ORIGIN = 'http://localhost:3000'
+
+const appHost = (): string => new URL(siteUrl(process.env.PUBLIC_URL, DEV_ORIGIN)).host.toLowerCase()
 
 async function profileFor(host: string): Promise<string | null> {
   const hit = cache.get(host)
@@ -62,7 +58,7 @@ async function route(req: NextRequest, requestId: string): Promise<NextResponse>
   if (!id) return next()
   if (pathname === '/') return NextResponse.rewrite(new URL(`/p/${encodeURIComponent(id)}`, req.url), { request: { headers } })
   // Everything else (account, login) lives on the main site.
-  return NextResponse.redirect(new URL(`/p/${encodeURIComponent(id)}`, process.env.PUBLIC_URL ?? 'http://localhost:3000'))
+  return NextResponse.redirect(new URL(`/p/${encodeURIComponent(id)}`, siteUrl(process.env.PUBLIC_URL, DEV_ORIGIN)))
 }
 
 export const config = {

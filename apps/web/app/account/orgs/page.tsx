@@ -3,7 +3,7 @@ import { EmptyState, Notices, PageHeader, PageMain, Section } from '../../../com
 import { SignedInAs } from '../../../components/SignedInAs'
 import { requireDid } from '../../../lib/auth'
 import { listOrganizations } from '../../../lib/orgs/store'
-import { getPool } from '../../../lib/store'
+import { getPool } from '../../../lib/pool'
 import { CreateOrgForm } from './CreateOrgForm'
 
 

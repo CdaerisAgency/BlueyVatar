@@ -4,7 +4,7 @@ import { Field } from '../../../components/Field'
 import { SignedInAs } from '../../../components/SignedInAs'
 import { MAX_STATEMENT, appealableActions } from '../../../lib/appeals'
 import { requireDid } from '../../../lib/auth'
-import { getPool } from '../../../lib/store'
+import { getPool } from '../../../lib/pool'
 import { submitAppealAction } from './actions'
 
 export const metadata = { title: 'Appeal' }

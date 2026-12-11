@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   centerHeaderRect,
   clampHeaderRect,
-  focusHeaderRect,
   fullHeaderWidth,
   headerCropChoice,
   headerCropFromRect,
@@ -114,19 +113,12 @@ describe('form values', () => {
     expect(parseHeaderCrop(null, '2', '3')).toBeNull()
   })
 
-  it('prefers the cropper fields, then the old focus value, then the center', () => {
+  it('prefers the cropper fields, then the center', () => {
     const form = (v: Record<string, string>) => ({ get: (k: string) => v[k] ?? null })
-    expect(headerCropChoice(form({ cropX: '1', cropY: '2', cropWidth: '3', focus: 'top' }))).toEqual({ x: 1, y: 2, width: 3 })
-    expect(headerCropChoice(form({ cropX: '', cropY: '', cropWidth: '', focus: 'bottom' }))).toBe('bottom')
-    expect(headerCropChoice(form({ focus: 'top' }))).toBe('top')
-    expect(headerCropChoice(form({ focus: 'sideways' }))).toBe('center')
+    expect(headerCropChoice(form({ cropX: '1', cropY: '2', cropWidth: '3' }))).toEqual({ x: 1, y: 2, width: 3 })
+    expect(headerCropChoice(form({ cropX: '1', cropY: '', cropWidth: '3' }))).toBe('center')
+    expect(headerCropChoice(form({ focus: 'top' }))).toBe('center')
     expect(headerCropChoice(form({}))).toBe('center')
-  })
-
-  it('the old top, middle, and bottom choices map to full-width regions at those edges', () => {
-    expect(focusHeaderRect('top', 3000, 2000)).toEqual({ x: 0, y: 0, width: 3000 })
-    expect(focusHeaderRect('center', 3000, 2000)).toEqual({ x: 0, y: 500, width: 3000 })
-    expect(focusHeaderRect('bottom', 3000, 2000)).toEqual({ x: 0, y: 1000, width: 3000 })
   })
 })
 

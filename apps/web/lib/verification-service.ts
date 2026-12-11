@@ -1,5 +1,5 @@
 import type { OAuthSession } from '@atproto/oauth-client-node'
-import { attestationWriter } from './attestation'
+import { attestationWriter } from '@blueyvatar/core/verification'
 import { getClaimStore } from './claim-store'
 import { deleteClaim, type StoredClaim } from './claims-repo'
 import { reportError } from './obs'

@@ -1,30 +1,21 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
 import { repoHandle } from '../../../lib/claims-repo'
-import { currentDid } from '../../../lib/auth'
+import { signedInDid } from '../../../lib/auth'
 import { HEADER_PLUS_MESSAGE, buildHeaderRecord, headerAltCheck, isPlus } from '../../../lib/header'
 import { prepareHeader } from '../../../lib/header-image'
 import { headerCropChoice } from '../../../lib/header-crop'
-import { RepoError, getProfile, putProfile, repoSession, uploadBlob, type ProfileRecord } from '../../../lib/repo'
+import { getProfile, putProfile, repoSession, uploadBlob, type ProfileRecord } from '../../../lib/repo'
 import { limited } from '../../../lib/rate-guard'
 import { checkUploadForm } from '../../../lib/upload-caps'
 import { screenUpload } from '../../../lib/upload-screen'
 import { validateNewImage } from '../../../lib/records'
-import { reportError } from '../../../lib/obs'
+import { failureTo, makeBack } from '../../../lib/action-run'
 
-const back = (key: 'headerError' | 'headerDone', value: string): never => redirect(`/account/profile?${key}=${encodeURIComponent(value)}#header`)
+const back = makeBack<'headerError' | 'headerDone'>('/account/profile', '#header')
 
-async function signedIn(): Promise<string> {
-  const did = await currentDid()
-  return did ?? redirect('/login')
-}
-
-function fail(err: unknown): never {
-  reportError('header image action failed', err)
-  return back('headerError', err instanceof RepoError ? err.message : 'Something went wrong. Try again.')
-}
+const fail = failureTo('header image action failed', back, 'headerError')
 
 /** Drop the cached public page so the change shows right away. */
 async function refreshPage(did: string): Promise<void> {
@@ -33,7 +24,7 @@ async function refreshPage(did: string): Promise<void> {
 }
 
 export async function uploadHeaderImage(form: FormData): Promise<void> {
-  const did = await signedIn()
+  const did = await signedInDid()
   if (!(await isPlus(did))) return back('headerError', HEADER_PLUS_MESSAGE)
   const wait = await limited(['upload.did', 'upload.ip'], did)
   if (wait) return back('headerError', wait)
@@ -67,7 +58,7 @@ export async function uploadHeaderImage(form: FormData): Promise<void> {
 }
 
 export async function removeHeaderImage(): Promise<void> {
-  const did = await signedIn()
+  const did = await signedInDid()
   try {
     const session = await repoSession(did)
     const existing = await getProfile(session)

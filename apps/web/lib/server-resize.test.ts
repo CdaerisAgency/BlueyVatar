@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { MAX_BLOB_BYTES, MAX_LONG_EDGE } from './records'
+import { MAX_BLOB_BYTES, MAX_LONG_EDGE } from './upload-limits'
 import { prepareUpload } from './server-resize'
 
 // A noisy image compresses badly, so a large one exceeds the byte cap and forces the re-encode path.
@@ -119,6 +119,6 @@ describe('prepareUpload', () => {
     const v = new DataView(b.buffer)
     v.setUint32(16, 50000)
     v.setUint32(20, 50000)
-    expect(await prepareUpload(b)).toEqual({ ok: false, error: 'The image could not be resized. Choose a smaller PNG or JPEG.' })
+    expect(await prepareUpload(b)).toEqual({ ok: false, error: 'The image could not be processed. Try again, or choose a different PNG or JPEG.' })
   })
 })

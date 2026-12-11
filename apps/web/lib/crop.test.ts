@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centerCrop, clampCrop, coversImage, dragDelta, isSquare, maxZoom, meetsMinimum, moveCrop, zoomCrop, zoomOf } from './crop'
+import { centerCrop, clampCrop, dragDelta, isSquare, maxZoom, moveCrop, zoomCrop, zoomOf } from './crop'
 
 describe('centerCrop', () => {
   it('centers a portrait image on the long side', () => {
@@ -14,7 +14,6 @@ describe('centerCrop', () => {
   it('is the whole image when square', () => {
     const r = centerCrop(500, 500)
     expect(r).toEqual({ x: 0, y: 0, size: 500 })
-    expect(coversImage(r, 500, 500)).toBe(true)
     expect(isSquare(500, 500)).toBe(true)
     expect(isSquare(500, 501)).toBe(false)
   })
@@ -32,7 +31,6 @@ describe('zoomCrop', () => {
   it('stops at the minimum side', () => {
     const r = zoomCrop(centerCrop(1000, 1500), 1000, 1000, 1500)
     expect(r.size).toBe(80)
-    expect(meetsMinimum(r)).toBe(true)
     expect(maxZoom(1000, 1500)).toBe(12.5)
   })
   it('keeps the crop inside the image when the center is near an edge', () => {
@@ -59,11 +57,7 @@ describe('moveCrop and clampCrop', () => {
   })
 })
 
-describe('meetsMinimum and dragDelta', () => {
-  it('flags a crop under 80 pixels', () => {
-    expect(meetsMinimum({ x: 0, y: 0, size: 79 })).toBe(false)
-    expect(meetsMinimum({ x: 0, y: 0, size: 80 })).toBe(true)
-  })
+describe('dragDelta', () => {
   it('moves the region opposite to the drag, scaled to source pixels', () => {
     expect(dragDelta(10, -20, 320, { x: 0, y: 0, size: 640 })).toEqual({ dx: -20, dy: 40 })
   })

@@ -1,4 +1,4 @@
-import { METHOD_FOR, isOAuthProvider, providerConfig, type Method, type Platform } from './claims'
+import { METHOD_FOR, isOAuthProvider, providerConfig, type Method, type Platform } from '@blueyvatar/core/verification'
 
 type Env = Record<string, string | undefined>
 

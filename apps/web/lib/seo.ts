@@ -3,6 +3,7 @@ import type { PublicProfile } from './profile-page'
 import { pageLinks } from './profile-page'
 import { absoluteUrl, siteUrl } from './site'
 import { trimSlash } from './trim-slash'
+import { escapeMarkup } from './escape'
 
 /** The hostname the profile is served from when the owner has a verified custom domain, otherwise /p/{handle} on the site. */
 export function profileCanonical(handle: string, customHostname: string | null | undefined, base: string = siteUrl()): string {
@@ -48,16 +49,14 @@ export const SITEMAP_MAX_URLS = 50_000
 
 export interface SitemapEntry { url: string; lastModified?: Date }
 
-export const xmlEscape = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
-
 export function urlsetXml(entries: readonly SitemapEntry[]): string {
   const body = entries
-    .map((e) => `<url><loc>${xmlEscape(e.url)}</loc>${e.lastModified ? `<lastmod>${e.lastModified.toISOString()}</lastmod>` : ''}</url>`)
+    .map((e) => `<url><loc>${escapeMarkup(e.url)}</loc>${e.lastModified ? `<lastmod>${e.lastModified.toISOString()}</lastmod>` : ''}</url>`)
     .join('')
   return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>`
 }
 
 export function sitemapIndexXml(locs: readonly string[]): string {
-  const body = locs.map((l) => `<sitemap><loc>${xmlEscape(l)}</loc></sitemap>`).join('')
+  const body = locs.map((l) => `<sitemap><loc>${escapeMarkup(l)}</loc></sitemap>`).join('')
   return `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</sitemapindex>`
 }

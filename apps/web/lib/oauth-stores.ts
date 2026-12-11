@@ -1,6 +1,6 @@
 import type { NodeSavedSession, NodeSavedSessionStore, NodeSavedState, NodeSavedStateStore } from '@atproto/oauth-client-node'
 import type pg from 'pg'
-import { decryptJson, encryptJson } from './token-crypto'
+import { decryptJson, encryptJson } from '@blueyvatar/core/verification'
 
 export type OauthStores = { oauthState: NodeSavedStateStore; oauthSession: NodeSavedSessionStore }
 

@@ -1,4 +1,4 @@
-// Client-safe: no imports except types from form-state.
+// Client-safe types and field list for the domain form. No imports except types from form-state.
 import type { FormState } from './form-state'
 
 export type DomainField = 'hostname'

@@ -19,9 +19,6 @@ const VIEWPORTS = [{ width: 320, height: 700 }, { width: 390, height: 844 }]
 const MIN_FONT_PX = 12
 const BASE = `http://localhost:${process.env.E2E_PORT ?? process.env.E2E_WEB_PORT ?? 3100}`
 
-/** Pages that fail on main for a reason other than the account menu: path -> note. Each is marked test.fixme. */
-const KNOWN_BROKEN: Record<string, string> = {}
-
 type Finding = string
 
 /** Horizontal overflow and tiny visible text, measured in the page. */
@@ -160,15 +157,13 @@ for (const viewport of VIEWPORTS) {
       })
 
       for (const path of group.paths) {
-        const broken = KNOWN_BROKEN[path]
-        const define = broken ? test.fixme : test
-        define(`${path} fits the screen and has readable text`, async () => {
+        test(`${path} fits the screen and has readable text`, async () => {
           const res = await page.goto(path, { waitUntil: 'load' })
           expect(res?.status()).toBeLessThan(500)
           if (group.signedIn) expect(new URL(page.url()).pathname).toMatch(/^\/account/)
           expect(await layoutFindings(page, MIN_FONT_PX)).toEqual([])
         })
-        define(`${path} popups and disclosures stay on screen when opened`, async () => {
+        test(`${path} popups and disclosures stay on screen when opened`, async () => {
           await page.goto(path, { waitUntil: 'load' })
           expect(await openControlsFindings(page, path)).toEqual([])
         })

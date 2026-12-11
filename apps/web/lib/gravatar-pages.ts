@@ -64,9 +64,7 @@ export function faqsFor(s: SiteSettings): readonly Faq[] {
   ]
 }
 
-export const FAQS: readonly Faq[] = faqsFor(DEFAULT_SETTINGS)
-
-export function faqJsonLd(faqs: readonly Faq[] = FAQS): Record<string, unknown> {
+export function faqJsonLd(faqs: readonly Faq[]): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',

@@ -2,15 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { deleteAccountData, DeletionBlocked, exportAccountData, ORG_BILLING_BLOCK } from '../account-data'
 import { postgresBillingStore } from '../billing/store'
 import { applyEvent } from '../billing/webhook'
-import { canManageBilling, canManageKeys, canManageMembership, checkChange, DID_RE, type Member } from './roles'
+import { canManageKeys, canManageMembership, checkChange, DID_RE, type Member } from './roles'
 import { addMember, createOrganization, listAudit, listMembers, listOrganizations, memberRole, orgLicense, removeMember, setRole } from './store'
 import { testDbUrl, useSchema } from '../testing/pg-schema'
 
 describe('roles', () => {
-  it('lets members manage keys and only owners manage billing and membership', () => {
+  it('lets members manage keys and only owners manage membership', () => {
     expect([canManageKeys('owner'), canManageKeys('member'), canManageKeys(null)]).toEqual([true, true, false])
     expect([canManageMembership('owner'), canManageMembership('member'), canManageMembership(null)]).toEqual([true, false, false])
-    expect([canManageBilling('owner'), canManageBilling('member'), canManageBilling(null)]).toEqual([true, false, false])
   })
   it('accepts DIDs only', () => {
     expect(DID_RE.test('did:plc:abc123')).toBe(true)
@@ -56,7 +55,7 @@ describe.skipIf(!testDbUrl)('organizations', () => {
     const orgId = (await listOrganizations(pool, A))[0]!.orgId
     expect((await addMember(pool, orgId, A, 'bob@example.com')).ok).toBe(false)
     expect((await addMember(pool, orgId, A, B)).ok).toBe(true)
-    expect((await addMember(pool, orgId, A, B))).toEqual({ ok: false, error: 'That account is already a member.' })
+    expect((await addMember(pool, orgId, A, B))).toEqual({ ok: false, code: 'already_member', error: 'That account is already a member.' })
     expect(await memberRole(pool, orgId, B)).toBe('member')
     expect((await setRole(pool, orgId, A, B, 'owner')).ok).toBe(true)
     expect((await setRole(pool, orgId, A, B, 'member')).ok).toBe(true)

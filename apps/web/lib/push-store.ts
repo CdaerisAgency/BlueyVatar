@@ -37,7 +37,6 @@ export interface PushStore {
   clearConsent(did: string, app: string): Promise<void>
   /** Records a successful change: the previous avatar, what was sent, the audit row, and the first-automatic-change notice. */
   recordChange(did: string, app: string, e: { action: LogAction; previous: BlobRef | null; sentCid: string | null; sourceCid: string | null }): Promise<void>
-  clearPrevious(did: string, app: string): Promise<void>
   dismissNotice(did: string, app: string): Promise<void>
   log(did: string, app?: string): Promise<LogEntry[]>
 }
@@ -81,9 +80,6 @@ export function memoryPushStore(clock: () => Date = () => new Date()): PushStore
         autoCount: r.autoCount + (e.action === 'auto_set' ? 1 : 0),
       })
       logs.push({ did, app, action: e.action, fromCid, toCid: e.sentCid, sourceCid: e.sourceCid, at: clock() })
-    },
-    async clearPrevious(did, app) {
-      put(did, app, { ...row(did, app), previous: undefined })
     },
     async dismissNotice(did, app) {
       put(did, app, { ...row(did, app), autoNoticePending: false })
@@ -159,9 +155,6 @@ export function pgPushStore(pool: Pick<pg.Pool, 'query'>): PushStore {
         [did, app, restore ? null : JSON.stringify(e.previous), !restore, restore ? null : e.sourceCid, e.sentCid, auto, auto ? 1 : 0, auto],
       )
       await pool.query('INSERT INTO bsky_avatar_log (did, app, action, from_cid, to_cid, source_cid) VALUES ($1, $2, $3, $4, $5, $6)', [did, app, e.action, fromCid, e.sentCid, e.sourceCid])
-    },
-    async clearPrevious(did, app) {
-      await pool.query('UPDATE bsky_avatar_sync SET previous_avatar = NULL, has_previous = false, updated_at = now() WHERE did = $1 AND app = $2', [did, app])
     },
     async dismissNotice(did, app) {
       await pool.query('UPDATE bsky_avatar_sync SET auto_notice_pending = false, updated_at = now() WHERE did = $1 AND app = $2', [did, app])
