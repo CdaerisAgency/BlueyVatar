@@ -28,10 +28,10 @@ export function parseKey(raw: string): Buffer {
   return buf
 }
 
-/** The master key. Throws in production when unset; falls back to a fixed dev key elsewhere. */
-export function masterKey(env: NodeJS.ProcessEnv = process.env): Buffer {
+/** The master key. Throws unless TOKEN_ENCRYPTION_KEY is set, except in development and test, which use a fixed dev key. */
+export function masterKey(env: Record<string, string | undefined> = process.env): Buffer {
   if (env.TOKEN_ENCRYPTION_KEY) return parseKey(env.TOKEN_ENCRYPTION_KEY)
-  if (env.NODE_ENV === 'production') throw new Error('TOKEN_ENCRYPTION_KEY is not set')
+  if (env.NODE_ENV !== 'development' && env.NODE_ENV !== 'test') throw new Error('TOKEN_ENCRYPTION_KEY is not set')
   if (!warned) {
     warned = true
     createLogger({ app: process.env.LOG_APP ?? 'core' }).warn('TOKEN_ENCRYPTION_KEY is not set; using a fixed development key. Do not use this outside local development.')
@@ -40,7 +40,7 @@ export function masterKey(env: NodeJS.ProcessEnv = process.env): Buffer {
 }
 
 /** Fail fast at startup. */
-export function assertTokenKey(env: NodeJS.ProcessEnv = process.env): void {
+export function assertTokenKey(env: Record<string, string | undefined> = process.env): void {
   masterKey(env)
 }
 
@@ -58,6 +58,7 @@ export function encryptJson(value: unknown, master: Buffer = masterKey()): strin
 /** Decrypts `v1:` values (throws if tampered or the key is wrong); unprefixed text is legacy plaintext JSON. */
 export function decryptJson<T>(stored: unknown, master: Buffer = masterKey()): T {
   if (typeof stored !== 'string') return stored as T // jsonb driver value from before 0007
+  // Legacy plaintext from before migration 0007. Kept because the rollout status of 0007 is unknown; remove once every row is encrypted.
   if (!stored.startsWith(`${PREFIX}:`)) return JSON.parse(stored) as T
   const [, iv, tag, ct] = stored.split(':')
   if (!iv || !tag || !ct) throw new Error('Malformed encrypted token payload')

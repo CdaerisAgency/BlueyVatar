@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import type pg from 'pg'
+import { saltSecret } from '@blueyvatar/core/hash'
 
 /**
  * Shared limiter for the web app's expensive or abusable routes (issue 151, spec sections 9, 12 and 13).
@@ -119,9 +120,6 @@ export type LimitResult = { ok: true } | { ok: false; bucket: BucketName; retryA
 export function hashSubject(value: string, secret: string): string {
   return createHash('sha256').update(`${secret}\n${value}`).digest('hex')
 }
-
-/** Salt for IP and DID hashes. Same variable as the report form, so one secret covers both. */
-export const saltSecret = (): string => process.env.REPORT_IP_SECRET ?? process.env.SESSION_SECRET ?? 'blueyvatar'
 
 export const ORIGIN_AUTH_HEADER = 'x-origin-auth'
 
