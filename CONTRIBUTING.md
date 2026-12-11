@@ -79,6 +79,12 @@ SMOKE_ORIGIN_SECRET=... SMOKE_HANDLE=alice.bsky.social pnpm smoke -- --env stagi
 
 Add a new numbered file to `db/migrations`. The runner applies files in filename order and does not rerun applied files, so never edit a migration that has shipped.
 
+New files follow one convention:
+
+- Do not write `BEGIN` or `COMMIT`. The runner wraps each file in its own transaction. It removes those lines from older files that still have them.
+- Do not add `IF NOT EXISTS` or `IF EXISTS` guards. The runner records each file in `schema_migrations` and runs it once, so a guard would only hide a mistake.
+- Take the next unused number. The gap at `0034` stays unfilled: a file with that number would sort before migrations that existing databases already applied.
+
 ## Pull requests
 
 - Branch from `main` and open the PR against `main`. Keep each PR to what its issue needs.
