@@ -103,18 +103,16 @@ describe('the build gets the same origin as the running app (#419)', () => {
     expect(stages[stages.length - 1]).not.toMatch(/PUBLIC_URL/)
   })
 
-  for (const file of ['.github/workflows/deploy.yml', 'localdeploy.bat']) {
-    it(`${file}: staging web passes the staging origin and noindex; production web passes neither`, () => {
-      const webDeploys = read(file).split('\n').filter((l) => /deploy\b.*--config fly\/web\.toml/.test(l))
-      const staging = webDeploys.filter((l) => l.includes('--app blueyvatar-web-staging'))
-      const production = webDeploys.filter((l) => !l.includes('--app '))
-      expect(staging).toHaveLength(1)
-      expect(production).toHaveLength(1)
-      expect(staging[0]).toContain(`--build-arg PUBLIC_URL=${STAGING}`)
-      expect(staging[0]).toContain('--env SITE_NOINDEX=true')
-      expect(production[0]).not.toMatch(/PUBLIC_URL|SITE_NOINDEX/)
-    })
-  }
+  it('.github/workflows/deploy.yml: staging web passes the staging origin and noindex; production web passes neither', () => {
+    const webDeploys = read('.github/workflows/deploy.yml').split('\n').filter((l) => /deploy\b.*--config fly\/web\.toml/.test(l))
+    const staging = webDeploys.filter((l) => l.includes('--app blueyvatar-web-staging'))
+    const production = webDeploys.filter((l) => !l.includes('--app '))
+    expect(staging).toHaveLength(1)
+    expect(production).toHaveLength(1)
+    expect(staging[0]).toContain(`--build-arg PUBLIC_URL=${STAGING}`)
+    expect(staging[0]).toContain('--env SITE_NOINDEX=true')
+    expect(production[0]).not.toMatch(/PUBLIC_URL|SITE_NOINDEX/)
+  })
 })
 
 describe('staging is kept out of search results (#419)', () => {

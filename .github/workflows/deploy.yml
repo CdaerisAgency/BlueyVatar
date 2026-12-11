@@ -39,7 +39,7 @@ jobs:
         with:
           version: 0.5.5
 
-      # Same commands as localdeploy.bat. Delivery goes first: its release_command applies pending migrations.
+      # Delivery goes first: its release_command applies pending migrations.
       - name: Deploy delivery (staging)
         run: flyctl deploy --remote-only --config fly/delivery.toml --app blueyvatar-delivery-staging --dockerfile Dockerfile
 
