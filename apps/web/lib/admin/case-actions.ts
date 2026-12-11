@@ -182,7 +182,7 @@ export async function performCaseAction(pool: pg.Pool, actor: string, input: Act
           actionId = await recordAction(c, actor, 'block_image', { did, cid, reason, ...meta })
         } else {
           cids = await blockAll(c, did, reason, actor, 'takedown')
-          actionId = await recordAction(c, actor, 'takedown', { did, reason, detail: { images: cids.length }, ...meta })
+          actionId = await recordAction(c, actor, 'takedown', { did, reason, detail: { images: cids.length, cids }, ...meta })
         }
         break
       }

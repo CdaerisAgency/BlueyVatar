@@ -11,9 +11,9 @@ import type { Purge } from '../cache-purge'
 export async function decideAppeal(
   pool: pg.Pool, purge: Purge, actor: string, appealId: number, outcome: 'upheld' | 'overturned', note: string, meta: AuditMeta = {}, afterDecision?: (c: pg.PoolClient) => Promise<void>,
 ): Promise<Result<{ did: string; appealId: number; outcome: 'upheld' | 'overturned' }>> {
-  const done = await inTx(pool, async (c) => {
-    const { rows } = await c.query<{ did: string; action: string; actor: string; target_cid: string | null; action_id: string }>(
-      `SELECT p.did, p.action_id, a.action, a.actor, a.target_cid FROM appeals p JOIN admin_actions a ON a.id = p.action_id
+  const done = await inTx(pool, async (c, abort) => {
+    const { rows } = await c.query<{ did: string; action: string; actor: string; target_cid: string | null; action_id: string; detail: unknown }>(
+      `SELECT p.did, p.action_id, a.action, a.actor, a.target_cid, a.detail FROM appeals p JOIN admin_actions a ON a.id = p.action_id
         WHERE p.id = $1 AND p.status = 'open' FOR UPDATE OF p`,
       [appealId],
     )
@@ -39,11 +39,14 @@ export async function decideAppeal(
         const r = await c.query<{ cid: string }>("UPDATE blocked_images SET unblocked_at = now() WHERE did = $1 AND cid = $2 AND kind = 'takedown' AND unblocked_at IS NULL RETURNING cid", [ap.did, ap.target_cid])
         cids = r.rows.map((x) => x.cid)
       } else if (ap.action === 'takedown') {
-        // A takedown writes its blocks and its action in one transaction, so they share a timestamp. Unblock exactly those.
-        const r = await c.query<{ cid: string }>(
-          "UPDATE blocked_images b SET unblocked_at = now() FROM admin_actions a WHERE a.id = $1 AND b.did = $2 AND b.kind = 'takedown' AND b.unblocked_at IS NULL AND b.blocked_by = a.actor AND b.blocked_at = a.created_at RETURNING b.cid",
-          [ap.action_id, ap.did],
-        )
+        // A takedown records the images it blocked. Unblock exactly those, even if a later action re-stamped their blocks.
+        // An action written without its list (the ops CLI) falls back to the account's takedown blocks.
+        const listed = takedownCids(ap.detail)
+        const r = listed
+          ? await c.query<{ cid: string }>("UPDATE blocked_images SET unblocked_at = now() WHERE did = $1 AND kind = 'takedown' AND unblocked_at IS NULL AND cid = ANY($2::text[]) RETURNING cid", [ap.did, listed])
+          : await c.query<{ cid: string }>("UPDATE blocked_images SET unblocked_at = now() WHERE did = $1 AND kind = 'takedown' AND unblocked_at IS NULL RETURNING cid", [ap.did])
+        // Lifting nothing would report success while the images stay blocked. Abort rolls the decision back.
+        if (r.rowCount === 0 && listed?.length !== 0) return abort({ error: 'Nothing is blocked by this takedown any more, so the appeal was not decided.' })
         cids = r.rows.map((x) => x.cid)
       }
     }
@@ -52,4 +55,10 @@ export async function decideAppeal(
   })
   if ('error' in done) return { ok: false, error: done.error! }
   return { ok: true, purged: done.cids.length === 0 || (await purge(done.did, done.cids)), did: done.did, appealId, outcome }
+}
+
+/** The images a takedown recorded in its audit detail (see the case writer). Null when the action recorded no list. */
+function takedownCids(detail: unknown): string[] | null {
+  const cids = (detail as { cids?: unknown } | null)?.cids
+  return Array.isArray(cids) && cids.every((x): x is string => typeof x === 'string') ? cids : null
 }

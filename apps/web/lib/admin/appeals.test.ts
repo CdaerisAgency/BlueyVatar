@@ -18,10 +18,10 @@ describe.skipIf(!url)('overturning an appeal reverses only what the appealed act
   const cid = () => `bafyappeal${String(++n).padStart(8, '0')}`
 
   /** Records an action the way the case writer does, then opens an appeal on it. */
-  async function appealOn(action: string, targetDid: string, targetCid: string | null, createdAt?: string): Promise<number> {
+  async function appealOn(action: string, targetDid: string, targetCid: string | null, createdAt?: string, detail?: object): Promise<number> {
     const a = await pool.query<{ id: string }>(
-      'INSERT INTO admin_actions (actor, action, target_did, target_cid, created_at) VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, now())) RETURNING id',
-      [ACTOR, action, targetDid, targetCid, createdAt ?? null],
+      'INSERT INTO admin_actions (actor, action, target_did, target_cid, created_at, detail) VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, now()), $6::jsonb) RETURNING id',
+      [ACTOR, action, targetDid, targetCid, createdAt ?? null, detail ? JSON.stringify(detail) : null],
     )
     const p = await pool.query<{ id: string }>(
       "INSERT INTO appeals (did, action_id, statement) VALUES ($1, $2, 'I disagree') RETURNING id",
@@ -66,18 +66,59 @@ describe.skipIf(!url)('overturning an appeal reverses only what the appealed act
     expect(Object.fromEntries(ratings.rows.map((r) => [r.cid, r.rating]))).toEqual({ [a]: 'g', [b]: 'x' })
   })
 
-  it('a takedown appeal unblocks only the images that takedown blocked', async () => {
+  it('a takedown appeal unblocks only the images that takedown recorded', async () => {
     const d = did()
     const [a, b, other] = [cid(), cid(), cid()]
-    // The takedown and the blocks it wrote share one timestamp; a later, unrelated block does not.
+    // The takedown recorded a and b. A later, unrelated block on other does not belong to it.
     await pool.query(
       "INSERT INTO blocked_images (did, cid, reason, blocked_by, kind, blocked_at) VALUES ($1, $2, 'r', $5, 'takedown', $6), ($1, $3, 'r', $5, 'takedown', $6), ($1, $4, 'r', $5, 'takedown', '2026-02-02T10:00:00Z')",
       [d, a, b, other, ACTOR, TAKEDOWN_AT],
     )
-    const appealId = await appealOn('takedown', d, null, TAKEDOWN_AT)
+    const appealId = await appealOn('takedown', d, null, TAKEDOWN_AT, { images: 2, cids: [a, b] })
     expect((await decideAppeal(pool, purge, DECIDER, appealId, 'overturned', 'ok')).ok).toBe(true)
     const rows = await pool.query<{ cid: string; unblocked_at: Date | null }>('SELECT cid, unblocked_at FROM blocked_images WHERE did = $1', [d])
     expect(Object.fromEntries(rows.rows.map((r) => [r.cid, r.unblocked_at !== null]))).toEqual({ [a]: true, [b]: true, [other]: false })
+  })
+
+  it('a takedown appeal still lifts the images it recorded after a later action re-stamped their blocks', async () => {
+    const d = did()
+    const [a, other] = [cid(), cid()]
+    await pool.query(
+      "INSERT INTO blocked_images (did, cid, reason, blocked_by, kind, blocked_at) VALUES ($1, $2, 'r', $4, 'takedown', '2026-02-03T10:00:00Z'), ($1, $3, 'r', $4, 'takedown', '2026-02-03T10:00:00Z')",
+      [d, a, other, ACTOR],
+    )
+    const appealId = await appealOn('takedown', d, null, TAKEDOWN_AT, { images: 1, cids: [a] })
+    expect((await decideAppeal(pool, purge, DECIDER, appealId, 'overturned', 'ok')).ok).toBe(true)
+    const rows = await pool.query<{ cid: string; unblocked_at: Date | null }>('SELECT cid, unblocked_at FROM blocked_images WHERE did = $1', [d])
+    expect(Object.fromEntries(rows.rows.map((r) => [r.cid, r.unblocked_at !== null]))).toEqual({ [a]: true, [other]: false })
+  })
+
+  it('a takedown written without its image list lifts the account takedown blocks and leaves suspensions alone', async () => {
+    // The ops CLI writes the action and its blocks in separate statements and records no images.
+    const d = did()
+    const [a, b, s] = [cid(), cid(), cid()]
+    await pool.query(
+      "INSERT INTO blocked_images (did, cid, reason, blocked_by, kind, blocked_at) VALUES ($1, $2, 'r', $5, 'takedown', '2026-02-05T10:00:00Z'), ($1, $3, 'r', $5, 'takedown', '2026-02-05T10:00:00Z'), ($1, $4, 'r', $5, 'suspension', '2026-02-05T10:00:00Z')",
+      [d, a, b, s, ACTOR],
+    )
+    const appealId = await appealOn('takedown', d, null, TAKEDOWN_AT)
+    expect((await decideAppeal(pool, purge, DECIDER, appealId, 'overturned', 'ok')).ok).toBe(true)
+    const rows = await pool.query<{ cid: string; unblocked_at: Date | null }>('SELECT cid, unblocked_at FROM blocked_images WHERE did = $1', [d])
+    expect(Object.fromEntries(rows.rows.map((r) => [r.cid, r.unblocked_at !== null]))).toEqual({ [a]: true, [b]: true, [s]: false })
+  })
+
+  it('does not decide an overturn when the takedown has nothing left to lift', async () => {
+    const d = did()
+    const a = cid()
+    await pool.query("INSERT INTO blocked_images (did, cid, reason, blocked_by, kind, blocked_at, unblocked_at) VALUES ($1, $2, 'r', $3, 'takedown', $4, now())", [d, a, ACTOR, TAKEDOWN_AT])
+    const appealId = await appealOn('takedown', d, null, TAKEDOWN_AT, { images: 1, cids: [a] })
+    expect(await decideAppeal(pool, purge, DECIDER, appealId, 'overturned', 'ok')).toEqual({ ok: false, error: expect.any(String) })
+    expect((await pool.query('SELECT status FROM appeals WHERE id = $1', [appealId])).rows[0].status).toBe('open')
+  })
+
+  it('overturning a takedown that recorded no images decides the appeal', async () => {
+    const appealId = await appealOn('takedown', did(), null, TAKEDOWN_AT, { images: 0, cids: [] })
+    expect((await decideAppeal(pool, purge, DECIDER, appealId, 'overturned', 'ok')).ok).toBe(true)
   })
 
   it('rolls the decision back when the case cannot be closed in the same step', async () => {
