@@ -95,6 +95,7 @@ export async function pushImage(form: FormData): Promise<void> {
     if (!image) return back(from, 'error', 'That image no longer exists.')
     outcome = await pushToApp(session, app, image, syncDeps(did))
   } catch (err) {
+    unstable_rethrow(err) // a redirect inside the try block must pass through
     reportError('avatar push failed', err)
     return back(from, 'error', err instanceof RepoError ? err.message : 'Something went wrong. Try again.')
   }
@@ -111,6 +112,7 @@ export async function restorePush(form: FormData): Promise<void> {
   try {
     outcome = await restorePrevious(await repoSession(did), app, syncDeps(did))
   } catch (err) {
+    unstable_rethrow(err) // a redirect inside the try block must pass through
     reportError('avatar restore failed', err)
     return back(from, 'error', err instanceof RepoError ? err.message : 'Something went wrong. Try again.')
   }

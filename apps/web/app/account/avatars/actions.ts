@@ -1,6 +1,6 @@
 'use server'
 
-import { redirect } from 'next/navigation'
+import { redirect, unstable_rethrow } from 'next/navigation'
 import { currentDid } from '../../../lib/auth'
 import { RepoError, deleteImage, listImages, repoSession, saveNewImage, setDefaultImage } from '../../../lib/repo'
 import { limited } from '../../../lib/rate-guard'
@@ -52,6 +52,7 @@ export async function uploadImage(form: FormData): Promise<void> {
   try {
     await saveNewImage(await repoSession(did), img.value.bytes, img.value.mime, fields.value)
   } catch (err) {
+    unstable_rethrow(err) // a redirect inside the try block must pass through
     return fail(err)
   }
   const note = fields.value.isDefault ? await pushAfterDefaultChange(did) : null
@@ -66,6 +67,7 @@ export async function makeDefault(form: FormData): Promise<void> {
     if (!target) return back('error', 'That image no longer exists.')
     await setDefaultImage(session, target)
   } catch (err) {
+    unstable_rethrow(err) // a redirect inside the try block must pass through
     return fail(err)
   }
   const note = await pushAfterDefaultChange(did)
@@ -81,6 +83,7 @@ export async function removeImage(form: FormData): Promise<void> {
     // The avatar calendar keeps image choices in our database, so a deleted image leaves it too (issue #219).
     await stripImage(getScheduleStore(), did, rkey)
   } catch (err) {
+    unstable_rethrow(err) // a redirect inside the try block must pass through
     return fail(err)
   }
   return back('done', 'Image deleted. Copies others already hold cannot be recalled.')
