@@ -379,6 +379,12 @@ describe('handle check when resolving by DID (F-102)', () => {
     expect(await resolver.resolveIdentity({ kind: 'did', value: DID })).toEqual({ did: DID, handle: null, pds: 'https://pds.test' })
   })
 
+  it('skips the handle lookup when the caller opts out, and returns no handle', async () => {
+    const { resolver, lookups } = withIdentity('alice.example.com', { 'alice.example.com': DID })
+    expect(await resolver.resolveIdentity({ kind: 'did', value: DID }, { verifyHandle: false })).toEqual({ did: DID, handle: null, pds: 'https://pds.test' })
+    expect(lookups).toEqual([])
+  })
+
   it('drops a claimed handle that does not resolve', async () => {
     const { resolver } = withIdentity('nobody.example.com', {})
     expect((await resolver.resolveIdentity({ kind: 'did', value: DID }))?.handle).toBeNull()

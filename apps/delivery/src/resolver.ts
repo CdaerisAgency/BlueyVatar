@@ -26,7 +26,11 @@ export interface GalleryItem {
 }
 
 export interface AvatarResolver {
-  resolveIdentity(identifier: { kind: 'did' | 'handle'; value: string }): Promise<Identity | null>
+  /**
+   * By DID, the handle is checked against the DID document both ways, which costs a handle lookup.
+   * `verifyHandle: false` skips it and returns `handle: null`, for callers that never use the handle.
+   */
+  resolveIdentity(identifier: { kind: 'did' | 'handle'; value: string }, opts?: { verifyHandle?: boolean }): Promise<Identity | null>
   /** Candidates in resolution order (spec section 7). */
   candidates(identity: Identity): Promise<Candidate[]>
   /** Gallery images in display order, empty when the account label hides the account. Blocked images are left out. */
@@ -105,7 +109,7 @@ export class AtprotoResolver implements AvatarResolver {
     this.originals = new ByteLru(Math.floor((opts.blobCacheMb ?? parseMb(process.env.BLOB_CACHE_MB, 32)) * 1024 * 1024))
   }
 
-  async resolveIdentity(identifier: { kind: 'did' | 'handle'; value: string }): Promise<Identity | null> {
+  async resolveIdentity(identifier: { kind: 'did' | 'handle'; value: string }, opts: { verifyHandle?: boolean } = {}): Promise<Identity | null> {
     let did = identifier.value
     if (identifier.kind === 'handle') {
       const resolved = await this.id.handle.resolve(identifier.value)
@@ -117,7 +121,7 @@ export class AtprotoResolver implements AvatarResolver {
       // A handle is only trusted when it and the DID document name each other.
       const handle = identifier.kind === 'handle'
         ? (data.handle === identifier.value ? data.handle : null)
-        : await this.verifiedHandle(data.handle, data.did)
+        : opts.verifyHandle === false ? null : await this.verifiedHandle(data.handle, data.did)
       return { did: data.did, handle, pds: data.pds }
     } catch (err) {
       this.log('identity resolution failed', { did, err: String(err) })
