@@ -1,4 +1,4 @@
-import { HEADER_ALT_MAX, HEADER_MAX_HEIGHT, HEADER_MAX_WIDTH } from '@blueyvatar/core/profile-header'
+import { HEADER_ALT_MAX, HEADER_ASPECT, HEADER_MAX_HEIGHT, HEADER_MAX_WIDTH, HEADER_MIN_WIDTH } from '@blueyvatar/core/profile-header'
 import { Button } from '../../../components/Button'
 import { Notices, Section } from '../../../components/Page'
 import { HEADER_PLUS_MESSAGE, isPlus } from '../../../lib/header'
@@ -27,7 +27,7 @@ export default async function HeaderSection({ did, header, error, done }: { did:
   return (
     <Section title="Header image" id="header">
       <p>
-        A header is a wide picture at the top of your public profile. Upload any PNG or JPEG at least 600 by 200 pixels. You choose the 3 to 1 part to keep, then we cut it out, shrink it to at most {HEADER_MAX_WIDTH} by {HEADER_MAX_HEIGHT} pixels, remove photo metadata, and keep it under 1 MB. It is saved in your repository and is public there. Only the part you keep is saved, so to change the framing later, upload the picture again. Uploading a new one replaces the old one.
+        A header is a wide picture at the top of your public profile. Upload any PNG or JPEG at least {HEADER_MIN_WIDTH} by {HEADER_MIN_WIDTH / HEADER_ASPECT} pixels. You choose the {HEADER_ASPECT} to 1 part to keep, then we cut it out, shrink it to at most {HEADER_MAX_WIDTH} by {HEADER_MAX_HEIGHT} pixels, remove photo metadata, and keep it under 1 MB. It is saved in your repository and is public there. Only the part you keep is saved, so to change the framing later, upload the picture again. Uploading a new one replaces the old one.
       </p>
       <Notices error={error} done={done} />
       {header && (
@@ -47,7 +47,7 @@ export default async function HeaderSection({ did, header, error, done }: { did:
       <form action={uploadHeaderImage} encType="multipart/form-data">
         <HeaderCropper />
         <label>
-          Alt text (required, up to {HEADER_ALT_MAX} characters) <textarea name="alt" maxLength={3000} rows={2} required />
+          Alt text (required, up to {HEADER_ALT_MAX} characters) <textarea name="alt" maxLength={HEADER_ALT_MAX} rows={2} required />
         </label>
         <RatingFields idPrefix="header" />
         <p>

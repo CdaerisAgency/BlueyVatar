@@ -2,6 +2,7 @@ import type { OAuthSession } from '@atproto/oauth-client-node'
 import { readCapped } from '../import'
 import { createImage, listImages, deleteImage, repoSession, rkeyOf, setDefaultImage, uploadBlob, RepoError, type ImageRecord } from '../repo'
 import { MAX_BLOB_BYTES, canAddImage, limitMessage, validateImageBytes } from '../records'
+import { MAX_BLOB_MB } from '../upload-limits'
 import { resolvePlan } from '../plan'
 import { pushAfterDefaultChange } from '../push-server'
 import { prepareUpload } from '../server-resize'
@@ -20,7 +21,7 @@ export function repoPort(session: OAuthSession): RepoPort {
       const res = await session.fetchHandler(`/xrpc/com.atproto.sync.getBlob?${new URLSearchParams({ did: session.did, cid })}`, { signal: AbortSignal.timeout(8000) })
       if (!res.ok) return { ok: false, error: "Your image could not be read from your Bluesky account's home server." }
       const bytes = await readCapped(res, MAX_BLOB_BYTES)
-      if (!bytes) return { ok: false, error: 'That image is larger than 5 MB.' }
+      if (!bytes) return { ok: false, error: `That image is larger than ${MAX_BLOB_MB} MB.` }
       const v = validateImageBytes(bytes)
       return v.ok ? { ok: true, value: bytes } : { ok: false, error: v.error }
     },

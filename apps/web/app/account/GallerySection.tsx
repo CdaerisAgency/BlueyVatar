@@ -6,6 +6,7 @@ import { RepoError, blobUrl, imageLabels, pdsUrl, repoSession, type StoredImage 
 import ImageFileInput from './avatars/ImageFileInput'
 import RatingFields from './avatars/RatingFields'
 import { moveGallery, removeGalleryImage, uploadGalleryImage } from './galleryActions'
+import { IMAGE_ALT_MAX } from '../../lib/upload-limits'
 
 /** Account page Gallery section. Non-Plus users see one upsell line. */
 export default async function GallerySection({ did, error, done }: { did: string; error?: string; done?: string }) {
@@ -76,7 +77,7 @@ export default async function GallerySection({ did, error, done }: { did: string
             Caption (up to {GALLERY_CAPTION_MAX} characters) <input name="caption" maxLength={GALLERY_CAPTION_MAX} />
           </label>
           <label>
-            Alt text (up to 300 characters) <textarea name="alt" maxLength={3000} rows={2} />
+            Alt text (up to {IMAGE_ALT_MAX} characters) <textarea name="alt" maxLength={IMAGE_ALT_MAX} rows={2} />
           </label>
           <RatingFields idPrefix="gallery" />
           <Button type="submit" variant="primary">Upload to gallery</Button>

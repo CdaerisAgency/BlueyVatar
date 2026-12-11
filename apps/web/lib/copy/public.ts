@@ -1,4 +1,5 @@
 import type { SiteSettings } from '@blueyvatar/core/settings'
+import { ENTITLEMENTS } from '@blueyvatar/core/tiers'
 import { formatVolume } from '../format-volume'
 
 /** "Show avatars on your site" hub at the top of /docs. Slugs match INTEGRATIONS in scripts/build-docs.mjs. */
@@ -96,7 +97,7 @@ export const PUBLIC_COPY = {
 export function planBodies(s: SiteSettings): { free: string; plus: string; business: string } {
   const cards = 'hovercards'
   const plusItems = [
-    '20 avatar images',
+    `${ENTITLEMENTS.plus.maxImages} avatar images`,
     'a profile gallery',
     'a custom profile domain',
     'up to 20 linked accounts',
