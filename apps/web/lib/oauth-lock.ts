@@ -1,5 +1,6 @@
 import type { RuntimeLock } from '@atproto/oauth-client-node'
 import type pg from 'pg'
+import { log } from './obs'
 import { getLockPool } from './pool'
 
 const g = globalThis as { __bvOauthLocks?: Map<string, Promise<unknown>> }
@@ -12,6 +13,19 @@ const g = globalThis as { __bvOauthLocks?: Map<string, Promise<unknown>> }
  * invalid_grant, and deletes the stored session. A waiter that gives up throws instead, and the session stays intact.
  */
 export const LOCK_WAIT_MS = 5000
+
+/**
+ * A connect, lock wait or hold longer than this is logged as `oauth lock slow` (issue #420), so a slow page shows up in
+ * the Fly logs even when the lock is had in the end. Normal values are a few milliseconds.
+ */
+export const LOCK_SLOW_MS = 1000
+
+/** The Postgres error code (for example 55P03 for a lock timeout) or the error class. Never the message. */
+function errorFacts(err: unknown): { errorName: string; code?: string } {
+  const name = typeof err === 'object' && err !== null ? (err.constructor?.name ?? 'object') : typeof err
+  const code = (err as { code?: unknown } | null)?.code
+  return { errorName: name, ...(typeof code === 'string' && code.length <= 16 ? { code } : {}) }
+}
 
 /** The lock could not be had (pool busy or holder stuck). The session is fine, and fn was not run. */
 export class OAuthLockUnavailableError extends Error {
@@ -36,7 +50,7 @@ function inProcess<T>(name: string, fn: () => T | PromiseLike<T>): Promise<T> {
   return run
 }
 
-type Held = { client: pg.PoolClient; broken: () => boolean; detach: () => void }
+type Held = { client: pg.PoolClient; broken: () => boolean; detach: () => void; heldAt: number }
 
 /**
  * Opens a transaction on a client from the dedicated lock pool and takes a transaction level advisory lock in it.
@@ -45,12 +59,16 @@ type Held = { client: pg.PoolClient; broken: () => boolean; detach: () => void }
  * scopes lock_timeout to the same transaction. Throws OAuthLockUnavailableError.
  */
 async function acquire(pool: pg.Pool, key: string): Promise<Held> {
+  const start = Date.now()
   let client: pg.PoolClient
   try {
     client = await pool.connect()
   } catch (err) {
+    // The key is left out of every log line here: it holds the DID. repo.ts logs the DID with its own warning.
+    log.warn('oauth lock wait failed', { reason: 'connect', waitedMs: Date.now() - start, ...errorFacts(err) })
     throw new OAuthLockUnavailableError('connect', err)
   }
+  const connectMs = Date.now() - start
   // The pool drops its own error listener while a client is checked out. Without one, a dropped connection would
   // crash the process.
   let failed = false
@@ -58,17 +76,22 @@ async function acquire(pool: pg.Pool, key: string): Promise<Held> {
     failed = true
   }
   client.on('error', onError)
-  const held: Held = { client, broken: () => failed, detach: () => client.removeListener('error', onError) }
+  const held: Held = { client, broken: () => failed, detach: () => client.removeListener('error', onError), heldAt: 0 }
+  const lockStart = Date.now()
   try {
     await client.query('BEGIN')
     await client.query(`SET LOCAL lock_timeout = '${LOCK_WAIT_MS}ms'`)
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key])
-    return held
   } catch (err) {
     held.detach()
     client.release(true)
+    log.warn('oauth lock wait failed', { reason: 'lock', connectMs, waitedMs: Date.now() - lockStart, ...errorFacts(err) })
     throw new OAuthLockUnavailableError('lock', err)
   }
+  held.heldAt = Date.now()
+  const lockMs = held.heldAt - lockStart
+  if (connectMs >= LOCK_SLOW_MS || lockMs >= LOCK_SLOW_MS) log.warn('oauth lock slow', { phase: 'wait', connectMs, lockMs })
+  return held
 }
 
 /** Ends the transaction, which frees the lock. A client that fails to end it is destroyed, which also frees it. */
@@ -84,6 +107,8 @@ async function release(held: Held): Promise<void> {
   }
   held.detach()
   client.release(destroy)
+  const heldMs = Date.now() - held.heldAt
+  if (heldMs >= LOCK_SLOW_MS) log.warn('oauth lock slow', { phase: 'hold', heldMs, destroyed: destroy })
 }
 
 /**

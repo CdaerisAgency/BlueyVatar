@@ -5,7 +5,7 @@ vi.mock('./pool', () => ({ getLockPool: () => getLockPool() }))
 const warn = vi.fn()
 vi.mock('./obs', () => ({ log: { warn: (...a: unknown[]) => warn(...a) } }))
 
-import { LOCK_WAIT_MS, OAuthLockUnavailableError, oauthRequestLock } from './oauth-lock'
+import { LOCK_SLOW_MS, LOCK_WAIT_MS, OAuthLockUnavailableError, oauthRequestLock } from './oauth-lock'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -48,7 +48,7 @@ function fakePool(max: number, opts: { connectFails?: boolean; lockFails?: boole
             mine.pop()?.()
           } else if (sql.includes('pg_advisory_xact_lock')) {
             if (!inTx) throw new Error('xact lock outside a transaction')
-            if (opts.lockFails) throw new Error('canceling statement due to lock timeout')
+            if (opts.lockFails) throw Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' })
             while (held.has(key)) {
               let timer: ReturnType<typeof setTimeout> | undefined
               const timedOut = new Promise<never>((_, rej) => {
@@ -230,6 +230,42 @@ describe('oauthRequestLock with a Postgres pool', () => {
     expect(fn).not.toHaveBeenCalled()
     expect(f.released).toEqual([true])
     expect(f.inUse()).toBe(0)
+    expect(warn).toHaveBeenCalledWith('oauth lock wait failed', expect.objectContaining({ reason: 'lock', errorName: 'Error', code: '55P03' }))
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/did:plc|lock timeout/)
+  })
+
+  it('logs a connect failure with its reason and no key', async () => {
+    getLockPool.mockReturnValue(fakePool(1, { connectFails: true }).pool)
+    await Promise.resolve(oauthRequestLock('did:plc:x', () => 'ran')).catch(() => {})
+    expect(warn).toHaveBeenCalledWith('oauth lock wait failed', expect.objectContaining({ reason: 'connect', waitedMs: expect.any(Number) }))
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('did:plc')
+  })
+
+  it('logs nothing when the lock is quick', async () => {
+    getLockPool.mockReturnValue(fakePool(2).pool)
+    await oauthRequestLock('did:plc:x', () => 'v')
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('logs a slow wait that succeeds and a slow hold, without the key', async () => {
+    vi.useFakeTimers()
+    try {
+      const f = fakePool(4)
+      getLockPool.mockReturnValue(f.pool)
+      let finish!: () => void
+      const holder = oauthRequestLock('did:plc:x', () => new Promise<void>((r) => (finish = r)))
+      await vi.advanceTimersByTimeAsync(0)
+      const waiter = oauthRequestLock('did:plc:x', () => 'ran')
+      await vi.advanceTimersByTimeAsync(LOCK_SLOW_MS + 500)
+      finish()
+      await holder
+      await expect(waiter).resolves.toBe('ran')
+      expect(warn).toHaveBeenCalledWith('oauth lock slow', expect.objectContaining({ phase: 'hold', heldMs: LOCK_SLOW_MS + 500 }))
+      expect(warn).toHaveBeenCalledWith('oauth lock slow', expect.objectContaining({ phase: 'wait', lockMs: LOCK_SLOW_MS + 500 }))
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('did:plc')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('survives a client error event while fn runs and destroys that client on release', async () => {

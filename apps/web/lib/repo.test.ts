@@ -94,4 +94,13 @@ describe('repoSession', () => {
     expect(err).toBeInstanceOf(RepoError)
     expect((err as Error).message).toBe(COPY.session.busy)
   })
+
+  it('logs a lock failure inside a request and does not restore that account again in the same request', async () => {
+    const session = { did: 'did:plc:x', fetchHandler: vi.fn().mockRejectedValue(new Error('x', { cause: new OAuthLockUnavailableError('lock', new Error('t')) })) }
+    await xrpc(session as never, 'GET', 'com.atproto.repo.describeRepo').catch(() => {})
+    expect(warn).toHaveBeenCalledWith('oauth lock unavailable', { did: 'did:plc:x', during: 'request' })
+    const err = await repoSession('did:plc:x').catch((e: unknown) => e)
+    expect((err as Error).message).toBe(COPY.session.busy)
+    expect(restore).not.toHaveBeenCalled()
+  })
 })

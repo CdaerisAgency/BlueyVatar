@@ -80,9 +80,9 @@ function hasLockCause(err: unknown): boolean {
 
 /**
  * DIDs whose session lock could not be had during the current server request. One render can restore the session
- * several times (the page, SignedInAs, viewerFor, homeServerHost). After one wait ended in a lock failure, the others
- * fail at once instead of waiting again (issue #420). Outside a request, React gives a fresh set per call, so nothing
- * is remembered.
+ * several times (the page, SignedInAs, viewerFor, homeServerHost), and each xrpc call takes the lock again. After one
+ * wait ended in a lock failure, later restores in the same request fail at once instead of waiting again (issue #420).
+ * Outside a request, React gives a fresh set per call, so nothing is remembered.
  */
 const lockFailuresThisRequest = cache(() => new Set<string>())
 
@@ -112,8 +112,13 @@ export async function xrpc<T>(session: OAuthSession, method: 'GET' | 'POST', nsi
       ...(opts.body !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(opts.body) } : {}),
     })
     .catch((err: unknown) => {
-      // The client takes the account's lock on every request. The session is fine, so ask for a retry.
-      if (hasLockCause(err)) throw new RepoError(COPY.session.busy)
+      // The client takes the account's lock on every request. The session is fine, so ask for a retry, and make later
+      // restores in this request fail at once instead of waiting again.
+      if (hasLockCause(err)) {
+        lockFailuresThisRequest().add(session.did)
+        log.warn('oauth lock unavailable', { did: session.did, during: 'request' })
+        throw new RepoError(COPY.session.busy)
+      }
       throw err
     })
   if (!res.ok) {
