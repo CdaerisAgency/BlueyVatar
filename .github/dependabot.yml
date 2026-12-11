@@ -18,3 +18,31 @@ updates:
       - "/.github/actions/setup"
     schedule:
       interval: "weekly"
+  - package-ecosystem: "npm"
+    directory: "/apps/indexer/live-stack"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "npm"
+    directory: "/integrations/nodebb"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "npm"
+    directory: "/integrations/flarum/js"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "composer"
+    directory: "/integrations/flarum"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "composer"
+    directory: "/integrations/phpbb"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "gradle"
+    directory: "/integrations/sdk-kotlin"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "swift"
+    directory: "/integrations/sdk-swift"
+    schedule:
+      interval: "weekly"
