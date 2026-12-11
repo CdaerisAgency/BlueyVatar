@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PgLabelStore, labelerDidsFromEnv, runLabeler, type Label, type LabelFrame, type LabelStore } from './labels.js'
+import { errors } from './obs.js'
 
 const SRC = 'did:plc:labeler'
 const lab = (o: Partial<Label>): Label => ({ src: SRC, uri: 'did:plc:alice', val: '!takedown', cts: '2026-11-07T00:00:00Z', ...o })
@@ -28,6 +29,24 @@ describe('runLabeler with a fake label stream', () => {
     await runLabeler(SRC, source, store, { stopped: () => stop, sleep: async () => {} })
     expect(applied).toEqual([1, 2, 3])
     expect(cursorsSeen).toEqual([0, 2])
+  })
+
+  it('reports the stream to Sentry once it fails five times in a row', async () => {
+    const store: LabelStore = {
+      getCursor: async () => 0,
+      applyFrame: async () => ({ stored: 0, removed: 0, queued: 0 }),
+    }
+    let attempts = 0
+    let stop = false
+    const source = () => (async function* () {
+      attempts++
+      if (attempts === 6) stop = true
+      throw new Error('cursor error')
+    })()
+    const spy = vi.spyOn(errors, 'captureException')
+    await runLabeler(SRC, source, store, { stopped: () => stop, sleep: async () => {} })
+    expect(spy).toHaveBeenCalledTimes(1)
+    spy.mockRestore()
   })
 })
 
