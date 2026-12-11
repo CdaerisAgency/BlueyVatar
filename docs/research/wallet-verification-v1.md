@@ -49,14 +49,14 @@ Wallets shipped in #260 as self-declared, hidden by default, and labeled "not ve
 | Profile card never shows wallets | `apps/web/lib/profile-card.ts:114` |
 | Form help: "Each one stays hidden unless you check Show on my public profile." | `apps/web/app/account/profile/ProfileForm.tsx:174` |
 | Account export intro copy | `apps/web/lib/copy/account.ts:34` |
-| Spec: wallets show only when chosen, marked not verified | `docs/spec/blueyvatar-product-spec-v15.md:341` |
+| Spec: wallets show only when chosen, marked not verified | `docs/spec/blueyvatar-product-spec-v16.md:341` |
 
 Related machinery that a wallet proof could reuse:
 
 - Claims and attestations: `lexicons/com/blueyvatar/claim.json` (`platform` with open `knownValues`, `uri` with `format: uri`), `lexicons/com/blueyvatar/attestation.json` (`method` is a free string, max 64). Tables `claims` and `attestations` in `db/migrations/0001_init.sql:49-69`, `claim_uri` in `0004_verification.sql`, re-check columns in `0011_reverify.sql`.
 - Attestations are written to the service repo and removed when superseded or when the claim is deleted: `apps/web/lib/verification-service.ts:19-47`.
 - Account deletion removes attestation records from the service repo: `apps/web/lib/account-data.ts:126-150`.
-- The re-verification job re-runs the verifier for attested claims older than 30 days and revokes after three failures: spec section 8 (`docs/spec/blueyvatar-product-spec-v15.md:346`), `apps/indexer/src/reverify.ts:62`.
+- The re-verification job re-runs the verifier for attested claims older than 30 days and revokes after three failures: spec section 8 (`docs/spec/blueyvatar-product-spec-v16.md:346`), `apps/indexer/src/reverify.ts:62`.
 - Claim cap: 20 per account (`packages/core/src/verification/claims.ts:10`), enforced in `apps/web/app/account/claims/actions.ts:35`.
 
 ### Privacy gap found while checking
