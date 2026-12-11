@@ -5,6 +5,7 @@ import { SETTING_DEFS, validateSetting, type SettingKey, type SettingRow } from 
 import { recordAction, type Q } from '../audit-log'
 import { inTx } from '../tx'
 import { isMissingTable, listSettingRows } from '../setting-rows'
+import { reportError } from '../obs'
 
 /** Admin-edited limits (site_settings) and the over-limit avatar (site_assets). Every write is audited in the same transaction. */
 
@@ -108,7 +109,8 @@ async function squarePng(input: Buffer): Promise<{ image: Buffer; width: number;
       .png()
       .toBuffer({ resolveWithObject: true })
     return { image: data, width: info.width, height: info.height }
-  } catch {
+  } catch (err) {
+    reportError('admin picture re-encode failed', err)
     return null
   }
 }

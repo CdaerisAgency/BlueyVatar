@@ -33,6 +33,7 @@ export async function cleanScreenshot(input: Buffer): Promise<Buffer | null> {
       }
       return null
     } catch {
+      // Undecodable image: the report goes without a screenshot.
       return null
     }
   })

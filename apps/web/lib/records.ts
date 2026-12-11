@@ -261,6 +261,7 @@ export function isValidTimezone(tz: string): boolean {
     new Intl.DateTimeFormat('en', { timeZone: tz })
     return true
   } catch {
+    // Unknown time zone name: Intl throws a RangeError.
     return false
   }
 }
@@ -390,6 +391,7 @@ function checkRows(input: ProfileInput, out: ProfileFields, errors: ProfileError
       try {
         u = raw.length <= MAX_SOCIAL_URL_LENGTH ? new URL(raw) : null
       } catch {
+        // Not a URL: the link fails the check below.
         u = null
       }
       if (!u || u.protocol !== 'https:' || u.username || u.password || !u.hostname || raw.length > MAX_SOCIAL_URL_LENGTH) {

@@ -147,6 +147,7 @@ export async function deleteAccountData(pool: pg.Pool, did: string, deps: Delete
     await c.query('COMMIT')
     summary = { emailLinksHeld, images: removed.images ?? 0, claims: removed.claims ?? 0, subscriptionsCanceled: live.length }
   } catch (err) {
+    // A failed rollback is secondary: the original error is rethrown below.
     await c.query('ROLLBACK').catch(() => {})
     throw err
   } finally {

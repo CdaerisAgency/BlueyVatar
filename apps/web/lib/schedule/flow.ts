@@ -5,6 +5,7 @@ import type { EffectsRow } from '../effects/store'
 import type { RepoPort, Result } from '../effects/flow'
 import type { ScheduleRow, ScheduleStore } from './store'
 import { reportError } from '../obs'
+import { UNEXPECTED_MESSAGE } from '../push-sync'
 
 /**
  * The avatar calendar (issue #219), written against small ports so tests run without a repository or a database.
@@ -35,6 +36,9 @@ interface HolidayData {
 
 const fail = (error: string): Result => ({ ok: false, error })
 const done = (message: string): Result => ({ ok: true, message })
+
+/** A saved look the effects flow refused. Its message is the one the effects page already shows the user. */
+class LookFailure extends Error {}
 
 export const RETRY_MS = 15 * 60_000
 const LEASE_MS = 5 * 60_000
@@ -147,7 +151,7 @@ async function apply(deps: ScheduleDeps, row: ScheduleRow, effects: EffectsRow, 
     : { prevDefault: row.prevDefault, prevLookSource: row.prevLookSource }
   if (lookInForce) {
     const r = await deps.applyLook(desired, effects)
-    if (!r.ok) throw new Error(r.error)
+    if (!r.ok) throw new LookFailure(r.error)
   } else if (current?.rkey !== desired) {
     const target = images.find((i) => i.rkey === desired)!
     await deps.repo.setDefault(target)
@@ -220,8 +224,8 @@ export async function tickSchedule(deps: ScheduleDeps, did: string): Promise<Out
     await deps.store.patch(did, { appliedImage: null, appliedDefault: null, prevDefault: null, prevLookSource: null, state: 'idle', lastError: null, nextChangeAt: next })
     return 'restored'
   } catch (err) {
-    reportError('schedule change failed', err)
-    const message = err instanceof Error && err.message ? err.message : 'The calendar could not change your default image.'
+    if (!(err instanceof LookFailure)) reportError('schedule change failed', err)
+    const message = err instanceof LookFailure ? err.message : UNEXPECTED_MESSAGE
     await deps.store.patch(did, { state: 'failed', lastError: message.slice(0, 300), nextChangeAt: new Date(now.getTime() + RETRY_MS) })
     return 'failed'
   }

@@ -13,7 +13,7 @@ import { isValidTimeZone, localDate, windowOf, MAX_WINDOW_DAYS, resolveHoliday, 
 import { occurrenceSource } from '@blueyvatar/core/holiday-data'
 import { removeHolidayPickAction, saveHolidayCountry, saveHolidayPick } from './actions'
 import { HolidayCredit } from './HolidayCredit'
-import { longDate } from '../../../../components/longDate'
+import { longDate } from '../../../../lib/long-date'
 import { SignedInAs } from '../../../../components/SignedInAs'
 
 export const metadata = { title: 'Holiday avatars' }
@@ -176,7 +176,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
                               </legend>
                               {h.observance && <p>{observanceById(h.id)?.convention}</p>}
                               <p>
-                                Next: <time dateTime={h.next.start}>{longDate(h.next.start)}</time>
+                                Next: <time dateTime={h.next.start}>{longDate(h.next.start, { weekday: true })}</time>
                                 {h.next.days > 1 ? ` for ${h.next.days} days` : ''}
                               </p>
                               <Field prefix={prefix} name="image" label={`Avatar for ${h.name}`}>
@@ -194,7 +194,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
                                 <p>
                                   {/* The blob is served by the user's home server, so next/image optimization does not apply. */}
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img src={blobUrl(pds, did, byRkey.get(pick.image)?.value.image.ref.$link ?? '')} alt="" className="size-10 inline-block object-cover" referrerPolicy="no-referrer" /> Shows {longDate(win.from, false)} to {longDate(win.to, false)}.
+                                  <img src={blobUrl(pds, did, byRkey.get(pick.image)?.value.image.ref.$link ?? '')} alt="" className="size-10 inline-block object-cover" referrerPolicy="no-referrer" /> Shows {longDate(win.from, { year: false })} to {longDate(win.to, { year: false })}.
                                 </p>
                               )}
                               {overlaps.length > 0 && <p>Overlaps {overlaps.map((o) => list.find((x) => x.id === o.id)!.name).join(', ')}. The closer holiday wins.</p>}

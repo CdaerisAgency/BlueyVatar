@@ -103,6 +103,7 @@ export function pageLanguages(p: PublicProfile): PageLanguage[] {
   try {
     names = new Intl.DisplayNames(['en'], { type: 'language' })
   } catch {
+    // Runtime without language names: tags are shown as written.
     names = null
   }
   return sanitizeLanguages(p.languages).map((l) => {
@@ -110,6 +111,7 @@ export function pageLanguages(p: PublicProfile): PageLanguage[] {
     try {
       name = names?.of(l.tag) ?? l.tag
     } catch {
+      // Invalid language tag: show it as written.
       name = l.tag
     }
     return { ...l, name }

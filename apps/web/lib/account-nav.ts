@@ -78,6 +78,7 @@ export function parseStoredOpen(raw: string | null): string[] | null {
     const v: unknown = JSON.parse(raw)
     return Array.isArray(v) && v.every((x) => typeof x === 'string') ? (v as string[]) : null
   } catch {
+    // Malformed saved state is treated as absent.
     return null
   }
 }

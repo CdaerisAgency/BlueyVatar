@@ -3,6 +3,7 @@ import { repoHandle } from './claims-repo'
 import { getPool } from './pool'
 import { repoSession } from './repo'
 import { TtlCache } from './host-cache'
+import { reportError } from './obs'
 
 export type Viewer = { did: string; handle: string | null }
 
@@ -34,7 +35,8 @@ export async function resolveHandle(did: string): Promise<string | null> {
   if (!handle) {
     try {
       handle = await indexedHandle(did)
-    } catch {
+    } catch (err) {
+      reportError('indexed handle read failed', err)
       handle = null
     }
   }
