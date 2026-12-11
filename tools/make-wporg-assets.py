@@ -15,8 +15,13 @@ from the logo's own corner so the logo blends into it. Colors for the accent and
 text come from apps/web/app/tokens.css. The title font is the first one found in
 FONT_CANDIDATES; Pillow's built-in font is the last resort.
 """
+import sys
 from pathlib import Path
+
 from PIL import Image, ImageDraw, ImageFont
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves tools/ off sys.path
+from circle_mask import circle_mask
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "apps/web/public/logo.jpg"
@@ -62,12 +67,8 @@ def banner(src: Image.Image, w: int, h: int) -> None:
     logo_side = h - 2 * pad
     if logo_side > src.width:
         raise SystemExit(f"logo is {src.width}px, too small for a {logo_side}px banner logo")
-    # Circle-mask the logo (as tools/make-favicons.py does) so its square edge does not show.
-    big = logo_side * 4
-    mask = Image.new("L", (big, big), 0)
-    ImageDraw.Draw(mask).ellipse((0, 0, big - 1, big - 1), fill=255)
-    mask = mask.resize((logo_side, logo_side), Image.LANCZOS)
-    img.paste(src.resize((logo_side, logo_side), Image.LANCZOS), (pad, pad), mask)
+    # Circle-mask the logo (see circle_mask.py) so its square edge does not show.
+    img.paste(src.resize((logo_side, logo_side), Image.LANCZOS), (pad, pad), circle_mask(logo_side))
 
     text_x = pad * 2 + logo_side
     title_font = font(FONT_CANDIDATES, h // 6)
