@@ -5,12 +5,12 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
     "validate": "tsc -p tsconfig.json && node dist/cli.js validate",
     "dry-run": "tsc -p tsconfig.json && node dist/cli.js publish --dry-run",
     "publish-schemas": "tsc -p tsconfig.json && node dist/cli.js publish",
     "verify": "tsc -p tsconfig.json && node dist/cli.js verify",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
   },
   "dependencies": {
     "@atproto/lexicon": "0.7.23",

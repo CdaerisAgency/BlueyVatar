@@ -61,6 +61,7 @@ function setup(opts: { candidates?: Candidate[]; own?: Record<string, unknown>; 
     defaultUrlAllowlist: [],
     trustCloudflare: true,
     imgSigningSecret: 'secret',
+    overLimitAsset: { get: async () => null },
   }
   return { app: createApp(deps), index, deps }
 }

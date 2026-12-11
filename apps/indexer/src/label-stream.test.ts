@@ -45,9 +45,7 @@ describe('wsLabelSource', () => {
         seqs.push(frame.seq)
         // Queue depth is internal and no event reports it, so a real wait lets the socket fill the queue before the consumer drains it.
         if (seqs.length === 1) {
-          const { promise, resolve } = Promise.withResolvers<void>()
-          setTimeout(resolve, 200)
-          await promise
+          await new Promise<void>((resolve) => setTimeout(resolve, 200))
         }
       }
     } finally {
