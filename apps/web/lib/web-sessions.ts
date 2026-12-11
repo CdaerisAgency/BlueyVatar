@@ -3,7 +3,7 @@ import type pg from 'pg'
 import { inTx } from './tx'
 
 /** One signed-in browser or device. `device` is a coarse hint such as "Firefox on Linux". */
-export type WebSession = { id: string; device: string; createdAt: Date; lastUsedAt: Date }
+type WebSession = { id: string; device: string; createdAt: Date; lastUsedAt: Date }
 
 /** A session row counts as used again only when its last use is older than this, so reads stay cheap. */
 export const SESSION_TOUCH_MS = 5 * 60 * 1000
@@ -57,7 +57,12 @@ export function memorySessions(clock: () => number): WebSessions {
     },
     async revokeAll(did) {
       let n = 0
-      for (const [id, v] of [...webSessions]) if (v.did === did) (webSessions.delete(id), n++)
+      for (const [id, v] of [...webSessions]) {
+        if (v.did === did) {
+          webSessions.delete(id)
+          n++
+        }
+      }
       floors.set(did, clock())
       return n
     },

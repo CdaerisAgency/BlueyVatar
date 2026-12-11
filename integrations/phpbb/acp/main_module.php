@@ -1,6 +1,6 @@
 <?php
 /**
- * ACP page for the delivery base URL and the default image style.
+ * ACP page for the delivery base URL, the default image style, the maximum rating, and the always-default flag.
  *
  * @package cdaeris/blueyvatar
  * @license Apache-2.0
@@ -34,6 +34,8 @@ class main_module
 
 			$base_url = trim($request->variable('cdaeris_blueyvatar_base_url', ''));
 			$style = $request->variable('cdaeris_blueyvatar_default', '');
+			$rating = $request->variable('cdaeris_blueyvatar_rating', '');
+			$force_default = $request->variable('cdaeris_blueyvatar_force_default', 0);
 
 			if ($base_url === '')
 			{
@@ -48,9 +50,15 @@ class main_module
 			{
 				trigger_error($user->lang('ACP_BLUEYVATAR_BAD_STYLE') . adm_back_link($this->u_action), E_USER_WARNING);
 			}
+			if (!in_array($rating, url_builder::RATINGS, true))
+			{
+				trigger_error($user->lang('ACP_BLUEYVATAR_BAD_RATING') . adm_back_link($this->u_action), E_USER_WARNING);
+			}
 
 			$config->set('cdaeris_blueyvatar_base_url', $normalized);
 			$config->set('cdaeris_blueyvatar_default', $style);
+			$config->set('cdaeris_blueyvatar_rating', $rating);
+			$config->set('cdaeris_blueyvatar_force_default', $force_default ? 1 : 0);
 			trigger_error($user->lang('ACP_BLUEYVATAR_SAVED') . adm_back_link($this->u_action));
 		}
 
@@ -58,12 +66,20 @@ class main_module
 			'U_ACTION' => $this->u_action,
 			'BLUEYVATAR_BASE_URL' => $config['cdaeris_blueyvatar_base_url'],
 			'BLUEYVATAR_DEFAULT_BASE_URL' => url_builder::DEFAULT_BASE_URL,
+			'S_FORCE_DEFAULT' => (bool) $config['cdaeris_blueyvatar_force_default'],
 		]);
 		foreach (url_builder::STYLES as $option)
 		{
 			$template->assign_block_vars('styles', [
 				'VALUE' => $option,
 				'SELECTED' => $option === $config['cdaeris_blueyvatar_default'],
+			]);
+		}
+		foreach (url_builder::RATINGS as $option)
+		{
+			$template->assign_block_vars('ratings', [
+				'VALUE' => $option,
+				'SELECTED' => $option === $config['cdaeris_blueyvatar_rating'],
 			]);
 		}
 	}

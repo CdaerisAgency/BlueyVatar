@@ -10,10 +10,10 @@ import type { AccountQuery } from '../store.js'
 /** Results per page. Fixed so a client cannot ask for a bulk dump. */
 export const SEARCH_PAGE_SIZE = 10
 /** Highest page number accepted. */
-export const SEARCH_MAX_PAGE = 100
+const SEARCH_MAX_PAGE = 100
 /** Searches one API key may run per window. */
 export const SEARCH_KEY_LIMIT = 30
-export const SEARCH_WINDOW_SECONDS = 60
+const SEARCH_WINDOW_SECONDS = 60
 /** Longest username accepted, before normalization. */
 const MAX_USERNAME = 200
 
@@ -42,7 +42,6 @@ export function mountVerifiedAccounts(app: Hono<AppEnv>, ctx: Ctx): void {
   app.get('/verified-accounts/services', async (c) => {
     const entitled = await entitleOrFail(c)
     if (!entitled.ok) return entitled.res
-    const e = entitled.e
     c.header('cache-control', 'private, max-age=3600')
     return c.json({ services: PLATFORMS.map((id) => ({ id, label: PLATFORM_LABELS[id] ?? id })) })
   })

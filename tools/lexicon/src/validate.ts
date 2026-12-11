@@ -21,7 +21,7 @@ export interface LoadedLexicon {
   vendor: boolean
 }
 
-export interface Issue {
+interface Issue {
   file: string
   path: string
   message: string
@@ -71,7 +71,7 @@ export function loadLexiconFiles(dir: string): LoadedLexicon[] {
 }
 
 /** Authority part of an NSID (everything before the name), in NSID order, e.g. `com.blueyvatar`. */
-export function nsidAuthority(nsid: string): string {
+function nsidAuthority(nsid: string): string {
   return nsid.slice(0, nsid.lastIndexOf('.'))
 }
 
@@ -117,7 +117,7 @@ export function validateLexicons(files: LoadedLexicon[]): ValidationResult {
   const lex = new Lexicons()
   for (const { doc } of docs.values()) lex.add(doc)
 
-  for (const [nsid, { doc, file, vendor }] of docs) {
+  for (const [nsid, { doc, file }] of docs) {
     const add = (path: string, message: string) => issues.push({ file, path, message })
 
     // The file path mirrors the NSID (the layout goat and lex install use).

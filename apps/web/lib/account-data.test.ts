@@ -45,7 +45,6 @@ const schema = `t_acctdata_${process.pid}_${Date.now()}`
 const A = 'did:plc:alice'
 const B = 'did:plc:bob'
 const H1 = 'a'.repeat(64)
-const H2 = 'b'.repeat(64)
 const HB = 'c'.repeat(64)
 
 describe.skipIf(!url)('account data export and deletion', () => {

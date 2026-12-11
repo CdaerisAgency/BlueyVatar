@@ -6,7 +6,7 @@
   "scripts": {
     "smoke": "node --experimental-strip-types smoke.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

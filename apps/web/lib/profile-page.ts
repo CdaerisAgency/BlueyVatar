@@ -106,7 +106,7 @@ export function pageLanguages(p: PublicProfile): PageLanguage[] {
     names = null
   }
   return sanitizeLanguages(p.languages).map((l) => {
-    let name = l.tag
+    let name: string
     try {
       name = names?.of(l.tag) ?? l.tag
     } catch {

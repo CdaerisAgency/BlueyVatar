@@ -2,12 +2,12 @@ import { SESSION_EXPIRED_MESSAGE } from './form-state'
 import { MIN_DETAILS, REPORT_FIELDS, type ReportField, type ReportState, type ReportValues } from './report-limits'
 import { parseReport, type ReportInput } from './reports'
 
-export { REPORT_FIELDS, type ReportField, type ReportState, type ReportValues }
+export {   type ReportState,  }
 
-export const REPORT_THANKS = 'Thanks. Your report was received.'
+const REPORT_THANKS = 'Thanks. Your report was received.'
 
 /** Checks each field on its own, using parseReport as the one source of the rules, so every problem shows at once. */
-export function reportFieldErrors(values: ReportValues): Partial<Record<ReportField, string>> {
+function reportFieldErrors(values: ReportValues): Partial<Record<ReportField, string>> {
   const fine = { did: 'did:plc:check', reporterDid: 'did:plc:check', source: 'profile', reason: 'other', details: 'x'.repeat(MIN_DETAILS), contact: 'a@b.co' }
   const errors: Partial<Record<ReportField, string>> = {}
   for (const f of REPORT_FIELDS) {

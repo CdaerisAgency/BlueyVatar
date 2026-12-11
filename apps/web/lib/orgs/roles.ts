@@ -1,6 +1,5 @@
 /** Organization roles (issue #180). Owners manage billing and membership; every member manages keys. */
-export const ROLES = ['owner', 'member'] as const
-export type Role = (typeof ROLES)[number]
+export type Role = 'owner' | 'member'
 
 export const isRole = (v: unknown): v is Role => v === 'owner' || v === 'member'
 

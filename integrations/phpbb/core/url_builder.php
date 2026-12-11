@@ -14,11 +14,13 @@ class url_builder
 {
 	const DEFAULT_BASE_URL = 'https://img.blueyvatar.com';
 	const DEFAULT_STYLE = 'identicon';
+	const DEFAULT_RATING = 'g';
 	const MAX_SIZE = 2048;
 	// The base URL rule shared by every BlueyVatar plugin: https, a host name, an optional port (1 to 65535), and an
 	// optional path. Case-insensitive.
 	const BASE_URL_PATTERN = '#^https://((?:[a-z0-9-]+\.)*[a-z0-9-]+)(?::(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?((?:/[a-z0-9._~!$&()*+,;=:@%\x27/-]*)?)$#iD';
 	const STYLES = ['404', 'mp', 'identicon', 'monsterid', 'wavatar', 'retro', 'robohash', 'pagan', 'initials', 'blank'];
+	const RATINGS = ['g', 'pg', 'r', 'x'];
 
 	/**
 	 * Trim and lowercase an email the same way the API and @blueyvatar/avatar do.
@@ -59,15 +61,15 @@ class url_builder
 	 * Build the avatar URL for a hash. Values outside the allowed lists are dropped, never sent.
 	 *
 	 * @param string $base_url Delivery origin, for example https://img.blueyvatar.com.
-	 * @param string $hash     64 hex characters from email_hash().
-	 * @param array  $opts     size (int), style (string).
+	 * @param string $hash     32 (MD5) or 64 (SHA-256) lowercase hex characters. Use email_hash() for SHA-256.
+	 * @param array  $opts     size (int), style (string), rating (string), force_default (bool).
 	 * @throws \InvalidArgumentException when the hash or base URL is invalid.
 	 */
 	public static function avatar_url(string $base_url, string $hash, array $opts = []): string
 	{
-		if (preg_match('/^[0-9a-f]{64}$/', $hash) !== 1)
+		if (preg_match('/^(?:[0-9a-f]{32}|[0-9a-f]{64})\z/', $hash) !== 1)
 		{
-			throw new \InvalidArgumentException('hash must be 64 lowercase hex characters');
+			throw new \InvalidArgumentException('hash must be 64 (SHA-256) or 32 (MD5) hex characters; use email_hash(email)');
 		}
 		$base = self::normalize_base_url($base_url);
 		if ($base === null)
@@ -83,6 +85,14 @@ class url_builder
 		if (isset($opts['style']) && in_array($opts['style'], self::STYLES, true))
 		{
 			$query['d'] = $opts['style'];
+		}
+		if (!empty($opts['force_default']))
+		{
+			$query['f'] = 'y';
+		}
+		if (isset($opts['rating']) && in_array($opts['rating'], self::RATINGS, true))
+		{
+			$query['r'] = $opts['rating'];
 		}
 		$url = $base . '/avatar/' . $hash;
 		return $query ? $url . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : $url;

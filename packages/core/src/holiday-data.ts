@@ -1,4 +1,4 @@
-import Holidays from 'date-holidays'
+import Holidays, { type HolidaysTypes } from 'date-holidays'
 import type { HolidayOccurrence, OccurrenceSource } from './holidays.js'
 import { OBSERVANCES, isObservanceId, observanceOccurrences } from './observances.js'
 
@@ -90,7 +90,7 @@ export function holidaysOf(country: string, region: string, year: number): Holid
   const lib = libFor(country, region)
   const out: HolidayInfo[] = []
   if (lib) {
-    let list: ReturnType<Holidays['getHolidays']> = []
+    let list: HolidaysTypes.Holiday[]
     try {
       list = lib.getHolidays(year, 'en')
     } catch {

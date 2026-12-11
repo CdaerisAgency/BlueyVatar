@@ -3,7 +3,7 @@ import { cloudflareConfigFromEnv, imagePrefixes, purgeCloudflareCache } from './
 
 describe('purgeCloudflareCache', () => {
   it('sends at most 100 file URLs and 30 prefixes per request', async () => {
-    const fetch = vi.fn(async () => new Response('{}', { status: 200 }))
+    const fetch = vi.fn(async (..._args: Parameters<typeof globalThis.fetch>) => new Response('{}', { status: 200 }))
     const files = Array.from({ length: 101 }, (_, i) => `https://x.test/${i}`)
     const prefixes = Array.from({ length: 31 }, (_, i) => `x.test/img/${i}/`)
     expect(await purgeCloudflareCache({ zoneId: 'z', apiToken: 't', kind: 'files', items: files, fetch })).toBe(true)

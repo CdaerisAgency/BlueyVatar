@@ -45,7 +45,7 @@ export async function recordProfileView(pool: Q | null, did: string, headers: { 
   }
 }
 
-export type StatsDay = { day: string; views: number; jsonCalls: number }
+type StatsDay = { day: string; views: number; jsonCalls: number }
 export type Stats = { days: StatsDay[]; totalViews: number; totalJsonCalls: number }
 
 /** The last `days` UTC days ending today, newest first, with zero rows filled in. */

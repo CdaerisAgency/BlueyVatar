@@ -2,6 +2,6 @@
 import type { FormState } from './form-state'
 
 export type DomainField = 'hostname'
-export type DomainValues = { hostname: string }
+type DomainValues = { hostname: string }
 export type DomainState = FormState<DomainValues, DomainField>
 export const DOMAIN_FIELDS: readonly DomainField[] = ['hostname']

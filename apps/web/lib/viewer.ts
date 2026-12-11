@@ -12,7 +12,7 @@ const cache = new TtlCache<string | null>(HANDLE_TTL_MS, 500)
 const failed = new TtlCache<true>(FAIL_TTL_MS, 500)
 
 /** The handle the indexer stored for a DID, or null when there is none, it is `handle.invalid`, or there is no database. */
-export async function indexedHandle(did: string): Promise<string | null> {
+async function indexedHandle(did: string): Promise<string | null> {
   const pool = getPool()
   if (!pool) return null
   const { rows } = await pool.query<{ handle: string | null }>('SELECT handle FROM repos WHERE did = $1', [did])

@@ -32,7 +32,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const emails = describeLinkedEmails(links, readPrimaryAddress(await getStore().links.noticeAddress(did).catch(() => undefined)))
 
   // QR code for the user's own profile. The target can be a verified, visible platform.
-  let handle: string | null = null
+  let handle: string | null
   const platforms = new Map<string, string>()
   let avatarCount: number | null = null
   let profile: ProfileRecord | null = null

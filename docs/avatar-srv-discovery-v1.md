@@ -6,7 +6,7 @@ The record names, priority and weight rules, one-day cache, and sanitizing rules
 
 ## For a domain owner
 
-1. Run a server that answers `GET /avatar/{sha256}` for the addresses in your domain. [Self-hosting guide](self-hosting-v1.md) covers running BlueyVatar delivery. The hash is the SHA-256 of the trimmed, lowercased email address.
+1. Run a server that answers `GET /avatar/{sha256}` for the addresses in your domain. [Self-hosting guide](self-hosting-v2.md) covers running BlueyVatar delivery. The hash is the SHA-256 of the trimmed, lowercased email address.
 2. Publish an SRV record for HTTPS:
 
    ```

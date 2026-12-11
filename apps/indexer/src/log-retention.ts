@@ -3,7 +3,7 @@ import { persistedJob } from './jobs/persisted-job.js'
 import type { JobFactory } from './jobs/schedule.js'
 
 /** Published retention window. The owner decision is 90 days, so a larger configured value is clamped to it. */
-export const MAX_RETENTION_DAYS = 90
+const MAX_RETENTION_DAYS = 90
 /** Default size cap per log store, in GB. See docs/deploy.md, "Log retention", for the sizing. */
 export const DEFAULT_MAX_GB = 5
 

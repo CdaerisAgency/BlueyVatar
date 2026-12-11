@@ -78,7 +78,7 @@ A JSON file in the repo, `config/trusted-pds-hosts.json`, read at build or start
 }
 ```
 
-Rules: `host` is a lowercase hostname with no scheme, port, path or wildcard; matching stays exact, as in `isTrustedPds`. The initial file ships with `"hosts": []`. The `TRUSTED_PDS_HOSTS` environment variable can remain as an override for self-hosters (see `docs/self-hosting-v1.md`), and when set it replaces the file.
+Rules: `host` is a lowercase hostname with no scheme, port, path or wildcard; matching stays exact, as in `isTrustedPds`. The initial file ships with `"hosts": []`. The `TRUSTED_PDS_HOSTS` environment variable can remain as an override for self-hosters (see `docs/self-hosting-v2.md`), and when set it replaces the file.
 
 ## Decision needed from the owner
 

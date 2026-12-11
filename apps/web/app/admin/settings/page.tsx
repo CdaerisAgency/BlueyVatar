@@ -64,6 +64,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <p>{COPY.overLimit.intro}</p>
         {asset ? (
           <figure>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`/admin/settings/over-limit?v=${asset.sha256.slice(0, 12)}`} alt="The current over-limit avatar" width={128} height={128} />
             <figcaption>{asset.width} by {asset.height} px, uploaded {fmt(asset.updatedAt)}</figcaption>
           </figure>

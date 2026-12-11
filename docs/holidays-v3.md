@@ -1,6 +1,6 @@
 # Holiday avatars (v3)
 
-Issue #220, extended in #218 slice 4 (v2 added Australia checks and the cultural and religious observances; v3 moves the holiday data into `packages/core` so the indexer can read it). Page: `/account/avatars/holidays` ("Holiday avatars", linked from the avatar calendar page). Plus plan, like the calendar. Built on the calendar in `docs/calendar-v1.md`.
+Issue #220, extended in #218 slice 4 (v2 added Australia checks and the cultural and religious observances; v3 moves the holiday data into `packages/core` so the indexer can read it). Page: `/account/avatars/holidays` ("Holiday avatars", linked from the avatar calendar page). Plus plan, like the calendar. Built on the calendar in `docs/calendar-v2.md`.
 
 ## How it works
 - **One country, optional region.** The user picks a country (and a state or province where the library lists any). Changing the country removes the picks for country holidays and keeps observance picks; changing the region keeps them all. Choosing no country turns holidays off and removes every pick.

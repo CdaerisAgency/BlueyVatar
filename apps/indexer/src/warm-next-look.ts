@@ -46,7 +46,7 @@ export interface NextLookConfig {
 }
 
 /** Page cap per kind of flip per run, so one huge midnight cannot make a run unbounded. */
-export const MAX_PAGES = 20
+const MAX_PAGES = 20
 /** Concurrent flip lookups. Matches the default pg pool size (PG_POOL_MAX), so lookups do not queue on the pool. */
 const LOOKUP_CONCURRENCY = 5
 
@@ -73,7 +73,7 @@ export function jitterMs(did: string): number {
 export const warmAt = (did: string, flipAt: Date, cfg: NextLookConfig): number => flipAt.getTime() - cfg.leadMs + jitterMs(did)
 
 /** One upcoming flip whose new default is known. */
-export interface Flip {
+interface Flip {
   did: string
   flipAt: Date
   rkey: string
@@ -134,7 +134,7 @@ async function pages<R extends { did: string; cursor_t: string }>(pool: pg.Pool,
 }
 
 /** Every upcoming flip in (now, now + window] whose new default is an existing image. */
-export async function findFlips(pool: pg.Pool, now: Date, cfg: NextLookConfig): Promise<Flip[]> {
+async function findFlips(pool: pg.Pool, now: Date, cfg: NextLookConfig): Promise<Flip[]> {
   const until = new Date(now.getTime() + cfg.windowMs)
   type AwayRow = { did: string; away_end_at: Date; away_prev_default_rkey: string; cursor_t: string }
   const [cal, away] = await Promise.all([

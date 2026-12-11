@@ -71,12 +71,13 @@ final class UrlBuilder
     /**
      * Build the avatar URL for a hash. Values outside the allowed lists are dropped, never sent.
      *
+     * @param string $hash 32 (MD5) or 64 (SHA-256) lowercase hex characters. Use emailHash() for SHA-256.
      * @param array{size?: int, style?: string, rating?: string, force_default?: bool} $opts
      */
     public static function avatarUrl(string $baseUrl, string $hash, array $opts = []): string
     {
-        if (1 !== preg_match('/^[0-9a-f]{64}$/', $hash)) {
-            throw new InvalidArgumentException('hash must be 64 lowercase hex characters');
+        if (1 !== preg_match('/^(?:[0-9a-f]{32}|[0-9a-f]{64})\z/', $hash)) {
+            throw new InvalidArgumentException('hash must be 64 (SHA-256) or 32 (MD5) hex characters; use emailHash(email)');
         }
         $query = [];
         $size = isset($opts['size']) ? (int) $opts['size'] : 0;

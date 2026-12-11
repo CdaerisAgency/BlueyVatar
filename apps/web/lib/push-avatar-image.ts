@@ -8,10 +8,10 @@ import { reportError } from './obs'
 const SHRINK_FACTORS = [1, 0.85, 0.7, 0.55, 0.4, 0.3] as const
 const JPEG_QUALITIES = [90, 80, 70] as const
 
-export type AvatarImage = { bytes: Uint8Array; mime: ImageMime; side: number }
+type AvatarImage = { bytes: Uint8Array; mime: ImageMime; side: number }
 export type AvatarImageResult = { ok: true; value: AvatarImage } | { ok: false; error: string }
 
-/** The error text when no size fits. `prepareAvatar` returns it as-is, and push-profile.ts matches on it. */
+/** The error text when no size fits. `prepareAvatar` returns it as-is, and push-profile.ts matches on it. @public Read by push-profile.test.ts through a vi.mock factory, which knip cannot follow. */
 export const AVATAR_TOO_LARGE = (limit: string): string => `This image is still larger than the ${limit} limit for profile pictures after shrinking it. Choose a simpler or smaller image.`
 
 /**

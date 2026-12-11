@@ -8,7 +8,7 @@ import { log, metrics, reportError } from '../obs'
 import { siteUrl } from '../site'
 
 /** Events the endpoint acts on. Subscribe the Stripe webhook endpoint to exactly these (docs/deploy/stripe-v1.md). */
-export const HANDLED_EVENTS = [
+const HANDLED_EVENTS = [
   'checkout.session.completed',
   'customer.subscription.created',
   'customer.subscription.updated',

@@ -12,11 +12,11 @@ import type { Candidate } from '@blueyvatar/core'
 import type { AvatarResolver, GalleryItem, Identity } from './resolver.js'
 import type { IndexStore } from './store.js'
 
-export const FIXTURE_FLAG = 'LOADTEST_FIXTURE_RESOLVER'
+const FIXTURE_FLAG = 'LOADTEST_FIXTURE_RESOLVER'
 /** Prefix of every DID the load-test seed writes (tools/loadtest/src/seed.mjs). */
-export const FIXTURE_DID_PREFIX = 'did:plc:zzlt'
+const FIXTURE_DID_PREFIX = 'did:plc:zzlt'
 /** Suffix of every handle the load-test seed writes. */
-export const FIXTURE_HANDLE_SUFFIX = '.loadtest.invalid'
+const FIXTURE_HANDLE_SUFFIX = '.loadtest.invalid'
 /** PDS endpoint given to fixture identities. The .invalid TLD never resolves. */
 export const FIXTURE_PDS = 'https://pds.loadtest.invalid'
 
@@ -27,7 +27,7 @@ export const FIXTURE_WARNING =
 type Env = Record<string, string | undefined>
 
 /** True when the flag asks for the fixture resolver. Only the exact value "1" turns it on. */
-export function fixtureResolverRequested(env: Env): boolean {
+function fixtureResolverRequested(env: Env): boolean {
   return env[FIXTURE_FLAG] === '1'
 }
 

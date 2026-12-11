@@ -28,7 +28,7 @@ export interface KeyRow {
   expiresAt: Date | null
 }
 
-export interface NewKey {
+interface NewKey {
   kind: KeyKind
   label: string | null
   hash: string
@@ -38,7 +38,7 @@ export interface NewKey {
 }
 
 /** Runs inside the same lock as the insert so two requests cannot both pass the limit. */
-export type KeyGuard = (active: KeyRow[]) => string | null
+type KeyGuard = (active: KeyRow[]) => string | null
 
 export interface DashboardStore {
   /** Finds the DID's personal license (not an organization's), issuing a Free one on first call. */

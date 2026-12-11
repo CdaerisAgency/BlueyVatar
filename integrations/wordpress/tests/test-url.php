@@ -40,12 +40,12 @@ foreach ( $shared['emailHash'] as $case ) {
 	check( 'email hash: ' . json_encode( $case['input'] ), blueyvatar_email_hash( $case['input'] ), $case['expected'] );
 }
 
-// Avatar vectors limited to options every plugin maps: no handle, did, format, quality, name, key, custom baseUrl, uppercase hash, URL default, or MD5 hash (plugins accept only 64-hex SHA-256; shared vectors also allow 32-hex MD5).
+// Avatar vectors limited to options every plugin maps: no handle, did, format, quality, name, key, custom baseUrl, uppercase hash, or URL default.
 $option_map = array( 'size' => 'size', 'default' => 'style', 'rating' => 'rating', 'forceDefault' => 'force_default' );
 $selected   = 0;
 foreach ( $shared['avatarUrl'] as $case ) {
 	$o = $case['options'];
-	if ( isset( $case['error'] ) || ! isset( $o['hash'] ) || strlen( $o['hash'] ) !== 64 || $o['hash'] !== strtolower( $o['hash'] ) || array_diff( array_keys( $o ), array_merge( array( 'hash' ), array_keys( $option_map ) ) ) !== array() || preg_match( '/^https?:/i', $o['default'] ?? '' ) ) {
+	if ( isset( $case['error'] ) || ! isset( $o['hash'] ) || ! in_array( strlen( $o['hash'] ), array( 32, 64 ), true ) || $o['hash'] !== strtolower( $o['hash'] ) || array_diff( array_keys( $o ), array_merge( array( 'hash' ), array_keys( $option_map ) ) ) !== array() || preg_match( '/^https?:/i', $o['default'] ?? '' ) ) {
 		continue;
 	}
 	$opts = array();
@@ -68,6 +68,8 @@ check(
 check( 'size is capped', blueyvatar_avatar_url( 'https://x.test', $ada, array( 'size' => 99999 ) ), "https://x.test/avatar/$ada?s=2048" );
 check( 'unknown style dropped', blueyvatar_avatar_url( 'https://x.test', $ada, array( 'style' => 'https://evil.test/a.png' ) ), "https://x.test/avatar/$ada" );
 check( 'unknown rating dropped', blueyvatar_avatar_url( 'https://x.test', $ada, array( 'rating' => 'zz' ) ), "https://x.test/avatar/$ada" );
+$md5 = md5( 'ada@example.com' );
+check( '32-hex MD5 hash is accepted', blueyvatar_avatar_url( 'https://x.test', $md5 ), "https://x.test/avatar/$md5" );
 
 $threw = false;
 try {
@@ -76,6 +78,13 @@ try {
 	$threw = true;
 }
 check( 'raw email is rejected as a hash', $threw, true );
+$threw = false;
+try {
+	blueyvatar_avatar_url( 'https://x.test', sha1( 'ada@example.com' ) );
+} catch ( InvalidArgumentException $e ) {
+	$threw = true;
+}
+check( '40-hex hash is rejected', $threw, true );
 
 // Machine-readable output for the JavaScript parity test in apps/web/lib/wordpress-plugin.test.ts.
 if ( in_array( '--json', $argv, true ) ) {

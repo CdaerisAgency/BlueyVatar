@@ -5,26 +5,26 @@
 import {
   MAX_INTERESTS, MAX_INTEREST_CHARS, INTERESTS_BOX_MAX_LENGTH, MAX_LANGUAGES, MAX_SOCIAL_LINKS, MAX_SOCIAL_LABEL_GRAPHEMES, MAX_SOCIAL_URL_LENGTH,
   MAX_WALLETS, MAX_WALLET_CHAIN_GRAPHEMES, MAX_WALLET_ADDRESS_GRAPHEMES, MAX_WALLET_LABEL_GRAPHEMES,
-  SECTION_IDS, type SectionId, type ProfileField, type ProfileErrors, type LanguageRow, type SocialLinkRow, type WalletRow,
+  SECTION_IDS, type SectionId, type ProfileErrors, type LanguageRow, type SocialLinkRow, type WalletRow,
   CONTACT_SHOWN, CONTACT_TEXT_FIELDS, type ContactTextField, type ContactValues,
 } from './profile-limits'
 import { normalizeContactUrl, normalizeEmail, normalizePhone } from '@blueyvatar/core/profile-contact'
-import { MAX_BLOB_BYTES, MAX_BLOB_MESSAGE, MAX_LONG_EDGE } from './upload-limits'
+import { MAX_BLOB_BYTES, MAX_BLOB_MESSAGE } from './upload-limits'
 import { fail, ok, type Check } from './check'
 import { ENTITLEMENTS, RATINGS, isPlusDid, normalizeBackgroundColor, normalizeLanguageTag, parseCrop, type CropParams, type Rating } from '@blueyvatar/core'
 
 export const IMAGE_COLLECTION = 'com.blueyvatar.image'
 export const PROFILE_COLLECTION = 'com.blueyvatar.profile'
-export const SELF_LABELS_TYPE = 'com.atproto.label.defs#selfLabels'
+const SELF_LABELS_TYPE = 'com.atproto.label.defs#selfLabels'
 
-export const R_LABELS = ['sexual', 'graphic-media'] as const
+const R_LABELS = ['sexual', 'graphic-media'] as const
 export type RLabel = (typeof R_LABELS)[number]
 
 /**
  * User plans from spec section 11.2. planFor is the manual grant: DIDs listed in the PLUS_DIDS env var (comma list,
  * for testing and gifts) are Plus. Paid Plus is resolved by resolvePlan in ./plan, which also checks the billing store.
  */
-export const PLAN_IMAGE_LIMITS = { free: ENTITLEMENTS.free.maxImages, plus: ENTITLEMENTS.plus.maxImages }
+const PLAN_IMAGE_LIMITS = { free: ENTITLEMENTS.free.maxImages, plus: ENTITLEMENTS.plus.maxImages }
 export type Plan = keyof typeof PLAN_IMAGE_LIMITS
 export const planFor = (did: string): Plan => (isPlusDid(did, process.env.PLUS_DIDS) ? 'plus' : 'free')
 
@@ -99,7 +99,7 @@ export function sniffImageMime(bytes: Uint8Array): ImageMime | null {
   return null
 }
 
-export const MIN_IMAGE_PX = 80
+const MIN_IMAGE_PX = 80
 
 /** Read width and height from the PNG IHDR or the first JPEG SOF marker, with no decoder. */
 export function readImageSize(bytes: Uint8Array): { width: number; height: number } | null {
@@ -126,7 +126,7 @@ export function readImageSize(bytes: Uint8Array): { width: number; height: numbe
   return null
 }
 
-export const TOO_SMALL_MESSAGE = `The image is smaller than ${MIN_IMAGE_PX} by ${MIN_IMAGE_PX} pixels. Choose a larger image.`
+const TOO_SMALL_MESSAGE = `The image is smaller than ${MIN_IMAGE_PX} by ${MIN_IMAGE_PX} pixels. Choose a larger image.`
 
 /** Checks the type, the byte cap, and the 80 pixel minimum. A long edge above MAX_LONG_EDGE is not an error: the server downscales it (lib/server-resize.ts). */
 export function validateImageBytes(bytes: Uint8Array): Check<{ mime: ImageMime; size: number; width: number; height: number }> {
@@ -211,7 +211,7 @@ export function validateNewImage(input: NewImageInput): Check<NewImageFields> {
 
 // ---------- profile ----------
 
-export { MAX_INTERESTS, MAX_INTEREST_CHARS, INTERESTS_BOX_MAX_LENGTH, type ProfileField, type ProfileErrors }
+export { MAX_INTERESTS, INTERESTS_BOX_MAX_LENGTH, type ProfileErrors }
 
 export type ProfileInput = {
   jobTitle: string
@@ -386,7 +386,7 @@ function checkRows(input: ProfileInput, out: ProfileFields, errors: ProfileError
       const label = r.label.trim()
       if (graphemeCount(label) > MAX_SOCIAL_LABEL_GRAPHEMES) errors[`socialLinks.${i}.label`] = `Link ${n}: the label can be at most ${MAX_SOCIAL_LABEL_GRAPHEMES} characters.`
       const raw = r.url.trim()
-      let u: URL | null = null
+      let u: URL | null
       try {
         u = raw.length <= MAX_SOCIAL_URL_LENGTH ? new URL(raw) : null
       } catch {

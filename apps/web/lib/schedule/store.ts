@@ -3,7 +3,7 @@ import { emptyHolidaySettings, parseHolidaySettings, parseSchedule, type Holiday
 import { singleton } from '../pool'
 
 /** One account's avatar calendar (migration 0044). A missing row means no calendar. */
-export type ScheduleState = 'idle' | 'applied' | 'failed'
+type ScheduleState = 'idle' | 'applied' | 'failed'
 export type ScheduleRow = {
   did: string
   schedule: Schedule
@@ -19,7 +19,7 @@ export type ScheduleRow = {
   lastError: string | null
 }
 
-export type SchedulePatch = Partial<Omit<ScheduleRow, 'did'>>
+type SchedulePatch = Partial<Omit<ScheduleRow, 'did'>>
 
 export interface ScheduleStore {
   get(did: string): Promise<ScheduleRow | null>

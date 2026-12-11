@@ -62,7 +62,7 @@ export const BUCKETS = {
 
 export type BucketName = keyof typeof BUCKETS
 
-export type RateWindow = { count: number; resetAtMs: number }
+type RateWindow = { count: number; resetAtMs: number }
 
 export interface RateStore {
   /** Counts one hit. A window that has ended starts over at 1. */
@@ -122,7 +122,7 @@ export function hashSubject(value: string, secret: string): string {
   return createHash('sha256').update(`${secret}\n${value}`).digest('hex')
 }
 
-export const ORIGIN_AUTH_HEADER = 'x-origin-auth'
+const ORIGIN_AUTH_HEADER = 'x-origin-auth'
 
 const equalSecrets = (a: string, b: string): boolean => safeEqual(Buffer.from(a), Buffer.from(b))
 

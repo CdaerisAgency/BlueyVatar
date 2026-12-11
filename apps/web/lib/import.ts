@@ -14,17 +14,17 @@
  */
 import { isSha256Hex, ratingFromLabels, type Rating } from '@blueyvatar/core'
 import { labelValues, validateImageBytes, type ImageMime } from './records'
-import { MAX_BLOB_BYTES, MAX_BLOB_MB, MAX_BLOB_MESSAGE } from './upload-limits'
+import { MAX_BLOB_BYTES, MAX_BLOB_MB } from './upload-limits'
 import type { Check } from './check'
 
-export const IMPORT_SOURCES = ['bluesky', 'gravatar', 'libravatar'] as const
+const IMPORT_SOURCES = ['bluesky', 'gravatar', 'libravatar'] as const
 export type ImportSource = (typeof IMPORT_SOURCES)[number]
 
-export const IMPORT_TIMEOUT_MS = 8000
+const IMPORT_TIMEOUT_MS = 8000
 const MAX_REDIRECTS = 3
 
 /** Hosts the importer may contact, including redirect targets. HTTPS only. */
-export const ALLOWED_IMPORT_HOSTS: readonly string[] = ['gravatar.com', 'www.gravatar.com', 'secure.gravatar.com', 'seccdn.libravatar.org', 'cdn.libravatar.org']
+const ALLOWED_IMPORT_HOSTS: readonly string[] = ['gravatar.com', 'www.gravatar.com', 'secure.gravatar.com', 'seccdn.libravatar.org', 'cdn.libravatar.org']
 
 export function isAllowedImportUrl(raw: string): boolean {
   let u: URL

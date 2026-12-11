@@ -76,7 +76,7 @@ const SCENARIOS = {
   'profile': { desc: '/profile/{handle} JSON, resolver cache warm', build: () => ({ path: `/profile/${pick(warmHandles)}` }), warm: () => warmHandles.map((h) => `/profile/${h}`) },
 }
 
-function fire(path, extra, signal) {
+function fire(path, extra) {
   return new Promise((resolve) => {
     const headers = { ...extra }
     if (spoofIp) headers['cf-connecting-ip'] = ip()

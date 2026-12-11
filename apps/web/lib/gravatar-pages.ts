@@ -1,5 +1,5 @@
 /** Shared content for /gravatar-alternative and /migrate-from-gravatar (issue #181). Facts about Gravatar cite Gravatar's own documentation only. */
-import { DEFAULT_SETTINGS, type SiteSettings } from '@blueyvatar/core/settings'
+import type { SiteSettings } from '@blueyvatar/core/settings'
 import { avatarUrl, fromGravatarUrl, DEFAULT_BASE_URL } from '@blueyvatar/avatar'
 
 /** Gravatar documentation pages cited on the site. */
@@ -9,7 +9,7 @@ export const GRAVATAR_DOCS = {
 } as const
 
 /** A made-up hash for examples. It is 64 hex characters. */
-export const EXAMPLE_HASH = '0000000000000000000000000000000000000000000000000000000000000000'
+const EXAMPLE_HASH = '0000000000000000000000000000000000000000000000000000000000000000'
 export const EXAMPLE_GRAVATAR_URL = `https://gravatar.com/avatar/${EXAMPLE_HASH}?s=200&r=pg&d=identicon`
 
 /** The same image URL on blueyvatar, converted by the shared helper. */

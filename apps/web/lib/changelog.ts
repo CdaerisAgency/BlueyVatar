@@ -4,10 +4,10 @@ import { join } from 'node:path'
 import { absoluteUrl } from './site'
 import { escapeMarkup } from './escape'
 
-export const CHANGELOG_GROUPS = ['Added', 'Changed', 'Fixed'] as const
-export type ChangelogGroupName = (typeof CHANGELOG_GROUPS)[number]
+const CHANGELOG_GROUPS = ['Added', 'Changed', 'Fixed'] as const
+type ChangelogGroupName = (typeof CHANGELOG_GROUPS)[number]
 
-export interface ChangelogGroup {
+interface ChangelogGroup {
   name: ChangelogGroupName
   items: string[]
 }

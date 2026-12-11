@@ -48,6 +48,8 @@ class listener implements EventSubscriberInterface
 			? (string) $this->config['cdaeris_blueyvatar_base_url']
 			: url_builder::DEFAULT_BASE_URL;
 		$style = isset($this->config['cdaeris_blueyvatar_default']) ? (string) $this->config['cdaeris_blueyvatar_default'] : url_builder::DEFAULT_STYLE;
+		$rating = isset($this->config['cdaeris_blueyvatar_rating']) ? (string) $this->config['cdaeris_blueyvatar_rating'] : url_builder::DEFAULT_RATING;
+		$force_default = !empty($this->config['cdaeris_blueyvatar_force_default']);
 
 		$width = isset($row['avatar_width']) ? (int) $row['avatar_width'] : 0;
 		$height = isset($row['avatar_height']) ? (int) $row['avatar_height'] : 0;
@@ -57,6 +59,8 @@ class listener implements EventSubscriberInterface
 			$event['url'] = url_builder::avatar_url($base_url, url_builder::email_hash($email), [
 				'size' => max($width, $height),
 				'style' => $style,
+				'rating' => $rating,
+				'force_default' => $force_default,
 			]);
 		}
 		catch (\InvalidArgumentException $e)

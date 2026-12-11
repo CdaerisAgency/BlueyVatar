@@ -31,6 +31,7 @@ export function ShareSection({ handle, qrUrl, svg, target, platforms }: { handle
         <Button type="submit">Update</Button>
       </form>
       <p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={svgHref} alt={`QR code for ${qrUrl}`} width={256} height={256} className="h-auto max-w-full" />
       </p>
       <p>

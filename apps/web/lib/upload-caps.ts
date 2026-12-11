@@ -1,7 +1,7 @@
 import { MAX_BLOB_BYTES, MAX_BLOB_MESSAGE } from './upload-limits'
 
 /** Files accepted in one upload request. The client sends one; anything more is refused. */
-export const MAX_FILES_PER_UPLOAD = 1
+const MAX_FILES_PER_UPLOAD = 1
 
 /**
  * Server-side upload caps, applied whatever the client resized: exactly one non-empty file field, and no more than

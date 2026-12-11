@@ -1,4 +1,3 @@
-import type { PaidPlan } from '@blueyvatar/core'
 import { PRICING, formatPrice } from '../pricing'
 
 /** The fields of a subscription row that the Billing page shows. */

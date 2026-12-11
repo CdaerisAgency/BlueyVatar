@@ -2,7 +2,7 @@ import type pg from 'pg'
 import { singleton } from '../pool'
 
 /** One account's effects state (migration 0041). A missing row means no frame and no out-of-office window. */
-export type AwayState = 'off' | 'scheduled' | 'active' | 'failed'
+type AwayState = 'off' | 'scheduled' | 'active' | 'failed'
 export type EffectsRow = {
   did: string
   frameStyle: string | null
@@ -81,7 +81,7 @@ const fromDb = (r: DbRow): EffectsRow => ({
   awayRetryAt: (r.away_retry_at as Date | null) ?? null,
 })
 
-export function pgEffectsStore(pool: Pick<pg.Pool, 'query'>): EffectsStore {
+function pgEffectsStore(pool: Pick<pg.Pool, 'query'>): EffectsStore {
   const store: EffectsStore = {
     async get(did) {
       const { rows } = await pool.query(SELECT, [did])

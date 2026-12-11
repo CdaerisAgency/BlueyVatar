@@ -60,6 +60,12 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Lint
+        run: pnpm lint
+
+      - name: Knip
+        run: pnpm knip
+
       - name: Apply migrations
         run: pnpm db:migrate
         env:

@@ -15,7 +15,7 @@ import type { BlobRef } from './repo'
 /** What an OAuth session offers here. A test passes a mock home server with the same shape. */
 export type HomeServer = { did: string; fetchHandler(pathname: string, init?: RequestInit): Promise<Response> }
 
-export type PushFailure = 'no_permission' | 'no_profile' | 'conflict' | 'too_large' | 'bad_image' | 'blob_gone' | 'home_server'
+type PushFailure = 'no_permission' | 'no_profile' | 'conflict' | 'too_large' | 'bad_image' | 'blob_gone' | 'home_server'
 /** Failures a home-server request can produce. `too_large` and `bad_image` come from preparing the image and carry their own message. */
 export type RequestFailure = Exclude<PushFailure, 'too_large' | 'bad_image'>
 export type PushResult =
