@@ -4,13 +4,14 @@ import type { Ctx } from '../context.js'
 import { fail, type AppEnv } from '../http.js'
 
 export function mountUsage(app: Hono<AppEnv>, ctx: Ctx): void {
-  const { deps, entitle } = ctx
+  const { deps, entitleOrFail } = ctx
 
   // Usage API (spec sections 10.3 and 11.1). Secret keys only. The call hits the rate limit like any
   // keyed request but writes no meter and sends no x-usage-cost.
   app.get('/usage', async (c) => {
-    const e = await entitle(c, false)
-    if (!e.ok) return fail(c, e.status, e.code, e.message)
+    const entitled = await entitleOrFail(c, false)
+    if (!entitled.ok) return entitled.res
+    const e = entitled.e
     c.header('cache-control', 'private, no-store')
     if (!e.licenseId || c.req.header('x-api-key') === undefined) {
       return fail(c, 401, 'invalid_key', 'Send a server key in the x-api-key header')

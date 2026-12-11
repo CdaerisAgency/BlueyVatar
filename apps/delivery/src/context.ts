@@ -1,15 +1,15 @@
 import { headerImagePath } from '@blueyvatar/core/profile-header'
-import { createLogger, restrictedScope, imagePath, Metrics, type ImageFormat, type Logger, type parseIdentifier } from '@blueyvatar/core'
+import { createLogger, restrictedScope, imagePath, Metrics, type ImageFormat, type Identifier, type Logger } from '@blueyvatar/core'
 import type { Context } from 'hono'
 import type { AppDeps } from './app.js'
 import { checkEntitlement, rateKeyForIp, type EntitlementResult } from './entitlement.js'
-import { fail, isCrossOriginRequest, originHost, rateHeaders } from './http.js'
+import { fail, isCrossOriginRequest, originHost, rateHeaders, type FailResponse } from './http.js'
 import { hostAllowed } from './licenses.js'
 import type { Identity } from './resolver.js'
 import type { Visibility } from './store.js'
 
 export type Ok = Extract<EntitlementResult, { ok: true }>
-export type ParsedId = NonNullable<ReturnType<typeof parseIdentifier>>
+export type ParsedId = Identifier
 
 export const DEFAULT_PROFILE_BASE_URL = 'https://blueyvatar.com'
 
@@ -26,6 +26,7 @@ export interface Ctx {
   profileBase: string
   clientIp: (c: Context) => string
   entitle: (c: Context, metered?: boolean) => Promise<EntitlementResult>
+  entitleOrFail: (c: Context, metered?: boolean) => Promise<Entitled>
   isCrossOrigin: (c: Context) => boolean
   /** The visibility rules when this caller may fetch the avatar (spec section 10.2), else null. */
   visibilityAllows: (c: Context, did: string, e: Ok) => Promise<Visibility | null>
@@ -67,6 +68,13 @@ export function createCtx(deps: AppDeps): Ctx {
     return e
   }
 
+  /** entitle() for routes that answer a failed check as is; the failure response is in `res`. */
+  async function entitleOrFail(c: Context, metered = true): Promise<Entitled> {
+    const e = await entitle(c, metered)
+    if (!e.ok) return { ok: false, res: fail(c, e.status, e.code, e.message) }
+    return { ok: true, e }
+  }
+
   function isCrossOrigin(c: Context): boolean {
     return isCrossOriginRequest(c.req.header('origin'), [new URL(c.req.url).host, profileHost])
   }
@@ -102,12 +110,14 @@ export function createCtx(deps: AppDeps): Ctx {
     return deps.resolver.resolveIdentity(id)
   }
 
-  return { deps, logger, metrics, profileBase, clientIp, entitle, isCrossOrigin, visibilityAllows, signedPath, findIdentity }
+  return { deps, logger, metrics, profileBase, clientIp, entitle, entitleOrFail, isCrossOrigin, visibilityAllows, signedPath, findIdentity }
 }
+
+export type Entitled = { ok: true; e: Ok } | { ok: false; res: FailResponse }
 
 export type GateResult<I extends Identity = Identity> =
   | { ok: true; identity: I; vis: Visibility }
-  | { ok: false; res: ReturnType<typeof fail> }
+  | { ok: false; res: FailResponse }
 
 /**
  * The checks every profile-shaped route runs after resolving an identity: it exists (and has a
@@ -143,4 +153,11 @@ export async function gateProfile(
     return id.kind === 'hash' ? miss : { ok: false, res: fail(c, 403, 'access_denied', 'Profile not available to this caller') }
   }
   return { ok: true, identity: identity as HandledIdentity, vis }
+}
+
+/** Resolves the identity, meters the origin resolution, then runs the profile gate. /go and /qr use it. */
+export async function resolveGated(c: Context, ctx: Ctx, id: ParsedId, e: Ok, opts: { visibility?: boolean } = {}): Promise<GateResult<HandledIdentity>> {
+  const identity = await ctx.findIdentity(id)
+  if (e.licenseId) await ctx.deps.usage.add(e.licenseId, 'origin_resolution')
+  return gateProfile(c, ctx, id, e, identity, { requireHandle: true, visibility: opts.visibility })
 }

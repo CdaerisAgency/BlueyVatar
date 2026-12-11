@@ -1,4 +1,4 @@
-import { DAILY_METERS } from '@blueyvatar/core'
+import { DAILY_METERS, periodStartOf } from '@blueyvatar/core'
 
 /** Meters from spec section 12. */
 export type Meter = 'origin_resolution' | 'transform' | 'profile_json'
@@ -23,11 +23,6 @@ export interface UsageMeter {
   addProfileCall(did: string, n?: number): Promise<void>
 }
 
-/** First day of the UTC month containing `now`, as YYYY-MM-DD. */
-export function periodStart(now: Date = new Date()): string {
-  return `${now.toISOString().slice(0, 7)}-01`
-}
-
 export class MemoryUsageMeter implements UsageMeter {
   counts = new Map<string, number>()
   service = new Map<string, number>()
@@ -42,7 +37,7 @@ export class MemoryUsageMeter implements UsageMeter {
     const total = (this.counts.get(k) ?? 0) + n
     this.counts.set(k, total)
     const t = this.now()
-    const pk = `${licenseId}|${periodStart(t)}|${meter}`
+    const pk = `${licenseId}|${periodStartOf(t)}|${meter}`
     this.byPeriod.set(pk, (this.byPeriod.get(pk) ?? 0) + n)
     if ((DAILY_METERS as readonly string[]).includes(meter)) {
       const dk = `${licenseId}|${t.toISOString().slice(0, 10)}|${meter}`

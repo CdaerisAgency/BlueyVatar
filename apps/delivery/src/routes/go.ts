@@ -1,23 +1,22 @@
 import type { Hono } from 'hono'
 import { parseIdentifier } from '@blueyvatar/core'
 import { parseHiddenSections } from '@blueyvatar/core/profile-sections'
-import { gateProfile, type Ctx } from '../context.js'
+import { resolveGated, type Ctx } from '../context.js'
 import { fail, type AppEnv } from '../http.js'
 
 export function mountGo(app: Hono<AppEnv>, ctx: Ctx): void {
-  const { deps, logger, profileBase, entitle } = ctx
+  const { deps, logger, profileBase, entitleOrFail } = ctx
 
   // Public redirect from a QR code to one of the user's verified platforms, or to the profile page
   // when that platform is missing, hidden, or not an https link (spec section 8). Hidden profiles
   // and unknown handles look the same to the caller.
   app.get('/go/:handle/:platform', async (c) => {
-    const e = await entitle(c)
-    if (!e.ok) return fail(c, e.status, e.code, e.message)
+    const entitled = await entitleOrFail(c)
+    if (!entitled.ok) return entitled.res
+    const e = entitled.e
     const id = parseIdentifier(c.req.param('handle'))
     if (!id || id.kind !== 'handle') return fail(c, 404, 'not_found', 'No profile')
-    const identity0 = await deps.resolver.resolveIdentity(id)
-    if (e.licenseId) await deps.usage.add(e.licenseId, 'origin_resolution')
-    const gate = await gateProfile(c, ctx, id, e, identity0, { requireHandle: true, visibility: false })
+    const gate = await resolveGated(c, ctx, id, e, { visibility: false })
     if (!gate.ok) return gate.res
     const identity = gate.identity
 

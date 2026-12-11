@@ -5,17 +5,14 @@ import { fail, overloaded, type AppEnv } from '../http.js'
 import { cleanInitials, defaultSvg } from '../defaults.js'
 import { ResizeBusyError } from '../resize.js'
 
-const IMG_FILE = /^(\d{1,4})(?:-q(\d{1,3}))?\.(png|jpeg|webp)$/
+export const IMG_FILE = /^(\d{1,4})(?:-q(\d{1,3}))?\.(png|jpeg|webp)$/
 const MAX_SEED_LENGTH = 200
 
-export const DEFAULT_IMG_FILE = IMG_FILE
-
-/** Renders a default style to an image response. Shared by /default/:style/:file and /default/over-limit/:file. */
-export async function respondDefaultImage(c: Context, deps: Ctx['deps'], style: DefaultStyle, seed: string, initials: string, size: number, format: 'png' | 'jpeg' | 'webp', robohashSet: RobohashSet = 'set1') {
-  const svg = defaultSvg(style, seed, initials, robohashSet)
+/** Resizes the input and answers it as a public image cached for a day. Shared by /default/:style/:file and /default/over-limit/:file. */
+export async function respondResized(c: Context, deps: Ctx['deps'], input: Uint8Array, size: number, format: 'png' | 'jpeg' | 'webp') {
   let bytes: Uint8Array
   try {
-    bytes = await deps.resize({ input: new TextEncoder().encode(svg), size, format, quality: 85 })
+    bytes = await deps.resize({ input, size, format, quality: 85 })
   } catch (err) {
     if (err instanceof ResizeBusyError) return overloaded(c, err)
     throw err
@@ -24,6 +21,12 @@ export async function respondDefaultImage(c: Context, deps: Ctx['deps'], style: 
     'content-type': `image/${format}`,
     'cache-control': 'public, max-age=86400',
   })
+}
+
+/** Renders a default style to an image response. Shared by /default/:style/:file and /default/over-limit/:file. */
+export async function respondDefaultImage(c: Context, deps: Ctx['deps'], style: DefaultStyle, seed: string, initials: string, size: number, format: 'png' | 'jpeg' | 'webp', robohashSet: RobohashSet = 'set1') {
+  const svg = defaultSvg(style, seed, initials, robohashSet)
+  return respondResized(c, deps, new TextEncoder().encode(svg), size, format)
 }
 
 export function mountDefault(app: Hono<AppEnv>, ctx: Ctx): void {

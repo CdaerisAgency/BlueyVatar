@@ -7,8 +7,7 @@ import { secretsEqual } from '../origin.js'
 import { BlobError } from '../blob.js'
 import { ResizeBusyError } from '../resize.js'
 import { BSKY_PROFILE_COLLECTION, labelBlocksBlob, selfLabelHidesAccount } from '../label-block.js'
-
-const IMG_FILE = /^(\d{1,4})(?:-q(\d{1,3}))?\.(png|jpeg|webp)$/
+import { IMG_FILE } from './default.js'
 
 export function mountImg(app: Hono<AppEnv>, ctx: Ctx): void {
   const { deps, logger, metrics } = ctx

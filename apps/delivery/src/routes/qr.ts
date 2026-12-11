@@ -3,7 +3,7 @@ import {
   QR_CENTER_OPTIONS, QR_STYLES, QrOptionError, type QrStyle, qrLayout, qrSvgForLayout, type CenterImage, type QrCenter, type QrLayout, CANONICAL_QUALITY, ParamError, parseAvatarParams, parseIdentifier, pickCandidate, qrSvg, type AvatarParams,
 } from '@blueyvatar/core'
 import type { Hono } from 'hono'
-import { gateProfile, type Ctx } from '../context.js'
+import { resolveGated, type Ctx } from '../context.js'
 import type { ErrorCode } from '../errors.js'
 import { fail, overloaded, type AppEnv } from '../http.js'
 import { defaultSvg } from '../defaults.js'
@@ -31,7 +31,7 @@ function dataUri(bytes: Uint8Array, mime: 'image/png' | 'image/jpeg'): string {
 const isPng = (b: Uint8Array) => b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47
 
 export function mountQr(app: Hono<AppEnv>, ctx: Ctx): void {
-  const { deps, logger, profileBase, entitle, findIdentity } = ctx
+  const { deps, logger, profileBase, entitleOrFail } = ctx
 
   async function logoImage(): Promise<CenterImage | null> {
     const bytes = deps.qrLogo ?? (await readLogoFile())
@@ -69,8 +69,9 @@ export function mountQr(app: Hono<AppEnv>, ctx: Ctx): void {
   // caller's rate window, so it is private to the browser, like the redirects.
   // Options: s (size), center=none|logo|avatar, quiet (quiet zone in modules), style=square|dots (or Gravatar version=1|3), to (a verified platform).
   app.get('/qr/:file', async (c) => {
-    const e = await entitle(c)
-    if (!e.ok) return fail(c, e.status, e.code, e.message)
+    const entitled = await entitleOrFail(c)
+    if (!entitled.ok) return entitled.res
+    const e = entitled.e
     const file = c.req.param('file')
     const dot = file.lastIndexOf('.')
     const ext = dot > 0 ? file.slice(dot + 1).toLowerCase() : ''
@@ -103,10 +104,8 @@ export function mountQr(app: Hono<AppEnv>, ctx: Ctx): void {
     if (styleRaw !== undefined && versionStyle !== undefined && styleRaw !== versionStyle) return fail(c, 400, 'invalid_qr_option', 'style and version disagree; send only one')
     const style = (styleRaw ?? versionStyle ?? 'square') as QrStyle
 
-    const identity0 = await findIdentity(id)
-    if (e.licenseId) await deps.usage.add(e.licenseId, 'origin_resolution')
     // The profile page lives at /p/{handle}, so an identity without a handle has no QR target.
-    const gate = await gateProfile(c, ctx, id, e, identity0, { requireHandle: true })
+    const gate = await resolveGated(c, ctx, id, e)
     if (!gate.ok) return gate.res
     const identity = gate.identity
 

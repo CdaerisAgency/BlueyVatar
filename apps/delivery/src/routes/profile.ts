@@ -16,7 +16,7 @@ const EXPORT_SUFFIX = new RegExp(`\\.(${EXPORT_FORMATS.join('|')})$`, 'i')
 const isExportFormat = (v: string): v is ExportFormat => (EXPORT_FORMATS as readonly string[]).includes(v)
 
 export function mountProfile(app: Hono<AppEnv>, ctx: Ctx): void {
-  const { deps, logger, metrics, profileBase, entitle, isCrossOrigin, signedPath, findIdentity } = ctx
+  const { deps, logger, metrics, profileBase, entitleOrFail, isCrossOrigin, signedPath, findIdentity } = ctx
 
   // Hovercards on other sites read profile JSON from the browser. No cookies are
   // used, so any origin may read it; publishable keys still enforce their domains.
@@ -27,8 +27,9 @@ export function mountProfile(app: Hono<AppEnv>, ctx: Ctx): void {
   }))
 
   app.get('/profile/:id', async (c) => {
-    const e = await entitle(c)
-    if (!e.ok) return fail(c, e.status, e.code, e.message)
+    const entitled = await entitleOrFail(c)
+    if (!entitled.ok) return entitled.res
+    const e = entitled.e
     // Cross-origin browser callers are hovercards embedded on other sites; which plans may do this is an admin setting.
     // Same-origin pages and server-to-server calls without an Origin header are not gated.
     const settings = deps.settings.current()

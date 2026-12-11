@@ -1,7 +1,6 @@
-import { entitlementsFor, type Tier } from '@blueyvatar/core'
+import { entitlementsFor, periodStartOf, type Tier } from '@blueyvatar/core'
 import { DEFAULT_SETTINGS, type SiteSettings } from '@blueyvatar/core/settings'
 import { usageNotice, type Notifier } from '@blueyvatar/core/verification'
-import { periodStart } from './usage.js'
 import { errors, log } from './obs.js'
 
 /** Percent of included volume that triggers an alert (spec section 12). */
@@ -94,7 +93,7 @@ export class UsageAlerts {
   /** Call after an origin resolution raised a license's counter to `used`. Never throws. */
   async check(licenseId: string, tier: Tier, used: number, settings: SiteSettings = DEFAULT_SETTINGS): Promise<void> {
     const included = entitlementsFor(tier, settings).keyedMonthly
-    const period = periodStart(this.now())
+    const period = periodStartOf(this.now())
     try {
       const seen = this.claimed.get(licenseId)
       const floor = seen?.period === period ? seen.threshold : 0
