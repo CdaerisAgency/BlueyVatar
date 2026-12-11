@@ -8,7 +8,7 @@ import { useViewer } from './useViewer'
 export default function HeroCta({ children }: { children: string }) {
   const v = useViewer()
   return (
-    <ButtonLink href={heroTarget(v.signedIn)} variant="primary" size="lg">
+    <ButtonLink href={heroTarget(v?.signedIn ?? false)} variant="primary" size="lg">
       {children}
     </ButtonLink>
   )

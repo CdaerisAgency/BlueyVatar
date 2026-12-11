@@ -12,7 +12,7 @@ import { useViewer } from './useViewer'
 export default function PricingButton({ tier, highlighted, children }: { tier: string; highlighted: boolean; children: string }) {
   const v = useViewer()
   const variant = highlighted ? 'primary' : 'secondary'
-  const href = pricingTarget(tier, v.signedIn)
+  const href = pricingTarget(tier, v?.signedIn ?? false)
   if (href) return <ButtonLink href={href} variant={variant} className="mt-auto">{children}</ButtonLink>
   return (
     <form action={startCheckout} className="mt-auto flex">
