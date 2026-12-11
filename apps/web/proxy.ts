@@ -9,6 +9,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getDomainStore } from './lib/domain-store'
 import { TtlCache } from './lib/host-cache'
 import { reportError } from './lib/obs'
+import { NOINDEX_HEADER, siteNoindex } from './lib/site'
 
 const HIT_TTL_MS = 60_000
 const MISS_TTL_MS = 15_000
@@ -36,11 +37,15 @@ async function profileFor(host: string): Promise<string | null> {
   return id
 }
 
-/** Every response, pages and API routes alike, carries x-request-id; the same id reaches route handlers on the request. */
+/**
+ * Every response, pages and API routes alike, carries x-request-id; the same id reaches route handlers on the request.
+ * With SITE_NOINDEX=true (staging) every response also carries X-Robots-Tag: noindex, prerendered pages included (issue #419).
+ */
 export async function proxy(req: NextRequest) {
   const requestId = requestIdFrom(req.headers.get(REQUEST_ID_HEADER))
   const res = await route(req, requestId)
   res.headers.set(REQUEST_ID_HEADER, requestId)
+  if (siteNoindex()) res.headers.set(...NOINDEX_HEADER)
   return res
 }
 

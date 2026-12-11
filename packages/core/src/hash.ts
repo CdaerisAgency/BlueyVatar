@@ -30,6 +30,11 @@ export function emailHash(email: string): string {
 const DID = /^did:(plc|web):[a-zA-Z0-9._:%-]+$/
 const HANDLE = /^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/
 
+/** atproto handle syntax: dot-separated DNS labels, at most 253 characters, last label starting with a letter. */
+export function isHandle(v: string): boolean {
+  return v.length <= 253 && HANDLE.test(v)
+}
+
 export type Identifier =
   | { kind: 'did'; value: string }
   | { kind: 'handle'; value: string }
@@ -40,6 +45,6 @@ export function parseIdentifier(raw: string): Identifier | null {
   if (isSha256Hex(v.toLowerCase())) return { kind: 'hash', value: v.toLowerCase() }
   if (DID.test(v)) return { kind: 'did', value: v }
   const h = v.replace(/^@/, '').toLowerCase()
-  if (h.length <= 253 && HANDLE.test(h)) return { kind: 'handle', value: h }
+  if (isHandle(h)) return { kind: 'handle', value: h }
   return null
 }

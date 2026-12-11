@@ -6,6 +6,8 @@ import { Button } from '../../components/Button'
 import { saveWellnessAction } from './actions'
 import { AdminPage } from './AdminBits'
 
+export const metadata = { title: 'Moderation' }
+
 const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : 'none yet')
 
 export default async function AdminHome({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {

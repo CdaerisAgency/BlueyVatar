@@ -208,7 +208,7 @@ Every command below that touches staging needs the owner's approval for that act
    ```sh
    DATABASE_URL=<staging direct url> node src/bench-rate.mjs --concurrency 1,10,50 --ops 20000 --i-know
    ```
-6. **Turn the flag off and clean up.** Redeploy staging without `--env` (the plain staging deploy command in docs/deploy/staging-v1.md), check that the step 3 request now prints `404`, then remove the synthetic rows:
+6. **Turn the flag off and clean up.** Redeploy staging without `--env` (the plain staging deploy command in docs/deploy/staging-v2.md), check that the step 3 request now prints `404`, then remove the synthetic rows:
    ```sh
    fly deploy --config fly/delivery.toml --app blueyvatar-delivery-staging --dockerfile Dockerfile --remote-only
    DATABASE_URL=<staging direct url> node src/seed.mjs --clean --i-know
