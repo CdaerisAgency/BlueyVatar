@@ -9,4 +9,3 @@ node_modules
 .claude
 .github
 integrations
-apps/indexer/live-stack

@@ -75,7 +75,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 async function startPds(): Promise<{ proc: ChildProcess; info: { plcUrl: string; pdsUrl: string; did: string; handle: string; password: string } }> {
   if (!existsSync(join(liveStackDir, 'node_modules', '@atproto', 'dev-env'))) {
-    throw new Error(`The local PDS is not installed. Run: npm ci --prefix apps/indexer/live-stack (or use pnpm tap:live:local, which does it for you).`)
+    throw new Error(`The local PDS is not installed. Run: pnpm install`)
   }
   const proc = spawn(process.execPath, ['start.mjs'], { cwd: liveStackDir, stdio: ['pipe', 'pipe', 'pipe'] })
   let out = ''

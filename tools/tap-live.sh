@@ -13,7 +13,6 @@ if [ "${1:-}" = "--local" ]; then
     exit 2
   fi
   export LIVE_TAP_TEST=1
-  npm ci --prefix apps/indexer/live-stack
 fi
 pnpm --filter @blueyvatar/core build
 exec pnpm --filter @blueyvatar/indexer test:tap-live

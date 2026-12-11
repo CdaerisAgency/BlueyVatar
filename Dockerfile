@@ -11,6 +11,7 @@ COPY packages/core/package.json packages/core/
 COPY packages/hovercards/package.json packages/hovercards/
 COPY apps/delivery/package.json apps/delivery/
 COPY apps/indexer/package.json apps/indexer/
+COPY apps/indexer/live-stack/package.json apps/indexer/live-stack/
 COPY apps/web/package.json apps/web/
 COPY tools/lexicon/package.json tools/lexicon/
 COPY tools/loadtest/package.json tools/loadtest/

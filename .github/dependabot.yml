@@ -19,10 +19,6 @@ updates:
     schedule:
       interval: "weekly"
   - package-ecosystem: "npm"
-    directory: "/apps/indexer/live-stack"
-    schedule:
-      interval: "weekly"
-  - package-ecosystem: "npm"
     directory: "/integrations/nodebb"
     schedule:
       interval: "weekly"
