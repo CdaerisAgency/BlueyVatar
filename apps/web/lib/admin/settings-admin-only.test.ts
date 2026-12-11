@@ -11,7 +11,7 @@ const query = vi.hoisted(() => vi.fn())
 vi.mock('./guard', () => ({ requireAdmin: vi.fn(async () => { throw new Error('NEXT_NOT_FOUND') }) }))
 vi.mock('./site-settings', async (orig) => ({ ...(await orig<typeof import('./site-settings')>()), ...store }))
 vi.mock('../rate-guard', () => ({ limited }))
-vi.mock('../store', () => ({ getPool: () => ({ query }) }))
+vi.mock('../pool', async (orig) => ({ ...(await orig<typeof import('../pool')>()), getPool: () => ({ query }) }))
 vi.mock('next/navigation', () => ({ redirect: (u: string) => { throw new Error(`NEXT_REDIRECT ${u}`) }, notFound: () => { throw new Error('NEXT_NOT_FOUND') } }))
 
 describe('settings page is admin-only', () => {

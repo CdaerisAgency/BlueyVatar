@@ -1,7 +1,8 @@
 import { PageMain } from '../../components/Page'
 import { INTEGRATIONS_GUIDES_LEAD, INTEGRATIONS_GUIDES_LINK } from '../../lib/copy/public'
 import { pageMetadata } from '../../lib/site'
-import { ATPROTO_APP_LIST, PROOF_METHODS, signInEntries } from '../../lib/integrations'
+import { PROOF_METHODS, signInEntries } from '../../lib/integrations'
+import { ATPROTO_APPS } from '@blueyvatar/core'
 import PushSection from './PushSection'
 
 export const metadata = pageMetadata(
@@ -34,7 +35,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
         shows it as linked. You do not sign in again or verify anything, because signing in to BlueyVatar already proved the account.
       </p>
       <ul aria-label="atproto apps">
-        {ATPROTO_APP_LIST.map((a) => (
+        {ATPROTO_APPS.map((a) => (
           <li key={a.id}>
             <strong>
               <a href={a.url} rel="noopener">{a.name}</a>

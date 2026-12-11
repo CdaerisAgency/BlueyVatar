@@ -103,8 +103,6 @@ export function cleanLabel(input: string): string | null {
   return v === '' ? null : v
 }
 
-export { historyPeriods, includedVolume, periodStartOf, type Included } from '@blueyvatar/core'
-
 export type AlertState = 'ok' | 'warn80' | 'over100' | 'n/a'
 
 /** Alert thresholds are monthly (spec section 12), so only monthly-included tiers have one. */
