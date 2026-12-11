@@ -55,4 +55,5 @@ export const DELETE_STEPS: DeleteStep[] = [
   { table: 'claims', column: 'did' },
   { table: 'attestations', column: 'claim_did' },
   { table: 'upload_scan_events', column: 'did' },
+  { table: 'sitemap_label_checks', column: 'did' },
 ]

@@ -37,6 +37,8 @@ export interface Ctx {
   entitle: (c: Context, metered?: boolean) => Promise<EntitlementResult>
   entitleOrFail: (c: Context, metered?: boolean) => Promise<Entitled>
   isCrossOrigin: (c: Context) => boolean
+  /** The visibility rules for this caller and a visibility record already read, else null (spec section 10.2). */
+  visibilityRules: (c: Context, v: Visibility, e: Ok) => Visibility | null
   /** The visibility rules when this caller may fetch the avatar (spec section 10.2), else null. */
   visibilityAllows: (c: Context, did: string, e: Ok) => Promise<Visibility | null>
   signedPath: (c: Context, e: Ok, v: Visibility, did: string, cid: string, size: number, format: ImageFormat, quality?: number, header?: boolean) => string
@@ -90,14 +92,17 @@ export function createCtx(deps: AppDeps): Ctx {
     return isCrossOriginRequest(c.req.header('origin'), [new URL(c.req.url).host, profileHost])
   }
 
-  async function visibilityAllows(c: Context, did: string, e: Ok): Promise<Visibility | null> {
-    const v = await deps.index.visibility(did)
+  function visibilityRules(c: Context, v: Visibility, e: Ok): Visibility | null {
     if (v.keyedOnly && !e.licenseId) return null
     if (v.domainAllowlist.length > 0) {
       const host = originHost(c)
       if (!host || !hostAllowed(host, v.domainAllowlist)) return null
     }
     return v
+  }
+
+  async function visibilityAllows(c: Context, did: string, e: Ok): Promise<Visibility | null> {
+    return visibilityRules(c, await deps.index.visibility(did), e)
   }
 
   // Signed /img path for this caller (issues #68 and #72). Public avatars get an empty scope, so
@@ -121,7 +126,7 @@ export function createCtx(deps: AppDeps): Ctx {
     return deps.resolver.resolveIdentity(id)
   }
 
-  return { deps, logger, metrics, profileBase, clientIp, entitle, entitleOrFail, isCrossOrigin, visibilityAllows, signedPath, findIdentity }
+  return { deps, logger, metrics, profileBase, clientIp, entitle, entitleOrFail, isCrossOrigin, visibilityRules, visibilityAllows, signedPath, findIdentity }
 }
 
 type Entitled = { ok: true; e: Ok } | { ok: false; res: FailResponse }
@@ -160,7 +165,7 @@ export async function gateProfile(
   if (!identity || (opts.requireHandle && !identity.handle) || !(await deps.index.isRepoActive(identity.did))) return miss
   const vis = await deps.index.visibility(identity.did)
   if (vis.hiddenProfile) return miss
-  if (opts.visibility !== false && !(await ctx.visibilityAllows(c, identity.did, e))) {
+  if (opts.visibility !== false && !ctx.visibilityRules(c, vis, e)) {
     return id.kind === 'hash' ? miss : { ok: false, res: fail(c, 403, 'access_denied', 'Profile not available to this caller') }
   }
   return { ok: true, identity: identity as HandledIdentity, vis }
