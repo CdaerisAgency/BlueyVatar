@@ -11,7 +11,7 @@ import type { Purge } from '../cache-purge'
 export async function decideAppeal(
   pool: pg.Pool, purge: Purge, actor: string, appealId: number, outcome: 'upheld' | 'overturned', note: string, meta: AuditMeta = {}, afterDecision?: (c: pg.PoolClient) => Promise<void>,
 ): Promise<Result<{ did: string; appealId: number; outcome: 'upheld' | 'overturned' }>> {
-  const done = await inTx(pool, async (c, abort) => {
+  const done = await inTx<{ error: string } | { did: string; cids: string[] }>(pool, async (c, abort) => {
     const { rows } = await c.query<{ did: string; action: string; actor: string; target_cid: string | null; action_id: string; detail: unknown }>(
       `SELECT p.did, p.action_id, a.action, a.actor, a.target_cid, a.detail FROM appeals p JOIN admin_actions a ON a.id = p.action_id
         WHERE p.id = $1 AND p.status = 'open' FOR UPDATE OF p`,
@@ -53,7 +53,7 @@ export async function decideAppeal(
     await afterDecision?.(c)
     return { did: ap.did, cids }
   })
-  if ('error' in done) return { ok: false, error: done.error! }
+  if ('error' in done) return { ok: false, error: done.error }
   return { ok: true, purged: done.cids.length === 0 || (await purge(done.did, done.cids)), did: done.did, appealId, outcome }
 }
 
