@@ -312,8 +312,10 @@ export class AtprotoResolver implements AvatarResolver {
     return record
   }
 
-  /** The label covers the whole account. A failed read hides everything: serving could reveal a labeled account. */
-  /** A caller that already read the account's Bluesky record this request passes it in, so the PDS is asked once. */
+  /**
+   * The label covers the whole account, so a failed read hides everything: serving could reveal a labeled account.
+   * A caller that already read the account's Bluesky record passes it in, so the PDS is asked once.
+   */
   private async readAccountLabels(identity: Identity, account?: Record<string, unknown> | null): Promise<{ hidden: boolean; record: Record<string, unknown> | null }> {
     if (account !== undefined) return { hidden: selfLabelHidesAccount(account), record: account }
     const bsky = BLUESKY_PROFILE_ADAPTER

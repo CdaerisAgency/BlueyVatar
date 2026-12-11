@@ -157,7 +157,7 @@ export const openApiDocument = {
         tags: ['Images'],
         parameters: [ref('parameters/Did'), ref('parameters/Cid'), ref('parameters/Sig'), ref('parameters/ImgFile')],
         responses: {
-          '200': { description: 'Image bytes. Cache-Control public, max-age=31536000, immutable.', content: { 'image/png': { schema: { type: 'string', format: 'binary' } }, 'image/jpeg': { schema: { type: 'string', format: 'binary' } }, 'image/webp': { schema: { type: 'string', format: 'binary' } } } },
+          '200': { description: 'Image bytes. Cache-Control public, max-age=31536000, immutable. A scoped path (a restricted avatar) answers private, max-age=300 instead.', content: { 'image/png': { schema: { type: 'string', format: 'binary' } }, 'image/jpeg': { schema: { type: 'string', format: 'binary' } }, 'image/webp': { schema: { type: 'string', format: 'binary' } } } },
           '302': { description: 'Redirect to the canonical signed path.', headers: { location: { schema: { type: 'string' } } } },
           '403': errRef('invalid_signature, signature_expired, or access_denied.'),
           '400': errRef('invalid_size (size outside 1 to 2048) or invalid_quality (quality outside 1 to 100).'),
@@ -208,7 +208,7 @@ export const openApiDocument = {
           '200': { description: 'Image bytes. Cache-Control public, max-age=86400.', content: { 'image/png': { schema: { type: 'string', format: 'binary' } }, 'image/jpeg': { schema: { type: 'string', format: 'binary' } }, 'image/webp': { schema: { type: 'string', format: 'binary' } } } },
           '404': errRef('not_found'),
           '302': { description: 'Over the anonymous daily limit: redirects to /default/over-limit/{size}.{format} (Cache-Control private, max-age=300).', headers: { location: { schema: { type: 'string' } } } },
-          '400': errRef('invalid_size (size outside 1 to 2048) or invalid_default (seed longer than 200 characters).'),
+          '400': errRef('invalid_size (size below 1; sizes above 2048 are clamped to 2048) or invalid_default (seed longer than 200 characters).'),
           '503': overloadedRes,
         },
       },
