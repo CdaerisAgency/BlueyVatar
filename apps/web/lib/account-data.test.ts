@@ -236,7 +236,7 @@ describe.skipIf(!url)('account data export and deletion', () => {
 
   it('ignores late Stripe events for a deleted account until a new checkout', async () => {
     const store = postgresBillingStore(pool)
-    const env = { STRIPE_PRICE_PRO: 'price_pro' }
+    const env = { STRIPE_PRICE_PLUS: 'price_pro' }
     const sub = { id: 'sub_a', customer: 'cus_a', status: 'canceled', metadata: { did: A }, items: { data: [{ price: { id: 'price_pro' }, current_period_end: 1 }] } }
     const evt = (type: string, object: unknown) => ({ id: `evt_${type}`, type, created: 1_900_000_000, data: { object } }) as never
     await store.process('late1', 'customer.subscription.updated', async (tx) => {
