@@ -190,6 +190,14 @@ describe.skipIf(!url)('account data export and deletion', () => {
     expect((await pool.query('SELECT deleted_at FROM subscriptions WHERE did = $1', [B])).rows[0].deleted_at).toBeNull()
   })
 
+  it('clears the reporter DID and contact from reports the DID filed and keeps the report', async () => {
+    const reporter = 'did:plc:reporterx'
+    await pool.query("INSERT INTO reports (target_did, source, reason, ip_hash, reporter_did, reporter_contact) VALUES ($1, 'profile', 'spam', 'rx', $2, 'v1:secret')", [B, reporter])
+    await deleteAccountData(pool, reporter)
+    const { rows } = await pool.query("SELECT target_did, status, reporter_did, reporter_contact FROM reports WHERE ip_hash = 'rx'")
+    expect(rows).toEqual([{ target_did: B, status: 'open', reporter_did: null, reporter_contact: null }])
+  })
+
   it('exports the upload scan records for the DID', async () => {
     await pool.query("INSERT INTO upload_scan_events (did, service, outcome, flags) VALUES ($1, 'svc', 'match', '{nudity}')", [A])
     const out = await exportAccountData(pool, A, new Date('2026-11-07T00:00:00Z'), () => 'x@example.com')

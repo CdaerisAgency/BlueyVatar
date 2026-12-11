@@ -137,7 +137,7 @@ export async function deleteAccountData(pool: pg.Pool, did: string, deps: Delete
     const emailLinksHeld = await releaseAllPg(c, did)
     const removed: Record<string, number> = {}
     for (const { table, column } of DELETE_STEPS) removed[table] = (await c.query(`DELETE FROM ${table} WHERE ${column} = $1`, [did])).rowCount ?? 0
-    await c.query('UPDATE reports SET reporter_did = NULL WHERE reporter_did = $1', [did])
+    await c.query('UPDATE reports SET reporter_did = NULL, reporter_contact = NULL WHERE reporter_did = $1', [did])
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`license:${did}`])
     await leaveOrganizations(c, did)
     // Cascades to api_keys, usage_counters, and usage_alerts. Billing rows no longer depend on the license (migration 0022).
