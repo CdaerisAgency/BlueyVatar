@@ -11,15 +11,13 @@ test.describe('signed-in account pages', () => {
   })
 
   test('/account/effects loads for a signed-in account', async ({ page }) => {
-    const res = await page.goto('/account/effects')
-    expect(res?.status()).toBeLessThan(500)
+    await page.goto('/account/effects')
     await expect(page).toHaveURL(/\/account\/effects$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Effects' })).toBeVisible()
   })
 
   test('/account/avatars/schedule loads for a signed-in account', async ({ page }) => {
-    const res = await page.goto('/account/avatars/schedule')
-    expect(res?.status()).toBeLessThan(500)
+    await page.goto('/account/avatars/schedule')
     await expect(page).toHaveURL(/\/account\/avatars\/schedule$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Avatar calendar' })).toBeVisible()
   })

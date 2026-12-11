@@ -1,6 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { testDbUrl, useSchema } from '../testing/pg-schema'
 import { attachSignal, moderationMetrics, slaHours, syncCases } from '@blueyvatar/core/moderation'
 import { appealableActions, submitAppeal } from '../appeals'
 import { allowedActions, performCaseAction, type ActionInput } from './case-actions'
@@ -9,17 +8,14 @@ import { claimCase, nextCase, releaseCase, skipCase } from './review-locks'
 import { getCase, listCases, queueCounts } from './review-queue'
 import { getWellness, logReveal, revealImage, saveWellness } from './wellness'
 
-const url = process.env.TEST_DATABASE_URL
-const schema = `t_review_${process.pid}_${Date.now()}`
-const sql = (f: string) => readFileSync(new URL(`../../../../db/migrations/${f}`, import.meta.url), 'utf8')
 const PUBLIC_URL = 'https://blueyvatar.test'
 const ctx = { publicUrl: PUBLIC_URL, env: {} as Record<string, string | undefined> }
 const A = 'did:plc:reviewera'
 const B = 'did:plc:reviewerb'
 const purge = vi.fn(async () => true)
 
-describe.skipIf(!url)('review portal', () => {
-  let pool: pg.Pool
+describe.skipIf(!testDbUrl)('review portal', () => {
+  const pool = useSchema('review', { migrations: 'all' })
   let n = 0
   const did = () => `did:plc:subject${++n}`
   const cid = () => `bafycid${String(++n).padStart(10, '0')}`
@@ -31,19 +27,6 @@ describe.skipIf(!url)('review portal', () => {
   const image = (d: string, c: string, rating = 'g') => pool.query("INSERT INTO images (did, rkey, cid, mime_type, rating, created_at) VALUES ($1, $2, $3, 'image/png', $4, now())", [d, `r${++n}`, c, rating])
   const report = async (d: string, reason: string, at = T0) =>
     Number((await pool.query("INSERT INTO reports (target_did, source, reason, ip_hash, reporter_contact, created_at) VALUES ($1, 'avatar', $2, 'h', 'secret@x.test', $3) RETURNING id", [d, reason, at])).rows[0].id)
-
-  beforeAll(async () => {
-    const admin = new pg.Client({ connectionString: url })
-    await admin.connect()
-    await admin.query(`CREATE SCHEMA ${schema}`)
-    await admin.end()
-    pool = new pg.Pool({ connectionString: url, options: `-c search_path=${schema}` })
-    for (const f of readdirSync(new URL('../../../../db/migrations/', import.meta.url)).filter((x) => x.endsWith('.sql')).sort()) await pool.query(sql(f))
-  })
-  afterAll(async () => {
-    await pool?.query(`DROP SCHEMA ${schema} CASCADE`)
-    await pool?.end()
-  })
 
   it('orders a queue by severity, then oldest', async () => {
     const mk = async (category: string, at: Date) => (await attachSignal(pool, { did: did(), kind: 'report', category, at })).caseId

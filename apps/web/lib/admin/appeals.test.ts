@@ -1,18 +1,14 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { testDbUrl, useSchema } from '../testing/pg-schema'
 import { decideAppeal } from './appeals'
 
-const url = process.env.TEST_DATABASE_URL
-const schema = `t_appeals_${process.pid}_${Date.now()}`
-const sql = (f: string) => readFileSync(new URL(`../../../../db/migrations/${f}`, import.meta.url), 'utf8')
 const purge = vi.fn(async () => true)
 const ACTOR = 'did:plc:reviewera'
 const DECIDER = 'did:plc:reviewerb'
 const TAKEDOWN_AT = '2026-02-01T10:00:00Z'
 
-describe.skipIf(!url)('overturning an appeal reverses only what the appealed action did', () => {
-  let pool: pg.Pool
+describe.skipIf(!testDbUrl)('overturning an appeal reverses only what the appealed action did', () => {
+  const pool = useSchema('appeals', { migrations: 'all' })
   let n = 0
   const did = () => `did:plc:appealsubject${++n}`
   const cid = () => `bafyappeal${String(++n).padStart(8, '0')}`
@@ -29,19 +25,6 @@ describe.skipIf(!url)('overturning an appeal reverses only what the appealed act
     )
     return Number(p.rows[0]!.id)
   }
-
-  beforeAll(async () => {
-    const admin = new pg.Client({ connectionString: url })
-    await admin.connect()
-    await admin.query(`CREATE SCHEMA ${schema}`)
-    await admin.end()
-    pool = new pg.Pool({ connectionString: url, options: `-c search_path=${schema}` })
-    for (const f of readdirSync(new URL('../../../../db/migrations/', import.meta.url)).filter((x) => x.endsWith('.sql')).sort()) await pool.query(sql(f))
-  })
-  afterAll(async () => {
-    await pool?.query(`DROP SCHEMA ${schema} CASCADE`)
-    await pool?.end()
-  })
 
   it('a block appeal lifts only the blocked image it was about', async () => {
     const d = did()

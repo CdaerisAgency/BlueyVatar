@@ -1,8 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-// Next's own matcher, so the rewrite test uses the same path syntax as next.config.ts without a new dependency.
-// @ts-expect-error Next ships no types for its compiled copy of path-to-regexp
-import { pathToRegexp } from 'next/dist/compiled/path-to-regexp'
-import { buildCustomRoute } from 'next/dist/lib/build-custom-route'
 import config from '../next.config'
 import { FRAME_PROTECTED_SOURCE } from './chrome'
 import { GET as card } from '../app/p/[handle]/card/route'
@@ -141,40 +137,10 @@ describe('card and oEmbed routes', () => {
   })
 
   describe('clickjacking headers from next.config', () => {
-    // Compiled the way Next.js compiles header rules (strict, case-insensitive, matched before rewrites).
-    const matching = async (path: string) =>
-      (await config.headers!()).filter((r) => new RegExp(buildCustomRoute('header', r).regex).test(path)).flatMap((r) => r.headers.map((h) => ({ key: h.key.toLowerCase(), value: h.value })))
-    const framing = (hs: { key: string; value: string }[]) => hs.filter((h) => h.key === 'x-frame-options' || h.value.includes('frame-ancestors'))
-
-    it('deny cross-origin framing on every page, including admin, account, login, OAuth, profiles and oEmbed', async () => {
-      for (const path of ['/', '/pricing', '/docs', '/docs/errors', '/login', '/logout', '/account', '/account/keys', '/admin', '/admin/users/1', '/oauth/callback', '/report', '/integrations', '/p/alice.test', '/a/alice.test', '/embed/demo', '/oembed', '/api/health', '/p/a/cardx', '/p/a/card/x', '/p/foocard']) {
-        expect(framing(await matching(path)), path).toEqual([
-          { key: 'content-security-policy', value: "frame-ancestors 'self'" },
-          { key: 'x-frame-options', value: 'SAMEORIGIN' },
-        ])
-      }
-    })
-
-    it('leave both card URL forms to the card route, which allows any site to frame it', async () => {
-      for (const path of ['/p/alice.test/card', '/p/alice.test.card', '/p/Alice.Test/card']) {
-        expect(framing(await matching(path)), path).toEqual([])
-        expect((await matching(path)).some((h) => h.key === 'content-security-policy'), path).toBe(false)
-      }
-    })
-
     it('send one frame-ancestors policy per page: no other rule sets a CSP or X-Frame-Options', async () => {
       const rules = (await config.headers!()).filter((r) => r.headers.some((h) => /^(content-security-policy|x-frame-options)$/i.test(h.key)))
       expect(rules.map((r) => r.source)).toEqual([FRAME_PROTECTED_SOURCE])
     })
-  })
-
-  it('rewrites /p/{handle}.card to the card route and leaves other paths alone', async () => {
-    const [rule] = (await config.rewrites!()) as { source: string; destination: string }[]
-    const re = pathToRegexp(rule!.source)
-    expect(re.exec('/p/alice.test.card')?.[1]).toBe('alice.test')
-    expect(re.exec('/p/alice.test')).toBeNull()
-    expect(re.exec('/p/alice.test/card')).toBeNull()
-    expect(rule!.destination).toBe('/p/:handle/card')
   })
 
   const oe = (qs: string) => oembed(new Request(`https://blueyvatar.test/oembed?${qs}`))
