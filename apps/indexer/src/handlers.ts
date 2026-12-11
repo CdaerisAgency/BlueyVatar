@@ -37,7 +37,29 @@ interface RecordEvt {
   record?: Record<string, unknown>
 }
 
-export async function handleRecord(evt: RecordEvt, db: IndexWrites): Promise<void> {
+/** Postgres rejects NUL (\u0000) in text and jsonb. Removes it from strings and keys; returns the same value when nothing changed. */
+function stripNul<T>(v: T): T {
+  if (typeof v === 'string') return (v.includes('\u0000') ? v.replaceAll('\u0000', '') : v) as T
+  if (Array.isArray(v)) { const a = v.map(stripNul); return (a.some((x, i) => x !== v[i]) ? a : v) as T }
+  if (v && typeof v === 'object') {
+    let changed = false
+    const out: Record<string, unknown> = {}
+    for (const [k, x] of Object.entries(v)) {
+      const key = k.replaceAll('\u0000', '')
+      const val = stripNul(x)
+      if (key !== k || val !== x) changed = true
+      out[key] = val
+    }
+    return (changed ? out : v) as T
+  }
+  return v
+}
+
+/** A record's createdAt as an ISO timestamp. Missing or unparseable values fall back to now, since Postgres rejects a bad timestamp. */
+const isoTime = (v: unknown): string => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : new Date().toISOString())
+
+export async function handleRecord(raw: RecordEvt, db: IndexWrites): Promise<void> {
+  const evt = raw.record ? { ...raw, record: stripNul(raw.record) } : raw
   const del = evt.action === 'delete'
   switch (evt.collection) {
     case COLLECTIONS.image: {
@@ -59,7 +81,7 @@ export async function handleRecord(evt: RecordEvt, db: IndexWrites): Promise<voi
         caption: typeof evt.record.caption === 'string' && evt.record.caption.trim() !== '' ? [...evt.record.caption].slice(0, GALLERY_CAPTION_MAX).join('') : null,
         sort: Number.isSafeInteger(evt.record.sort) && Math.abs(evt.record.sort as number) < 2 ** 31 ? (evt.record.sort as number) : null,
         crop: parseCrop(evt.record.crop),
-        createdAt: typeof evt.record.createdAt === 'string' ? evt.record.createdAt : new Date().toISOString(),
+        createdAt: isoTime(evt.record.createdAt),
       })
       return
     }
@@ -85,7 +107,7 @@ export async function handleRecord(evt: RecordEvt, db: IndexWrites): Promise<voi
         cid: evt.cid,
         url: evt.record.url,
         title: typeof evt.record.title === 'string' ? evt.record.title : null,
-        createdAt: typeof evt.record.createdAt === 'string' ? evt.record.createdAt : new Date().toISOString(),
+        createdAt: isoTime(evt.record.createdAt),
       })
       return
     }

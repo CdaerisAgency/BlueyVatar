@@ -113,4 +113,19 @@ describe('indexer handlers', () => {
     await handleRecord({ did: 'did:plc:a', collection: 'app.bsky.actor.link', rkey: '3l', action: 'delete' }, db)
     expect(db.deleteProfileLink).toHaveBeenCalledWith('did:plc:a', '3l')
   })
+  it('replaces an invalid createdAt with a valid timestamp', async () => {
+    const db = fakeDb()
+    const image = { $type: 'blob', ref: { $link: 'bafybad' }, mimeType: 'image/png', size: 100 }
+    await handleRecord({ did: 'did:plc:a', collection: 'com.blueyvatar.image', rkey: 'bad', action: 'create', record: { image, createdAt: 'not a date' } }, db)
+    const row = (db.upsertImage as ReturnType<typeof vi.fn>).mock.calls.at(-1)![0]
+    expect(Number.isNaN(Date.parse(row.createdAt))).toBe(false)
+  })
+  it('strips NUL characters, which Postgres rejects, from text and keys', async () => {
+    const db = fakeDb()
+    const image = { $type: 'blob', ref: { $link: 'bafynul' }, mimeType: 'image/png', size: 100 }
+    await handleRecord({ did: 'did:plc:a', collection: 'com.blueyvatar.image', rkey: 'nul', action: 'create', record: { image, purpose: 'gallery', caption: 'Hi\u0000there', createdAt: '2026-11-03T00:00:00Z' } }, db)
+    expect(db.upsertImage).toHaveBeenLastCalledWith(expect.objectContaining({ caption: 'Hithere' }))
+    await handleRecord({ did: 'did:plc:a', collection: 'com.blueyvatar.profile', rkey: 'self', action: 'create', record: { displayName: 'a\u0000b', ['x\u0000y']: 1 } }, db)
+    expect(db.upsertProfile).toHaveBeenLastCalledWith('did:plc:a', { displayName: 'ab', xy: 1 })
+  })
 })

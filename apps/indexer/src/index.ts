@@ -95,6 +95,12 @@ startHealthServer({ health, metrics, port: posInt(process.env.HEALTH_PORT, 8080)
 /** Handler errors that `tracked` has already logged and sent to Sentry, so the channel callback does not report them again. */
 const reported = new WeakSet<Error>()
 
+/** A Postgres data error (SQLSTATE class 22, such as a value the column cannot hold): retrying the same event cannot succeed. */
+function isPgDataError(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code
+  return typeof code === 'string' && code.startsWith('22')
+}
+
 /** Runs one Tap event handler with readiness bookkeeping, metrics, and error reporting. */
 async function tracked(type: 'identity' | 'record', id: number, run: () => Promise<void>): Promise<void> {
   try {
@@ -102,6 +108,13 @@ async function tracked(type: 'identity' | 'record', id: number, run: () => Promi
     health.markEvent(id)
     metrics.inc('indexer_events_total', { type, result: 'ok' })
   } catch (err) {
+    if (isPgDataError(err)) {
+      // Acked and dropped so one bad record cannot stall the channel. The warning carries the error for review.
+      health.markEvent(id)
+      metrics.inc('indexer_events_total', { type, result: 'dropped' })
+      log.warn('event dropped: Postgres rejected its data', { type, eventId: id, err })
+      return
+    }
     health.markFailure()
     metrics.inc('indexer_events_total', { type, result: 'error' })
     log.error('event handling failed', { type, eventId: id, err })
