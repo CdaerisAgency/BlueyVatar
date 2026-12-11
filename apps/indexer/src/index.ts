@@ -19,6 +19,7 @@ import { errors, log, metrics } from './obs.js'
 import { createIndexer, superviseChannel } from './wiring.js'
 import { PgLabelStore, labelerDidsFromEnv, runLabeler } from './labels.js'
 import { wsLabelSource } from './label-stream.js'
+import { posInt } from './env.js'
 
 /**
  * Tap runs as its own Fly app, configured with the service profile
@@ -49,7 +50,7 @@ const jobs: JobFactory[] = [
 function writes(): IndexWrites {
   const url = process.env.DATABASE_URL
   if (url) {
-    const pool = new pg.Pool({ connectionString: url, max: Number(process.env.PG_POOL_MAX ?? 5) })
+    const pool = new pg.Pool({ connectionString: url, max: posInt(process.env.PG_POOL_MAX, 5) })
     pool.on('error', (err) => {
       metrics.inc('indexer_postgres_errors_total')
       log.error('postgres pool error', { err })
@@ -82,14 +83,14 @@ function writes(): IndexWrites {
 const db = writes()
 
 // Readiness: Tap events or Tap health answers must keep arriving (INDEXER_STALL_SECONDS, default 300).
-const stallSeconds = Number(process.env.INDEXER_STALL_SECONDS ?? 300) || 300
+const stallSeconds = posInt(process.env.INDEXER_STALL_SECONDS, 300)
 const health = new IndexerHealth({ windowMs: stallSeconds * 1000 })
-const probeEvery = Number(process.env.TAP_PROBE_INTERVAL_SECONDS ?? 15) || 15
+const probeEvery = posInt(process.env.TAP_PROBE_INTERVAL_SECONDS, 15)
 const probe = () => probeTap({ tapUrl, adminPassword: process.env.TAP_ADMIN_PASSWORD }, health)
   .then((ok) => { if (!ok) log.warn('tap health probe failed') })
 void probe()
 setInterval(() => void probe(), probeEvery * 1000).unref()
-startHealthServer({ health, metrics, port: Number(process.env.HEALTH_PORT ?? 8080) })
+startHealthServer({ health, metrics, port: posInt(process.env.HEALTH_PORT, 8080) })
 
 /** Handler errors that `tracked` has already logged and sent to Sentry, so the channel callback does not report them again. */
 const reported = new WeakSet<Error>()

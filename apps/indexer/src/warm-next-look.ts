@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type pg from 'pg'
 import { predictCalendar, type CalendarRow } from '@blueyvatar/core/schedule-predict'
 import { log } from './obs.js'
+import { posInt } from './env.js'
 import { job as defineJob, type JobDef } from './jobs/schedule.js'
 
 /**
@@ -48,8 +49,6 @@ export interface NextLookConfig {
 export const MAX_PAGES = 20
 
 export const DEFAULT_NEXT_LOOK_CONFIG: NextLookConfig = { windowMs: 600_000, leadMs: 420_000, batch: 50 }
-
-const posInt = (v: string | undefined, d: number) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : d)
 
 /** Reads the config. Invalid values fall back to the default; lead is held between MIN_LEAD_SECONDS and the window. */
 export function nextLookConfigFromEnv(env: Env = process.env): NextLookConfig {

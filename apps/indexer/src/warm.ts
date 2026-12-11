@@ -1,5 +1,6 @@
 import { IMAGE_FORMATS, IMAGE_SIZE_LADDER, WARM_FORMATS, WARM_HEADER, WARM_SIZES, imagePath, type ImageFormat } from '@blueyvatar/core'
 import { log as logger } from './obs.js'
+import { posInt } from './env.js'
 
 /**
  * Requests the common sizes and formats through the public hostname so Cloudflare caches them
@@ -26,7 +27,6 @@ interface WarmConfig {
 export const DEFAULT_WARM_CONFIG: WarmConfig = { sizes: WARM_SIZES, formats: WARM_FORMATS, concurrency: 2, maxPerMinute: 120 }
 
 const list = (v: string | undefined) => (v ?? '').split(',').map((x) => x.trim()).filter(Boolean)
-const posInt = (v: string | undefined, d: number) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : d)
 
 /** Reads the warm config from env. Invalid entries are dropped; an empty result falls back to the default. */
 export function warmConfigFromEnv(env: Record<string, string | undefined> = process.env): WarmConfig {
