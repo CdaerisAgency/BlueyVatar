@@ -1,4 +1,4 @@
-import { MAX_BLOB_BYTES, MAX_BLOB_MESSAGE } from './records'
+import { MAX_BLOB_BYTES, MAX_BLOB_MESSAGE } from './upload-limits'
 
 /** Files accepted in one upload request. The client sends one; anything more is refused. */
 export const MAX_FILES_PER_UPLOAD = 1

@@ -6,7 +6,7 @@ import { HOME_SERVER_TERM } from './home-server'
 import { readCapped } from './import'
 import { grantsProfileWrite } from './oauth'
 import { imageLabels, type StoredImage } from './repo'
-import { MAX_BLOB_BYTES } from './records'
+import { MAX_BLOB_BYTES } from './upload-limits'
 import { reportError } from './obs'
 
 /**

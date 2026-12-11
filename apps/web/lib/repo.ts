@@ -6,9 +6,9 @@ import { COPY } from './copy'
 import { log } from './obs'
 import { OAuthLockUnavailableError } from './oauth-lock'
 import { bskyAvatarBlob, readCapped } from './import'
-import { IMAGE_COLLECTION, MAX_BLOB_BYTES, PROFILE_COLLECTION, canAddImage, labelValues, limitMessage, validateImageBytes, type ImageMime, type NewImageFields } from './records'
+import { IMAGE_COLLECTION, PROFILE_COLLECTION, canAddImage, labelValues, limitMessage, validateImageBytes, type ImageMime, type NewImageFields } from './records'
 import { resolvePlan } from './plan'
-import { MAX_BLOB_MB } from './upload-limits'
+import { MAX_BLOB_BYTES, MAX_BLOB_MB } from './upload-limits'
 import { trimSlash } from './trim-slash'
 
 /** Shapes of the XRPC responses used here (com.atproto.repo.*). */

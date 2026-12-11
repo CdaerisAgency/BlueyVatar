@@ -1,6 +1,8 @@
 import type pg from 'pg'
 import { DID_RE } from '@blueyvatar/core/did'
 import { encryptJson } from '@blueyvatar/core/verification'
+import { inTx } from './tx'
+import { MAX_CONTACT, MAX_DETAILS, MIN_DETAILS, REASONS, REASON_LABELS, type Reason } from './report-limits'
 
 export { REASONS, REASON_LABELS, type Reason }
 export type Source = 'profile' | 'avatar'
@@ -10,13 +12,11 @@ export const RATE_LIMIT = 5
 /** Submissions allowed per signed-in account in the window, in addition to the per-IP limit. */
 export const RATE_LIMIT_DID = 5
 export const RATE_WINDOW_MS = 60 * 60 * 1000
-import { inTx } from './tx'
-import { MAX_CONTACT, MAX_DETAILS, MIN_DETAILS, REASONS, REASON_LABELS, type Reason } from './report-limits'
 export { MAX_CONTACT, MAX_DETAILS, MIN_DETAILS }
 
-export type ReportField = 'did' | 'reason' | 'details' | 'contact'
+export type ReportErrorField = 'did' | 'reason' | 'details' | 'contact'
 export type ReportInput = { did: string; reporterDid: string; source: Source; reason: Reason; details: string; contact: string }
-export type Parsed = { ok: true; value: ReportInput } | { ok: false; error: string; field: ReportField }
+export type Parsed = { ok: true; value: ReportInput } | { ok: false; error: string; field: ReportErrorField }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 

@@ -10,13 +10,12 @@ import {
 } from './profile-limits'
 import { normalizeContactUrl, normalizeEmail, normalizePhone } from '@blueyvatar/core/profile-contact'
 import { MAX_BLOB_BYTES, MAX_BLOB_MESSAGE, MAX_LONG_EDGE } from './upload-limits'
+import { fail, ok, type Check } from './check'
 import { ENTITLEMENTS, RATINGS, isPlusDid, normalizeBackgroundColor, normalizeLanguageTag, parseCrop, type CropParams, type Rating } from '@blueyvatar/core'
 
 export const IMAGE_COLLECTION = 'com.blueyvatar.image'
 export const PROFILE_COLLECTION = 'com.blueyvatar.profile'
 export const SELF_LABELS_TYPE = 'com.atproto.label.defs#selfLabels'
-
-export { MAX_BLOB_BYTES, MAX_BLOB_MESSAGE, MAX_LONG_EDGE }
 
 export const R_LABELS = ['sexual', 'graphic-media'] as const
 export type RLabel = (typeof R_LABELS)[number]
@@ -28,10 +27,6 @@ export type RLabel = (typeof R_LABELS)[number]
 export const PLAN_IMAGE_LIMITS = { free: ENTITLEMENTS.free.maxImages, plus: ENTITLEMENTS.plus.maxImages }
 export type Plan = keyof typeof PLAN_IMAGE_LIMITS
 export const planFor = (did: string): Plan => (isPlusDid(did, process.env.PLUS_DIDS) ? 'plus' : 'free')
-
-export type Check<T> = { ok: true; value: T } | { ok: false; error: string }
-export const ok = <T>(value: T): Check<T> => ({ ok: true, value })
-export const fail = (error: string): Check<never> => ({ ok: false, error })
 
 // ---------- text helpers ----------
 

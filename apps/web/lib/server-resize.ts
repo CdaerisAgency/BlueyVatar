@@ -1,6 +1,8 @@
 import sharp from 'sharp'
 import { BusyError, limitConcurrency, resizeLimitsFromEnv } from '@blueyvatar/core'
-import { MAX_BLOB_BYTES, MAX_BLOB_MESSAGE, MAX_LONG_EDGE, validateImageBytes, type Check, type ImageMime } from './records'
+import { validateImageBytes, type ImageMime } from './records'
+import { MAX_BLOB_BYTES, MAX_BLOB_MESSAGE, MAX_LONG_EDGE } from './upload-limits'
+import type { Check } from './check'
 import { reportError } from './obs'
 
 /**

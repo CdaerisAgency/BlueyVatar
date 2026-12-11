@@ -1,3 +1,4 @@
+import type { Check } from '../check'
 import type { Plan } from '../records'
 
 /**
@@ -69,8 +70,6 @@ export type Look = { frame?: { style: FrameStyle; color: string }; filter?: Filt
 export const isFrameStyle = (v: unknown): v is FrameStyle => FRAME_STYLES.some((s) => s.id === v)
 export const isFilterId = (v: unknown): v is FilterId => FILTERS.some((s) => s.id === v)
 export const colorHex = (id: string): string | undefined => FRAME_COLORS.find((c) => c.id === id)?.hex
-
-export type Check<T> = { ok: true; value: T } | { ok: false; error: string }
 
 export function parseFrame(styleRaw: string, colorRaw: string): Check<NonNullable<Look['frame']>> {
   if (!isFrameStyle(styleRaw)) return { ok: false, error: 'Choose a frame style.' }

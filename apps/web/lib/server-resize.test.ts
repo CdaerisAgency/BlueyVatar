@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { MAX_BLOB_BYTES, MAX_LONG_EDGE } from './records'
+import { MAX_BLOB_BYTES, MAX_LONG_EDGE } from './upload-limits'
 import { prepareUpload } from './server-resize'
 
 // A noisy image compresses badly, so a large one exceeds the byte cap and forces the re-encode path.

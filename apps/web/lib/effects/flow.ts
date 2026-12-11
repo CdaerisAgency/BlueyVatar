@@ -1,5 +1,6 @@
 import type { StoredImage } from '../repo'
-import { canAddImage, limitMessage, type Check, type ImageMime, type Plan } from '../records'
+import { canAddImage, limitMessage, type ImageMime, type Plan } from '../records'
+import type { Check } from '../check'
 import { canUse, parseLook, isFilterId, parseFrame, type EffectId, type Look } from './catalog'
 import type { RenderInput } from './render'
 import type { EffectsRow, EffectsStore } from './store'

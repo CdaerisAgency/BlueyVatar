@@ -5,7 +5,8 @@
  */
 import { HEADER_ALT_MAX } from '@blueyvatar/core/profile-header'
 import { resolvePlan } from './plan'
-import { graphemeCount, type Check } from './records'
+import { graphemeCount } from './records'
+import type { Check } from './check'
 import type { BlobRef } from './repo'
 
 export const HEADER_PLUS_MESSAGE = 'A header image is part of the Plus plan.'

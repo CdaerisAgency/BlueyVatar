@@ -13,8 +13,9 @@
  * Only fixed hosts are ever contacted. Callers pass an email hash from the user's own links, never a URL.
  */
 import { isSha256Hex, ratingFromLabels, type Rating } from '@blueyvatar/core'
-import { MAX_BLOB_BYTES, MAX_BLOB_MESSAGE, labelValues, validateImageBytes, type Check, type ImageMime } from './records'
-import { MAX_BLOB_MB } from './upload-limits'
+import { labelValues, validateImageBytes, type ImageMime } from './records'
+import { MAX_BLOB_BYTES, MAX_BLOB_MB, MAX_BLOB_MESSAGE } from './upload-limits'
+import type { Check } from './check'
 
 export const IMPORT_SOURCES = ['bluesky', 'gravatar', 'libravatar'] as const
 export type ImportSource = (typeof IMPORT_SOURCES)[number]

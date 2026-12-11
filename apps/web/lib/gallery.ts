@@ -12,11 +12,11 @@ import {
   graphemeCount,
   validateImageBytes,
   validateNewImage,
-  type Check,
   type ImageMime,
   type NewImageFields,
   type NewImageInput,
 } from './records'
+import type { Check } from './check'
 
 export const GALLERY_PLUS_MESSAGE = 'Gallery images are part of the Plus plan.'
 export const galleryFullMessage = `The gallery holds up to ${GALLERY_MAX} images. Delete one to add another.`

@@ -1,6 +1,6 @@
 import type pg from 'pg'
 import { attachSignal, SEVERITIES, type QueueName, type Severity } from '@blueyvatar/core/moderation'
-import type { Q } from './moderation'
+import type { Q } from '../audit-log'
 
 const SEV_ORDER = `array_position(ARRAY[${SEVERITIES.map((s) => `'${s}'`).join(', ')}], c.severity)`
 

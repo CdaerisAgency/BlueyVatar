@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { absoluteUrl } from './site'
-import { xmlEscape } from './seo'
+import { escapeMarkup } from './escape'
 
 export const CHANGELOG_GROUPS = ['Added', 'Changed', 'Fixed'] as const
 export type ChangelogGroupName = (typeof CHANGELOG_GROUPS)[number]
@@ -139,7 +139,7 @@ const plain = (text: string): string => text.replace(/`([^`]+)`/g, '$1')
 function entryHtml(e: ChangelogEntry): string {
   return e.groups
     .filter((g) => g.items.length > 0)
-    .map((g) => `<h3>${xmlEscape(g.name)}</h3><ul>${g.items.map((i) => `<li>${xmlEscape(plain(i))}</li>`).join('')}</ul>`)
+    .map((g) => `<h3>${escapeMarkup(g.name)}</h3><ul>${g.items.map((i) => `<li>${escapeMarkup(plain(i))}</li>`).join('')}</ul>`)
     .join('')
 }
 
@@ -151,8 +151,8 @@ export function changelogFeed(entries: ChangelogEntry[], base: string): string {
   const items = entries
     .map((e) => {
       const url = `${page}#${changelogAnchor(e)}`
-      return `<entry><id>${xmlEscape(url)}</id><title>${xmlEscape(`Changes for ${e.date}`)}</title><link rel="alternate" type="text/html" href="${xmlEscape(url)}"/><updated>${stamp(e.date)}</updated><content type="html">${xmlEscape(entryHtml(e))}</content></entry>`
+      return `<entry><id>${escapeMarkup(url)}</id><title>${escapeMarkup(`Changes for ${e.date}`)}</title><link rel="alternate" type="text/html" href="${escapeMarkup(url)}"/><updated>${stamp(e.date)}</updated><content type="html">${escapeMarkup(entryHtml(e))}</content></entry>`
     })
     .join('')
-  return `<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><id>${xmlEscape(page)}</id><title>BlueyVatar changelog</title><link rel="self" type="application/atom+xml" href="${xmlEscape(absoluteUrl('/changelog/feed.xml', base))}"/><link rel="alternate" type="text/html" href="${xmlEscape(page)}"/><updated>${updated}</updated>${items}</feed>`
+  return `<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><id>${escapeMarkup(page)}</id><title>BlueyVatar changelog</title><link rel="self" type="application/atom+xml" href="${escapeMarkup(absoluteUrl('/changelog/feed.xml', base))}"/><link rel="alternate" type="text/html" href="${escapeMarkup(page)}"/><updated>${updated}</updated>${items}</feed>`
 }

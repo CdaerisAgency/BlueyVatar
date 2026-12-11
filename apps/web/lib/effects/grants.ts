@@ -1,8 +1,10 @@
 import type pg from 'pg'
-import { DID_RE, recordAction } from '../admin/moderation'
+import { DID_RE } from '@blueyvatar/core/did'
+import { recordAction } from '../audit-log'
 import { inTx } from '../tx'
 import type { Plan } from '../records'
-import { EFFECT_ACCESS, type Check, type EffectId } from './catalog'
+import { EFFECT_ACCESS, type EffectId } from './catalog'
+import type { Check } from '../check'
 
 /**
  * Admin-issued free effect offers (issue #308). An offer feeds the `grants` argument of `canUse` and nothing else:

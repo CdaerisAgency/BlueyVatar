@@ -5,7 +5,7 @@
  * https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/
  */
 import { parse } from 'tldts'
-import { fail, ok, type Check } from './records'
+import { fail, ok, type Check } from './check'
 
 export const APEX_MESSAGE =
   'That is a root domain. Custom profile domains work for subdomains such as me.example.com. ' +

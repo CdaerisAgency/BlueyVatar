@@ -5,7 +5,7 @@
  */
 import { applyHiddenSections } from '@blueyvatar/core/profile-sections'
 import { pageAllLinks, pageColors, type PublicProfile } from './profile-page'
-import { xmlEscape as esc } from './seo'
+import { escapeMarkup as esc } from './escape'
 import { trimSlash } from './trim-slash'
 
 export const CARD_WIDTH = 415

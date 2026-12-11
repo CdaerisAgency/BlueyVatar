@@ -1,6 +1,6 @@
 /** oEmbed 1.0 for profile cards (issue #288). Pure helpers; the route is app/oembed/route.ts. */
 import { CARD_HEIGHT, CARD_WIDTH } from './profile-card'
-import { xmlEscape as esc } from './seo'
+import { escapeMarkup as esc } from './escape'
 import { trimSlash } from './trim-slash'
 
 export const OEMBED_PROVIDER = 'BlueyVatar'
