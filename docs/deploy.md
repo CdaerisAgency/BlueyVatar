@@ -1,6 +1,6 @@
 # Deploy runbook
 
-Covers staging and production on Fly.io with Neon Postgres, behind Cloudflare's free plan (spec sections 14 and 14.1). Primary region is `iad`. Nothing here has been deployed yet. Items marked **unconfirmed** were not verified against a source.
+Covers staging and production on Fly.io with Neon Postgres, behind Cloudflare's free plan (spec sections 14 and 14.1). Primary region is `iad`. Staging has been deployed; [provisioned-resources-v1.md](deploy/provisioned-resources-v1.md) lists what runs there. Items marked **unconfirmed** were not verified against a source.
 
 This page is an index. Each topic lives in its own file under `docs/deploy/`. A new feature adds its own file there (named `<topic>-v1.md`) and one line below, instead of editing a shared file.
 
@@ -31,6 +31,7 @@ This page is an index. Each topic lives in its own file under `docs/deploy/`. A 
 - [Provisioned resources](deploy/provisioned-resources-v1.md)
 - [Account data deletion and billing retention](deploy/account-data-deletion-v1.md)
 - [Avatar push permission](deploy/avatar-push-permission-v1.md)
-- [TOKEN_ENCRYPTION_KEY and sign-outs](deploy/token-encryption-key-v1.md)
+- [TOKEN_ENCRYPTION_KEY and sign-outs](deploy/token-encryption-key-v2.md)
 - [Load-test fixture resolver (staging only)](deploy/loadtest-fixture-resolver-v1.md)
 - [WordPress.org submission and releases](deploy/wordpress-org-submission-v1.md)
+- [OAuth request lock](deploy/oauth-lock-v1.md)

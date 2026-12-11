@@ -25,6 +25,8 @@ if (function_exists('mb_strtolower')) {
     check('unicode lowercase', UrlBuilder::normalizeEmail(' ÉLISE@Example.com '), 'élise@example.com');
 }
 check('ascii lowercase and trim', UrlBuilder::normalizeEmail(" \tAda@Example.COM\n"), 'ada@example.com');
+check('trims U+FEFF and U+00A0 like the JavaScript package', UrlBuilder::normalizeEmail("\u{FEFF}\u{00A0}Ada@Example.com"), 'ada@example.com');
+check('keeps U+0085 like the JavaScript package', UrlBuilder::normalizeEmail("\u{0085}Ada@Example.com"), "\u{0085}ada@example.com");
 
 check('bare url', UrlBuilder::avatarUrl('https://img.blueyvatar.com', $ada), "https://img.blueyvatar.com/avatar/$ada");
 check(
@@ -45,9 +47,39 @@ try {
 check('raw email is rejected as a hash', $threw, true);
 
 check('base url keeps https origin', UrlBuilder::sanitizeBaseUrl('https://avatars.example.org/'), 'https://avatars.example.org');
-check('base url drops path and query', UrlBuilder::sanitizeBaseUrl('https://avatars.example.org/p?q=1#x'), 'https://avatars.example.org');
+check('base url with a query uses the default', UrlBuilder::sanitizeBaseUrl('https://avatars.example.org/p?q=1#x'), UrlBuilder::DEFAULT_BASE_URL);
 check('base url keeps port', UrlBuilder::sanitizeBaseUrl('https://avatars.example.org:8443/'), 'https://avatars.example.org:8443');
 check('http rejected', UrlBuilder::sanitizeBaseUrl('http://avatars.example.org'), UrlBuilder::DEFAULT_BASE_URL);
+
+$shared = json_decode(file_get_contents(__DIR__ . '/../../sdk-test-vectors.json'), true);
+foreach ($shared['baseUrl'] as $case) {
+    check('base url: ' . $case['name'], UrlBuilder::sanitizeBaseUrl($case['input']), $case['expected'] ?? UrlBuilder::DEFAULT_BASE_URL);
+}
+
+foreach ($shared['emailHash'] as $case) {
+    check('email hash: ' . json_encode($case['input']), UrlBuilder::emailHash($case['input']), $case['expected']);
+}
+
+// Avatar vectors limited to options every plugin maps: no handle, did, format, quality, name, key, custom baseUrl, uppercase hash, URL default, or MD5 hash (plugins accept only 64-hex SHA-256; shared vectors also allow 32-hex MD5).
+$optionMap = ['size' => 'size', 'default' => 'style', 'rating' => 'rating', 'forceDefault' => 'force_default'];
+$selected = 0;
+foreach ($shared['avatarUrl'] as $case) {
+    $o = $case['options'];
+    if (isset($case['error']) || !isset($o['hash']) || strlen($o['hash']) !== 64 || $o['hash'] !== strtolower($o['hash'])
+        || array_diff(array_keys($o), array_merge(['hash'], array_keys($optionMap))) !== []
+        || preg_match('/^https?:/i', $o['default'] ?? '')) {
+        continue;
+    }
+    $opts = [];
+    foreach ($optionMap as $from => $to) {
+        if (array_key_exists($from, $o)) {
+            $opts[$to] = $o[$from];
+        }
+    }
+    check('avatar url: ' . $case['name'], UrlBuilder::avatarUrl(UrlBuilder::DEFAULT_BASE_URL, $o['hash'], $opts), $case['expected']);
+    ++$selected;
+}
+check('shared avatar url vectors selected', $selected >= 8, true);
 check('credentials rejected', UrlBuilder::sanitizeBaseUrl('https://u:p@avatars.example.org'), UrlBuilder::DEFAULT_BASE_URL);
 check('junk rejected', UrlBuilder::sanitizeBaseUrl('javascript:alert(1)'), UrlBuilder::DEFAULT_BASE_URL);
 check('empty rejected', UrlBuilder::sanitizeBaseUrl(''), UrlBuilder::DEFAULT_BASE_URL);

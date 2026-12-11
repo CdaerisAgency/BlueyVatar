@@ -42,6 +42,10 @@ describe('avatarUrl', () => {
     expect(avatarUrl({ handle: '@Alice.Example.com' })).toBe('https://img.blueyvatar.com/u/alice.example.com')
     expect(avatarUrl({ did: 'did:plc:abc123', baseUrl: 'http://localhost:8787/' })).toBe('http://localhost:8787/u/did%3Aplc%3Aabc123')
   })
+  it('treats an empty did as absent when a handle is set', () => {
+    expect(avatarUrl({ did: '', handle: 'alice.example.com' })).toBe('https://img.blueyvatar.com/u/alice.example.com')
+    expect(avatarUrl({ hash: '', handle: 'alice.example.com' })).toBe('https://img.blueyvatar.com/u/alice.example.com')
+  })
   it('accepts an MD5 hash', () => {
     const md5 = createHash('md5').update('ada@example.com').digest('hex')
     expect(avatarUrl({ hash: md5 })).toContain('/avatar/' + md5)

@@ -24,8 +24,8 @@ async function getSettings() {
 	}
 	const raw = await meta.settings.get(SETTINGS_KEY);
 	const value = {
-		baseUrl: sanitizeBaseUrl(raw.baseUrl || DEFAULT_BASE_URL),
-		style: sanitizeStyle(raw.style || DEFAULT_STYLE),
+		baseUrl: sanitizeBaseUrl(raw.baseUrl),
+		style: sanitizeStyle(raw.style),
 		// Checkboxes are stored as the string 'on' or 'off'. Unset keeps the default, which keeps uploads.
 		keepUploaded: raw.keepUploaded !== 'off',
 	};

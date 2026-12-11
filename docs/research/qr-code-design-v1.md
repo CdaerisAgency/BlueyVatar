@@ -9,7 +9,7 @@ Status: design note. No code change ships with this note, because the profile QR
 - Accepts a hash, handle, or DID plus `s`/`size` (default 256, tier-clamped) and `ttl`.
 - Requires a Business or Enterprise key (gated on the `hovercards` entitlement flag, spec sections 8 and 11.1).
 - Returns 404 for identities with no handle, inactive repos, and `hiddenProfile`. Returns 403 when visibility rules deny the caller.
-- Renders with `uqr` 0.1.3 (`apps/delivery/src/qr.ts`), PNG via the existing sandboxed resize worker. Tests are in `app.test.ts` ("QR code (F23)") and `qr.test.ts`.
+- Renders with `uqr` 0.1.3 (`apps/delivery/src/routes/qr.ts`), PNG via the existing sandboxed resize worker. Tests are in `export-qr.test.ts` ("QR code (F23)") and `routes/qr.test.ts`.
 
 So issue 32's acceptance criteria are implemented already. Issue 80 ("leads to the profile or redirects to social") adds a redirect mode.
 

@@ -54,7 +54,7 @@ Does BlueyVatar accept it? Yes, with limits ([`docs/api/hashing-v1.md`](../../do
 
 - `/avatar/{hash}` accepts a 32-character MD5 hash, so the path Zulip builds works.
 - An MD5 link answers only if the person verified their email on BlueyVatar after migration 0006. Older links answer to SHA-256 until the email is verified again.
-- `d=identicon` and `s` are supported parameters ([`docs/gravatar-parity-matrix-v1.md`](../../docs/gravatar-parity-matrix-v1.md)).
+- `d=identicon` and `s` are supported parameters ([`docs/gravatar-parity-matrix-v2.md`](../../docs/gravatar-parity-matrix-v2.md)).
 - The extra `version` parameter is not described in the BlueyVatar docs. Unknown whether it is ignored. A live test against `https://img.blueyvatar.com` should confirm it before anyone relies on this.
 - The default organization icon hashes the realm's subdomain string, not an email, so BlueyVatar will return the default image for it.
 

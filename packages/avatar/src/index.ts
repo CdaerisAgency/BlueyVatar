@@ -93,10 +93,12 @@ export function avatarUrl(o: AvatarUrlOptions): string {
     if (!/^([0-9a-f]{64}|[0-9a-f]{32})$/.test(h)) throw new TypeError('hash must be 64 (SHA-256) or 32 (MD5) hex characters; use emailHash(email)')
     path = `/avatar/${h}`
   } else {
-    const id = (o.did ?? o.handle ?? '').trim().replace(/^@/, '')
-    if (o.did !== undefined && !/^did:(plc|web):[a-zA-Z0-9._:%-]+$/.test(id)) throw new TypeError('did must look like did:plc:... or did:web:...')
-    if (o.handle !== undefined && !/^[a-zA-Z0-9.-]{1,253}$/.test(id)) throw new TypeError('handle contains invalid characters')
-    path = `/u/${encodeURIComponent(o.did !== undefined ? id : id.toLowerCase())}`
+    const did = o.did || undefined
+    const handle = o.handle || undefined
+    const id = (did ?? handle ?? '').trim().replace(/^@/, '')
+    if (did !== undefined && !/^did:(plc|web):[a-zA-Z0-9._:%-]+$/.test(id)) throw new TypeError('did must look like did:plc:... or did:web:...')
+    if (handle !== undefined && !/^[a-zA-Z0-9.-]{1,253}$/.test(id)) throw new TypeError('handle contains invalid characters')
+    path = `/u/${encodeURIComponent(did !== undefined ? id : id.toLowerCase())}`
   }
   const qs = q.toString()
   return origin(o.baseUrl) + path + (qs ? `?${qs}` : '')
