@@ -102,5 +102,9 @@ describe('repoSession', () => {
     const err = await repoSession('did:plc:x').catch((e: unknown) => e)
     expect((err as Error).message).toBe(COPY.session.busy)
     expect(restore).not.toHaveBeenCalled()
+    // A later request on the same session fails at once too, without taking the lock again.
+    const again = await xrpc(session as never, 'GET', 'com.atproto.repo.listRecords').catch((e: unknown) => e)
+    expect((again as Error).message).toBe(COPY.session.busy)
+    expect(session.fetchHandler).toHaveBeenCalledTimes(1)
   })
 })

@@ -105,6 +105,8 @@ export async function repoSession(did: string): Promise<OAuthSession> {
 }
 
 export async function xrpc<T>(session: OAuthSession, method: 'GET' | 'POST', nsid: string, opts: { params?: Record<string, string>; body?: unknown } = {}): Promise<T> {
+  // The account's lock already failed in this request, so do not wait for it again (issue #420).
+  if (lockFailuresThisRequest().has(session.did)) throw new RepoError(COPY.session.busy)
   const qs = opts.params ? `?${new URLSearchParams(opts.params)}` : ''
   const res = await session
     .fetchHandler(`/xrpc/${nsid}${qs}`, {
