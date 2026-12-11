@@ -1,4 +1,5 @@
 // Client-safe: no imports from @blueyvatar/core or node: modules, so the profile form can bundle it.
+import type { FormState } from './form-state'
 export const MAX_INTERESTS = 20
 export const MAX_INTEREST_CHARS = 50
 /** Room for every interest at full length plus a comma and space between them. */
@@ -74,15 +75,8 @@ export function countGraphemes(s: string): number {
   return [...s].length
 }
 
-export type ProfileFormState = {
-  /** Submitted values, set after a failed or successful save so the form keeps what was typed. */
-  values?: ProfileValues
-  errors?: ProfileErrors
-  /** A problem that is not tied to one field (rate limit, repository error, expired session). */
-  formError?: string
-  sessionExpired?: boolean
-  saved?: string
-}
+/** The profile form's result: the shared form state, plus the success message `saved`. */
+export type ProfileFormState = FormState<ProfileValues, ProfileErrorKey> & { saved?: string }
 
 /** Live counts for the interests box. Matches the split used by the server. */
 export function interestStats(raw: string): { count: number; tooLong: string[]; overLimit: boolean } {

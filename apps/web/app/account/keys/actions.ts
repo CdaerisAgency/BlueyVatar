@@ -2,8 +2,7 @@
 
 import { entitlementsFor } from '@blueyvatar/core'
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
-import { currentDid } from '../../../lib/auth'
+import { signedInDid } from '../../../lib/auth'
 import { getDashboardStore, type KeyRow } from '../../../lib/dashboard-store'
 import { getNotifier } from '../../../lib/notify'
 import { PUBLIC_URL } from '../../../lib/oauth'
@@ -30,8 +29,7 @@ const orgOf = (form: FormData): string | null => String(form.get('org') ?? '') |
 
 /** The signed-in DID and the license they are working on: their own, or an organization's when `org` is set and they belong to it. */
 async function ctx(orgId: string | null) {
-  const did = await currentDid()
-  if (!did) return redirect('/login')
+  const did = await signedInDid()
   const scope = await resolveScope(did, orgId)
   if (!isScope(scope)) return { did, store: getDashboardStore(), error: scope.error }
   return { did, store: getDashboardStore(), license: scope.license, scope }

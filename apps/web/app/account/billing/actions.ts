@@ -2,7 +2,7 @@
 
 import { PAID_TIERS, type PaidPlan } from '@blueyvatar/core'
 import { redirect } from 'next/navigation'
-import { currentDid } from '../../../lib/auth'
+import { signedInDid } from '../../../lib/auth'
 import { cancelScheduledChange, changePlan, createCheckoutUrl, createPortalUrl, setCancelAtPeriodEnd, stripeClient, type ActionResult, type UrlResult } from '../../../lib/billing/stripe'
 import { getBillingStore } from '../../../lib/billing/store'
 import { getDashboardStore } from '../../../lib/dashboard-store'
@@ -13,8 +13,7 @@ import { getPool } from '../../../lib/pool'
 import { trimSlash } from '../../../lib/trim-slash'
 
 async function ctx() {
-  const did = await currentDid()
-  if (!did) return redirect('/login')
+  const did = await signedInDid()
   return { did, c: { store: getBillingStore(), client: stripeClient(), baseUrl: trimSlash(PUBLIC_URL) } }
 }
 

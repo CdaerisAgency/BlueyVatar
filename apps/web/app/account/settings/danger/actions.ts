@@ -1,7 +1,7 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { clearSessionCookie, currentDid, oauthClient } from '../../../../lib/auth'
+import { clearSessionCookie, oauthClient, signedInDid } from '../../../../lib/auth'
 import { confirmationMatches, deleteAccountData, DeletionBlocked } from '../../../../lib/account-data'
 import { attestationWriter } from '@blueyvatar/core/verification'
 import { stripeClient } from '../../../../lib/billing/stripe'
@@ -14,8 +14,7 @@ const back = (error: string): never => redirect(`/account/settings/danger?error=
 
 /** Deletes everything except billing records, signs the person out, and shows what was kept. */
 export async function deleteMyData(form: FormData): Promise<void> {
-  const did = await currentDid()
-  if (!did) return redirect('/login')
+  const did = await signedInDid()
   const wait = await limited(['deleteData.did', 'deleteData.ip'], did)
   if (wait) return back(wait)
   if (!confirmationMatches(String(form.get('confirm') ?? ''))) return back('Type the confirmation phrase exactly to delete your data.')

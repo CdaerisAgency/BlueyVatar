@@ -44,7 +44,16 @@ vi.mock('next/navigation', async (orig) => ({
     throw new h.Nav(url)
   },
 }))
-vi.mock('./auth', () => ({ currentDid: h.currentDid, oauthClient: vi.fn(), rememberNext: vi.fn() }))
+vi.mock('./auth', () => ({
+  currentDid: h.currentDid,
+  signedInDid: async () => {
+    const did = await h.currentDid()
+    if (!did) throw new h.Nav('/login')
+    return did
+  },
+  oauthClient: vi.fn(),
+  rememberNext: vi.fn(),
+}))
 vi.mock('./rate-guard', () => ({ limited: h.limited }))
 vi.mock('./obs', () => ({ reportError: h.reportError, log: { warn: vi.fn(), info: vi.fn() } }))
 vi.mock('./oauth', () => ({ PUBLIC_URL: 'https://bv.test', consentScope: vi.fn(), pushAppsEnabled: vi.fn(() => true) }))

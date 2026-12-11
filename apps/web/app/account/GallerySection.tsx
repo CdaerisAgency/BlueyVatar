@@ -2,7 +2,7 @@ import { GALLERY_CAPTION_MAX, GALLERY_MAX, ratingFromLabels } from '@blueyvatar/
 import { Button } from '../../components/Button'
 import { EmptyState, Notices, Section } from '../../components/Page'
 import { GALLERY_PLUS_MESSAGE, isPlus, listGallery } from '../../lib/gallery'
-import { RepoError, blobUrl, imageLabels, pdsUrl, repoSession, type StoredImage } from '../../lib/repo'
+import { blobUrl, imageLabels, pdsUrl, repoSession, type StoredImage, readFailureMessage } from '../../lib/repo'
 import ImageFileInput from './avatars/ImageFileInput'
 import RatingFields from './avatars/RatingFields'
 import { moveGallery, removeGalleryImage, uploadGalleryImage } from './galleryActions'
@@ -24,7 +24,7 @@ export default async function GallerySection({ did, error, done }: { did: string
     const session = await repoSession(did)
     ;[images, pds] = await Promise.all([listGallery(session), pdsUrl(session)])
   } catch (err) {
-    loadError = err instanceof RepoError ? err.message : 'Could not read your repository.'
+    loadError = readFailureMessage(err)
   }
   const canAdd = !loadError && images.length < GALLERY_MAX
   return (

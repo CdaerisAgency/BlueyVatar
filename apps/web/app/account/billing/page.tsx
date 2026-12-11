@@ -2,7 +2,7 @@ import { PAID_TIERS, PAST_DUE_GRACE_DAYS, effectiveTier, type PaidPlan } from '@
 import { PageHeader, PageMain, Section } from '../../../components/Page'
 import { Button } from '../../../components/Button'
 import { requireDid } from '../../../lib/auth'
-import { billingEnabled, planEnabled } from '../../../lib/billing/config'
+import { billingEnabled, canSwitchTo } from '../../../lib/billing/config'
 import { longDate, summarize } from '../../../lib/billing/summary'
 import { getBillingStore } from '../../../lib/billing/store'
 import { getPendingChange, stripeClient } from '../../../lib/billing/stripe'
@@ -38,7 +38,6 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   // The tier names a person currently holds, for the "(current)" marker. Enterprise is a contract and has no row on the list.
   const held = new Set<string>(subs.map((x) => x.tier))
   const target = q.change && (PAID_TIERS as readonly string[]).includes(q.change) ? (q.change as PaidPlan) : null
-  const canSwitchTo = (id: PaidPlan) => planEnabled(id) && !enterprise
 
   return (
     <PageMain>
@@ -77,7 +76,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       {!enabled && <p>{UNAVAILABLE}</p>}
 
       {target && held.has(target) && <p role="status">You are already on {PLAN_NAME[target]}.</p>}
-      {target && !held.has(target) && canSwitchTo(target) && subs.length > 0 && <ConfirmSwitch target={target} subs={subs} endsOn={subs[0]!.currentPeriodEnd} />}
+      {target && !held.has(target) && canSwitchTo(target, enterprise) && subs.length > 0 && <ConfirmSwitch target={target} subs={subs} endsOn={subs[0]!.currentPeriodEnd} />}
 
       <PlanList subs={subs} plan={plan} enterprise={enterprise} held={held} pending={pending} />
       <Section title="How changes work">

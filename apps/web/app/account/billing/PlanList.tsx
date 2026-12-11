@@ -1,7 +1,6 @@
-import type { PaidPlan } from '@blueyvatar/core'
 import { Section } from '../../../components/Page'
 import { Button } from '../../../components/Button'
-import { planEnabled } from '../../../lib/billing/config'
+import { canSwitchTo } from '../../../lib/billing/config'
 import type { getPendingChange } from '../../../lib/billing/stripe'
 import { PRICING, formatPrice } from '../../../lib/pricing'
 import { startCheckout } from './actions'
@@ -15,7 +14,6 @@ export function PlanList({ subs, plan, enterprise, held, pending }: {
   held: Set<string>
   pending: Awaited<ReturnType<typeof getPendingChange>>
 }) {
-  const canSwitchTo = (id: PaidPlan) => planEnabled(id) && !enterprise
   return (
       <Section title="Plans">
       <ul>
@@ -26,13 +24,13 @@ export function PlanList({ subs, plan, enterprise, held, pending }: {
             <li key={id}>
               <strong>{p.name}</strong>: {p.amount === 0 ? '$0' : `${formatPrice(p.amount)} per ${p.per === 'mo' ? 'month' : p.per}`}
               {isCurrent && ' (current)'}
-              {id !== 'free' && !isCurrent && canSwitchTo(id) && subs.length === 0 && (
+              {id !== 'free' && !isCurrent && canSwitchTo(id, enterprise) && subs.length === 0 && (
                 <form action={startCheckout} style={{ display: 'inline', marginLeft: 12 }}>
                   <input type="hidden" name="tier" value={id} />
                   <Button type="submit" variant="primary">Subscribe to {p.name}</Button>
                 </form>
               )}
-              {id !== 'free' && !isCurrent && canSwitchTo(id) && subs.length > 0 && !pending && (
+              {id !== 'free' && !isCurrent && canSwitchTo(id, enterprise) && subs.length > 0 && !pending && (
                 <a href={`/account/billing?change=${id}`} style={{ marginLeft: 12 }}>
                   Switch to {p.name}
                 </a>

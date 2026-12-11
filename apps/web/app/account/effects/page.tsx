@@ -2,7 +2,7 @@ import { EmptyState, Note, Notices, PageHeader, PageMain, Section } from '../../
 import { Button } from '../../../components/Button'
 import { Field } from '../../../components/Field'
 import { requireDid } from '../../../lib/auth'
-import { RepoError, blobUrl, getProfile, listImages, pdsUrl, repoSession, type StoredImage } from '../../../lib/repo'
+import { blobUrl, getProfile, listImages, pdsUrl, repoSession, type StoredImage, readFailureMessage } from '../../../lib/repo'
 import { resolvePlan } from '../../../lib/plan'
 import { canUse, FILTERS, FRAME_COLORS, FRAME_STYLES } from '../../../lib/effects/catalog'
 import { getEffectsStore } from '../../../lib/effects/store'
@@ -36,7 +36,7 @@ export default async function EffectsPage({ searchParams }: { searchParams: Prom
     const tz = (await getProfile(session).catch(() => null))?.value.timezone
     if (typeof tz === 'string' && tz) timezone = tz
   } catch (err) {
-    loadError = err instanceof RepoError ? err.message : 'Could not read your repository.'
+    loadError = readFailureMessage(err)
   }
   const renders = new Set([row.frameImageRkey, row.awayImageRkey])
   const originals = images.filter((i) => !renders.has(i.rkey))

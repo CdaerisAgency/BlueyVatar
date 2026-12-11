@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { COPY } from '../../../lib/copy'
 import { requireDid } from '../../../lib/auth'
 import { loginPath } from '../../../lib/next-path'
-import { RepoError, SessionExpiredError, getProfile, repoSession, type ProfileRecord } from '../../../lib/repo'
+import { SessionExpiredError, getProfile, repoSession, type ProfileRecord, readFailureMessage } from '../../../lib/repo'
 import { ProfileForm } from './ProfileForm'
 import HeaderSection from './HeaderSection'
 import { SECTION_IDS } from '../../../lib/profile-limits'
@@ -23,7 +23,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     p = (await getProfile(session))?.value ?? {}
   } catch (err) {
     expired = err instanceof SessionExpiredError
-    loadError = err instanceof RepoError ? err.message : 'Could not read your repository.'
+    loadError = readFailureMessage(err)
   }
   const color = normalizeBackgroundColor(p.backgroundColor)
   return (

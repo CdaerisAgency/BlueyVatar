@@ -1,7 +1,7 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { currentDid } from '../../../lib/auth'
+import { currentDid, signedInDid } from '../../../lib/auth'
 import { cfSaasConfig, createHostname, deleteHostname, fallbackOrigin, CfError } from '../../../lib/cf-saas'
 import { getDomainStore } from '../../../lib/domain-store'
 import { validateCustomHostname } from '../../../lib/domains'
@@ -46,8 +46,7 @@ export async function addDomain(_prev: DomainState, form: FormData): Promise<Dom
 }
 
 export async function removeDomain(): Promise<void> {
-  const did = await currentDid()
-  if (!did) return redirect('/login')
+  const did = await signedInDid()
   const wait = await limited(['domain.did', 'domain.ip'], did)
   if (wait) return back(wait)
   const store = getDomainStore()

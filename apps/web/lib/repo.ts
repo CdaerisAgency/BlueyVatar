@@ -51,8 +51,12 @@ export type ProfileRecord = {
   [k: string]: unknown
 }
 export type StoredImage = { uri: string; cid: string; rkey: string; value: ImageRecord }
+/** A stored image's label: its alt text, or the day it was added. */
+export const imageName = (i: StoredImage | undefined): string => (i ? i.value.alt || `Image from ${i.value.createdAt.slice(0, 10)}` : 'Image missing')
 
 export class RepoError extends Error {}
+/** What a page shows when its repository cannot be read. */
+export const readFailureMessage = (err: unknown): string => (err instanceof RepoError ? err.message : 'Could not read your repository.')
 /** The stored link to the person's atproto account cannot be restored. They need to sign in again. */
 export class SessionExpiredError extends RepoError {}
 

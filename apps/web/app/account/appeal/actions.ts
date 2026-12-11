@@ -1,7 +1,7 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { currentDid } from '../../../lib/auth'
+import { signedInDid } from '../../../lib/auth'
 import { cleanStatement, submitAppeal } from '../../../lib/appeals'
 import { reportError } from '../../../lib/obs'
 import { limited } from '../../../lib/rate-guard'
@@ -12,8 +12,7 @@ const back = (action: unknown, key: 'sent' | 'error', value: string): never =>
 
 /** Signed-in owners only. The statement is never logged. */
 export async function submitAppealAction(form: FormData): Promise<void> {
-  const did = await currentDid()
-  if (!did) return redirect('/login')
+  const did = await signedInDid()
   const action = form.get('action')
   const wait = await limited(['appeal.did', 'appeal.ip'], did)
   if (wait) return back(action, 'error', wait)

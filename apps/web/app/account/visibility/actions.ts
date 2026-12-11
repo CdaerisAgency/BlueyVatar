@@ -1,8 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
-import { currentDid } from '../../../lib/auth'
+import { signedInDid } from '../../../lib/auth'
 import { getDashboardStore } from '../../../lib/dashboard-store'
 import { parseVisibilityForm } from '../../../lib/visibility'
 
@@ -12,8 +11,7 @@ export interface VisibilityState {
 }
 
 export async function saveVisibility(_prev: VisibilityState, form: FormData): Promise<VisibilityState> {
-  const did = await currentDid()
-  if (!did) return redirect('/login')
+  const did = await signedInDid()
   const r = parseVisibilityForm({
     keyedOnly: form.get('keyedOnly') === 'on',
     domainAllowlistOn: form.get('domainAllowlistOn') === 'on',

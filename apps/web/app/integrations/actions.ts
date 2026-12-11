@@ -1,7 +1,7 @@
 'use server'
 
 import { redirect, unstable_rethrow } from 'next/navigation'
-import { currentDid, oauthClient, rememberNext } from '../../lib/auth'
+import { oauthClient, rememberNext, signedInDid } from '../../lib/auth'
 import { consentScope, pushAppsEnabled } from '../../lib/oauth'
 import { PUSH_APPS, pushApp, type PushApp } from '../../lib/push-apps'
 import { disableApp, enableApp, pushToApp, restorePrevious, hasPushPermission, type SyncOutcome } from '../../lib/push-sync'
@@ -17,10 +17,6 @@ const fromForm = (form: FormData): From => (form.get('from') === 'avatars' ? 'av
 const back = (from: From, key: 'error' | 'done' | 'ask', value: string): never => redirect(`${PAGES[from]}?${key}=${encodeURIComponent(value)}`)
 const finish = (from: From, o: SyncOutcome): never => back(from, o.ok ? 'done' : 'error', o.message)
 
-async function signedIn(): Promise<string> {
-  return (await currentDid()) ?? redirect('/login')
-}
-
 function appFrom(form: FormData): PushApp | undefined {
   return pushApp(String(form.get('app') ?? ''))
 }
@@ -35,7 +31,7 @@ const defaultImage = async (did: string) => {
  * app's permission it goes straight to the last step, otherwise it starts the consent step for this one app.
  */
 export async function savePushChoice(form: FormData): Promise<void> {
-  const did = await signedIn()
+  const did = await signedInDid()
   const app = appFrom(form)
   if (!app) return back('integrations', 'error', 'That app is not on the list.')
   if (!pushAppsEnabled()) return back('integrations', 'error', 'Pushing to apps is not switched on yet.')
@@ -62,7 +58,7 @@ export async function savePushChoice(form: FormData): Promise<void> {
 
 /** The last step: turns the app on once the permission is held. `create=yes` is the answer to "create a profile record?". */
 export async function finishPush(form: FormData): Promise<void> {
-  const did = await signedIn()
+  const did = await signedInDid()
   const app = appFrom(form)
   if (!app) return back('integrations', 'error', 'That app is not on the list.')
   if (!pushAppsEnabled()) return back('integrations', 'error', 'Pushing to apps is not switched on yet.')
@@ -84,7 +80,7 @@ export async function finishPush(form: FormData): Promise<void> {
 
 /** The "Push to <app>" button on one image. */
 export async function pushImage(form: FormData): Promise<void> {
-  const did = await signedIn()
+  const did = await signedInDid()
   const from = fromForm(form)
   const app = appFrom(form)
   if (!app) return back(from, 'error', 'That app is not on the list.')
@@ -104,7 +100,7 @@ export async function pushImage(form: FormData): Promise<void> {
 
 /** The undo for one app. */
 export async function restorePush(form: FormData): Promise<void> {
-  const did = await signedIn()
+  const did = await signedInDid()
   const from = fromForm(form)
   const app = appFrom(form)
   if (!app) return back(from, 'error', 'That app is not on the list.')
@@ -120,7 +116,7 @@ export async function restorePush(form: FormData): Promise<void> {
 }
 
 export async function dismissPushNotice(form: FormData): Promise<void> {
-  const did = await signedIn()
+  const did = await signedInDid()
   const app = appFrom(form)
   if (app) await getPushStore().dismissNotice(did, app.id)
   return redirect(PAGES[fromForm(form)])

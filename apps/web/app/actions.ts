@@ -3,7 +3,7 @@
 import { isSha256Hex } from '@blueyvatar/core'
 import { redirect } from 'next/navigation'
 import { checkCode, MAX_ATTEMPTS } from '../lib/codes'
-import { currentDid, oauthClient } from '../lib/auth'
+import { oauthClient, signedInDid } from '../lib/auth'
 import { confirmLink, sendCode } from '../lib/link'
 import { emailLinkScope } from '../lib/oauth'
 import { failed, limited, lockedOut } from '../lib/rate-guard'
@@ -25,16 +25,14 @@ async function authorize(input: string, scope: string): Promise<never> {
 
 /** Re-authorizes with account:email. The email session is discarded right after linking. */
 export async function linkEmail(): Promise<void> {
-  const did = await currentDid()
-  if (!did) return redirect('/login')
+  const did = await signedInDid()
   const wait = await limited(['login.did', 'login.ip'], did)
   if (wait) return to('/account', 'error', wait)
   await authorize(did, emailLinkScope())
 }
 
 export async function addEmail(form: FormData): Promise<void> {
-  const did = await currentDid()
-  if (!did) return redirect('/login')
+  const did = await signedInDid()
   const wait = await limited(['addEmail.did', 'addEmail.ip'], did)
   if (wait) return to('/account', 'error', wait)
   let outcome
@@ -48,8 +46,7 @@ export async function addEmail(form: FormData): Promise<void> {
 }
 
 export async function verifyCode(form: FormData): Promise<void> {
-  const did = await currentDid()
-  if (!did) return redirect('/login')
+  const did = await signedInDid()
   // Failures count per account across codes, so asking for a fresh code does not reset the guess budget.
   const locked = await lockedOut('codeFail.did', did)
   if (locked) return to('/account', 'error', locked)
@@ -73,16 +70,14 @@ export async function verifyCode(form: FormData): Promise<void> {
 }
 
 export async function unlink(form: FormData): Promise<void> {
-  const did = await currentDid()
-  if (!did) return redirect('/login')
+  const did = await signedInDid()
   const hash = String(form.get('hash') ?? '')
   if (isSha256Hex(hash)) await getStore().links.remove(did, hash)
   return redirect('/account')
 }
 
 export async function makePrimary(form: FormData): Promise<void> {
-  const did = await currentDid()
-  if (!did) return redirect('/login')
+  const did = await signedInDid()
   const hash = String(form.get('hash') ?? '')
   if (isSha256Hex(hash)) await getStore().links.setPrimary(did, hash)
   return redirect('/account')

@@ -82,6 +82,11 @@ export async function requireDid(path: string): Promise<string> {
   return did
 }
 
+/** For server actions: the signed-in DID, or a redirect to /login. */
+export async function signedInDid(): Promise<string> {
+  return (await currentDid()) ?? redirect('/login')
+}
+
 export async function setSessionCookie(did: string): Promise<void> {
   const jar = await cookies()
   const sid = await getStore().sessions.create(did, deviceHint((await headers()).get('user-agent')))
