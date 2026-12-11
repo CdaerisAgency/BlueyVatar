@@ -106,6 +106,16 @@ describe('viewer store', () => {
     expect(store.getViewer()).toEqual(signedOut)
   })
 
+  it('keeps a signed-in header when a Back/forward cache refresh fails every retry', async () => {
+    store.subscribeViewer(vi.fn())
+    await vi.runAllTimersAsync()
+    fetchMock.mockImplementation(async () => fail(503))
+    win.show(true)
+    await vi.runAllTimersAsync()
+    expect(fetchMock).toHaveBeenCalledTimes(1 + store.RETRY_DELAYS_MS.length)
+    expect(store.getViewer()).toEqual(signedIn)
+  })
+
   it('lets a newer request win over an older one still retrying', async () => {
     fetchMock.mockImplementationOnce(async () => fail())
     store.subscribeViewer(vi.fn())

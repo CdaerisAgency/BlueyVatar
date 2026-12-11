@@ -8,8 +8,8 @@
  * neutral placeholder instead of "Sign in" (issue #424).
  *
  * A failed request (network error, a non-OK status such as the 503 the route sends when the session lookup fails, or a
- * body that is not a viewer) is retried. Only after every retry fails does the state fall back to signed out, so a
- * visitor still gets a way to sign in.
+ * body that is not a viewer) is retried. When every retry fails, an unknown state falls back to signed out, so a
+ * visitor still gets a way to sign in, and a known state stays as it is (a failed refresh never signs the header out).
  */
 
 export type ClientViewer = { signedIn: false } | { signedIn: true; name: string; initial: string; avatarSrc?: string | null }
@@ -67,7 +67,7 @@ export async function refreshViewer(): Promise<void> {
     if (mine !== generation) return
     if (v) return set(v)
   }
-  set(SIGNED_OUT)
+  if (current === null) set(SIGNED_OUT)
 }
 
 /** A page restored from the Back/forward cache keeps its old state, so ask again (for example, after signing out). */

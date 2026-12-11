@@ -61,6 +61,33 @@ test.describe('signed in, with JavaScript', () => {
   })
 })
 
+/** The header account slot's box while /api/viewer is held back, and again after it answers. */
+async function slotBoxes(page: Page) {
+  let release!: () => void
+  const held = new Promise<void>((r) => (release = r))
+  await page.route('**/api/viewer', async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/')
+  const slot = page.locator('header [data-viewer]')
+  await expect(slot).toHaveAttribute('data-viewer', 'unknown')
+  const before = await slot.boundingBox()
+  release()
+  await expect(slot).not.toHaveAttribute('data-viewer', 'unknown')
+  return { before, after: await slot.boundingBox() }
+}
+
+for (const signedInToo of [false, true]) {
+  test(`the account slot keeps its size when it swaps (${signedInToo ? 'signed in' : 'signed out'})`, async ({ page, context }) => {
+    if (signedInToo) await signIn(context)
+    const { before, after } = await slotBoxes(page)
+    expect(before).not.toBeNull()
+    expect(after).toEqual(before)
+  })
+}
+
 test('signed out, the header swaps the placeholder for Sign in', async ({ page }) => {
   await page.goto('/')
   await expect(mainSignIn(page)).toHaveAttribute('href', '/login')
