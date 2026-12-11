@@ -9,7 +9,7 @@ import type { Purge } from '../cache-purge'
  * reviewer must decide.
  */
 export async function decideAppeal(
-  pool: pg.Pool, purge: Purge, actor: string, appealId: number, outcome: 'upheld' | 'overturned', note: string, meta: AuditMeta = {},
+  pool: pg.Pool, purge: Purge, actor: string, appealId: number, outcome: 'upheld' | 'overturned', note: string, meta: AuditMeta = {}, afterDecision?: (c: pg.PoolClient) => Promise<void>,
 ): Promise<Result<{ did: string; appealId: number; outcome: 'upheld' | 'overturned' }>> {
   const done = await inTx(pool, async (c) => {
     const { rows } = await c.query<{ did: string; action: string; actor: string; target_cid: string | null; action_id: string }>(
@@ -47,6 +47,7 @@ export async function decideAppeal(
         cids = r.rows.map((x) => x.cid)
       }
     }
+    await afterDecision?.(c)
     return { did: ap.did, cids }
   })
   if ('error' in done) return { ok: false, error: done.error! }

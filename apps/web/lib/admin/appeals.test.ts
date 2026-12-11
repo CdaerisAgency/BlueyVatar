@@ -79,4 +79,16 @@ describe.skipIf(!url)('overturning an appeal reverses only what the appealed act
     const rows = await pool.query<{ cid: string; unblocked_at: Date | null }>('SELECT cid, unblocked_at FROM blocked_images WHERE did = $1', [d])
     expect(Object.fromEntries(rows.rows.map((r) => [r.cid, r.unblocked_at !== null]))).toEqual({ [a]: true, [b]: true, [other]: false })
   })
+
+  it('rolls the decision back when the case cannot be closed in the same step', async () => {
+    const d = did()
+    const a = cid()
+    await pool.query("INSERT INTO blocked_images (did, cid, reason, blocked_by, kind) VALUES ($1, $2, 'r', $3, 'takedown')", [d, a, ACTOR])
+    const appealId = await appealOn('block_image', d, a)
+    const failClose = async () => {
+      throw new Error('case update failed')
+    }
+    await expect(decideAppeal(pool, purge, DECIDER, appealId, 'overturned', 'ok', {}, failClose)).rejects.toThrow('case update failed')
+    expect((await pool.query('SELECT unblocked_at FROM blocked_images WHERE did = $1', [d])).rows[0].unblocked_at).toBeNull()
+  })
 })

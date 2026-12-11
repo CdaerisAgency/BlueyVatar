@@ -131,9 +131,8 @@ export async function performCaseAction(pool: pg.Pool, actor: string, input: Act
     if (!appealId) return { ok: false, error: 'This case has no appeal.' }
     if (c0.locked_by !== actor || !c0.locked_until || c0.locked_until < now) return { ok: false, error: lockMessage(c0, actor, now) }
     const outcome = input.action === 'uphold' ? 'upheld' : 'overturned'
-    const r = await decideAppeal(pool, purgeFn, actor, appealId, outcome, reason, { caseId: c0.id, policy: policy.id })
+    const r = await decideAppeal(pool, purgeFn, actor, appealId, outcome, reason, { caseId: c0.id, policy: policy.id }, (q) => finishCase(q, c0.id, actor, now))
     if (!r.ok) return r
-    await finishCase(pool, c0.id, actor, now)
     return { ok: true, message: `Appeal ${appealId} ${outcome}.`, purge: null, notice: null, reportIds: [], resolved: true, reportOutcome: 'actioned', actionId: 0, appeal: { did: r.did, appealId, outcome } }
   }
 
