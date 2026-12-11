@@ -1,6 +1,6 @@
 # Self-hosting guide (v1)
 
-This guide covers running BlueyVatar on your own infrastructure (issue #39, spec section 3 row 30). It collects what the repository already documents in [deploy.md](deploy.md), `.env.example` (shared variables) with `apps/*/.env.example` (per app), and the `fly/` configs. The project has no license yet, so check the repository for a `LICENSE` file before you rely on the code for your own deployment. Anything the repo does not document is marked "not yet documented".
+This guide covers running BlueyVatar on your own infrastructure (issue #39, spec section 3 row 30). It collects what the repository already documents in [deploy.md](deploy.md), `.env.example` (shared variables) with `apps/*/.env.example` (per app), and the `fly/` configs. Licensed per component; see [docs/licensing-v2.md](../licensing-v2.md) and the `LICENSE` file in each directory. Anything the repo does not document is marked "not yet documented".
 
 Nothing here has been run as a self-hosted install by the maintainers. The Fly.io and Neon setup in [deploy.md](deploy.md) is the reference deployment.
 
@@ -10,7 +10,7 @@ Nothing here has been run as a self-hosted install by the maintainers. The Fly.i
 | --- | --- | --- | --- | --- |
 | web | Next.js app: atproto OAuth sign-in, profile pages, account dashboard | `cd apps/web && node_modules/.bin/next start -H 0.0.0.0 -p 3000` | 3000 | yes |
 | delivery | Hono API that serves `/avatar`, `/u`, and signed `/img` paths | `node apps/delivery/dist/server.js` | 3001 (`PORT`) | yes, health check at `/healthz` |
-| indexer | Follows Tap and writes record changes to Postgres | `node apps/indexer/dist/index.js` | none (no HTTP server) | no |
+| indexer | Follows Tap and writes record changes to Postgres | `node apps/indexer/dist/index.js` | 8080 (health check only) | no |
 | Tap | Sync service that the indexer connects to | image `ghcr.io/bluesky-social/indigo/tap` | 2480 | no |
 | Postgres | Shared database | any Postgres; CI uses `postgres:16` | 5432 | no |
 
@@ -108,7 +108,7 @@ services:
     image: postgres:16
     environment:
       POSTGRES_PASSWORD: change-me
-      POSTGRES_DB: BlueyVatar
+      POSTGRES_DB: blueyvatar
     volumes:
       - pgdata:/var/lib/postgresql/data
 
