@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation'
 import { clearSessionCookie, currentDid, oauthClient } from '../../../../lib/auth'
 import { confirmationMatches, deleteAccountData, DeletionBlocked } from '../../../../lib/account-data'
-import { attestationWriter } from '../../../../lib/attestation'
+import { attestationWriter } from '@blueyvatar/core/verification'
 import { stripeClient } from '../../../../lib/billing/stripe'
 import { purgeImagePrefixes } from '../../../../lib/cache-purge'
 import { cfSaasConfig, deleteHostname } from '../../../../lib/cf-saas'

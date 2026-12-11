@@ -1,5 +1,5 @@
 import type { OAuthSession } from '@atproto/oauth-client-node'
-import { CLAIM_COLLECTION, type ClaimRecord } from './claims'
+import { CLAIM_COLLECTION, type ClaimRecord } from '@blueyvatar/core/verification'
 import { RepoError, rkeyOf, xrpc, type StrongRef } from './repo'
 
 export type StoredClaim = { uri: string; cid: string; rkey: string; value: ClaimRecord }

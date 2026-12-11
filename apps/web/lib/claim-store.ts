@@ -1,4 +1,4 @@
-import type { ClaimRecord, OAuthProvider } from './claims'
+import type { ClaimRecord, OAuthProvider } from '@blueyvatar/core/verification'
 import { type MastodonApp } from '@blueyvatar/core/verification'
 import { singleton } from './pool'
 import { inTx } from './tx'

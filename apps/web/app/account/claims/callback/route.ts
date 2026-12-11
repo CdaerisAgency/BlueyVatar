@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { currentDid } from '../../../../lib/auth'
 import { getClaimStore } from '../../../../lib/claim-store'
-import { PLATFORM_LABELS, isOAuthProvider, normalizeClaim, providerClaimMatches, providerConfig, providerIdentities } from '../../../../lib/claims'
+import { PLATFORM_LABELS, isOAuthProvider, normalizeClaim, providerClaimMatches, providerConfig, providerIdentities } from '@blueyvatar/core/verification'
 import { getClaim } from '../../../../lib/claims-repo'
 import { githubClaimMatches, githubConfig, githubLogin } from '../../../../lib/github-oauth'
 import { accountUrl, mastodonClaimMatches } from '@blueyvatar/core/verification'

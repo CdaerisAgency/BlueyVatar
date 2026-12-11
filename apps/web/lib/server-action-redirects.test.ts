@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { addClaim, verifyClaim } from '../app/account/claims/actions'
 import { makeDefault } from '../app/account/avatars/actions'
 import { pushImage } from '../app/integrations/actions'
-import { PLATFORM_LABELS, normalizeClaim } from './claims'
+import { PLATFORM_LABELS, normalizeClaim } from '@blueyvatar/core/verification'
 
 // next/navigation's redirect() throws a RedirectError; the real unstable_rethrow must let it pass through.
 const h = vi.hoisted(() => {

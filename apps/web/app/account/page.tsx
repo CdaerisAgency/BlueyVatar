@@ -7,7 +7,7 @@ import { describeLinkedEmails, readPrimaryAddress } from '../../lib/linked-email
 import { getDashboardStore } from '../../lib/dashboard-store'
 import { CHECKLIST_COOKIE, checklist, parsePrefs } from '../../lib/onboarding'
 import { getClaimStore } from '../../lib/claim-store'
-import { PLATFORM_LABELS } from '../../lib/claims'
+import { PLATFORM_LABELS } from '@blueyvatar/core/verification'
 import { listClaims, repoHandle } from '../../lib/claims-repo'
 import { PUBLIC_URL } from '../../lib/oauth'
 import { publicDeliveryBase } from '../../lib/delivery-base'

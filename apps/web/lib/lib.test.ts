@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emailHash, emailMd5 } from '@blueyvatar/core'
-import { ConsoleSender, DEFAULT_FROM, ResendSender, emailSender } from './email'
+import { ConsoleSender, DEFAULT_FROM, ResendSender, emailSender } from '@blueyvatar/core/verification'
 import { CODE_TTL_MS, MAX_ATTEMPTS, checkCode, generateCode, hashCode, newPending } from './codes'
 import { maskEmail, looksLikeEmail } from './mask'
 import { isTrustedPds, linkMethod, parseTrustedHosts, pdsHost } from './pds'
