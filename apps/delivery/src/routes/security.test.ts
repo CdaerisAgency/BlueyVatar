@@ -144,5 +144,19 @@ describe('origin lockdown wiring', () => {
       expect(restricted.status).toBe(404)
       expect(await restricted.json()).toEqual(await unlinked.json())
     })
+
+    it('answers a self-labeled account on profile JSON like an unlinked hash', async () => {
+      const { app, deps } = setup()
+      const labels = { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: '!no-unauthenticated' }] }
+      const base = deps.resolver.getRecord
+      const labeledApp = createApp({
+        ...deps,
+        resolver: { ...deps.resolver, getRecord: async (i, c, r) => (c === 'app.bsky.actor.profile' ? { labels } : base(i, c, r)) },
+      })
+      const labeled = await labeledApp.request(`/profile/${emailHash('alice@example.com')}`)
+      const unlinked = await app.request(`/profile/${emailHash('nobody@example.com')}`)
+      expect(labeled.status).toBe(404)
+      expect(await labeled.text()).toBe(await unlinked.text())
+    })
   })
 })
