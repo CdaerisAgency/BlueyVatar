@@ -3,7 +3,7 @@ import { IdResolver } from '@atproto/identity'
 import { cborDecodeMulti } from '@atproto/common'
 import type { Label, LabelFrame, LabelSource } from './labels.js'
 
-/** Frames buffered while the consumer is busy. Past this the socket is dropped; the cursor resumes from the last applied frame. */
+/** Frames buffered while the consumer is busy. Past this the socket pauses until the consumer catches up. */
 const MAX_QUEUED_FRAMES = 1000
 
 /**
@@ -36,13 +36,10 @@ export function wsLabelSource(did: string, resolver = new IdResolver({})): Label
     const queue: (LabelFrame | Error | 'end')[] = []
     let wake: (() => void) | null = null
     const push = (x: LabelFrame | Error | 'end') => { queue.push(x); wake?.(); wake = null }
+    let paused = false
     ws.on('message', (d: Buffer) => {
-      if (queue.length >= MAX_QUEUED_FRAMES) {
-        push(new Error(`label queue full at ${MAX_QUEUED_FRAMES} frames; reconnecting from the stored cursor`))
-        ws.terminate()
-        return
-      }
       try { const f = parseLabelMessage(d); if (f) push(f) } catch (e) { push(e as Error) }
+      if (queue.length >= MAX_QUEUED_FRAMES && !paused) { paused = true; ws.pause() }
     })
     ws.on('error', (e) => push(e))
     ws.on('close', () => push('end'))
@@ -50,6 +47,7 @@ export function wsLabelSource(did: string, resolver = new IdResolver({})): Label
       for (;;) {
         while (queue.length === 0) await new Promise<void>((r) => (wake = r))
         const next = queue.shift()!
+        if (paused && queue.length < MAX_QUEUED_FRAMES) { paused = false; ws.resume() }
         if (next === 'end') return
         if (next instanceof Error) throw next
         yield next
