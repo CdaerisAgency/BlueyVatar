@@ -146,11 +146,11 @@ export async function performCaseAction(pool: pg.Pool, actor: string, input: Act
     const did = cs.subject_did
     const meta = { caseId: cs.id, policy: policy.id }
     let cids: string[] = []
-    let actionId = 0
+    let actionId: number
     let resolves = false
     let toStatus: CaseRow['status'] | null = null
     let reportOutcome: 'actioned' | 'dismissed' = 'actioned'
-    let detail: Record<string, unknown> = {}
+    let detail: Record<string, unknown>
     let childFlag = false
 
     switch (action) {

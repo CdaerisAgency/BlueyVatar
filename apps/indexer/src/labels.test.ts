@@ -38,11 +38,15 @@ describe('runLabeler with a fake label stream', () => {
     }
     let attempts = 0
     let stop = false
-    const source = () => (async function* () {
-      attempts++
-      if (attempts === 6) stop = true
-      throw new Error('cursor error')
-    })()
+    const source = () => ({
+      [Symbol.asyncIterator]: () => ({
+        next: async () => {
+          attempts++
+          if (attempts === 6) stop = true
+          throw new Error('cursor error')
+        },
+      }),
+    })
     const spy = vi.spyOn(errors, 'captureException')
     await runLabeler(SRC, source, store, { stopped: () => stop, sleep: async () => {} })
     expect(spy).toHaveBeenCalledTimes(1)

@@ -33,7 +33,7 @@ export default async function AvatarsPage({ searchParams }: { searchParams: Prom
   let pds = ''
   let bskyCid: string | null = null
   let loadError: string | null = null
-  let pushApps: { app: PushApp; state: PushState }[] = []
+  const pushApps: { app: PushApp; state: PushState }[] = []
   try {
     const session = await repoSession(did)
     // Apps whose permission this session holds. The buttons below push to those, and nothing else changes here.

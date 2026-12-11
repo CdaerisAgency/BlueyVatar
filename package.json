@@ -10,6 +10,7 @@
     "build": "pnpm -r build",
     "build:libs": "pnpm --filter @blueyvatar/core build && pnpm --filter @blueyvatar/hovercards build && pnpm --filter @blueyvatar/avatar build",
     "typecheck": "pnpm -r typecheck",
+    "lint": "eslint -c tools/lint/eslint.config.mjs .",
     "test": "node tools/check-test-db.mjs && pnpm -r --no-bail test",
     "changelog:fold": "node tools/changelog/fold.mjs",
     "tap:live": "bash tools/tap-live.sh",
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@atproto/lex": "0.8.0",
     "@types/node": "26.6.11",
+    "eslint": "10.17.0",
     "knip": "^6.55.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2"

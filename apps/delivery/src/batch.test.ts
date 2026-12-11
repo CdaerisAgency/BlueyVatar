@@ -15,7 +15,7 @@ class CountingLimiter extends MemoryRateLimiter {
 
 describe('BatchedRateLimiter', () => {
   it('writes through once per window and then counts locally', async () => {
-    let t = 1_000_000
+    const t = 1_000_000
     const inner = new CountingLimiter(() => Math.floor(t / 1000))
     const rl = new BatchedRateLimiter(inner, { flushMs: 0, now: () => t })
     for (let i = 0; i < 50; i++) await rl.hit('ip:a', 100, 60)

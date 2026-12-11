@@ -386,7 +386,7 @@ function checkRows(input: ProfileInput, out: ProfileFields, errors: ProfileError
       const label = r.label.trim()
       if (graphemeCount(label) > MAX_SOCIAL_LABEL_GRAPHEMES) errors[`socialLinks.${i}.label`] = `Link ${n}: the label can be at most ${MAX_SOCIAL_LABEL_GRAPHEMES} characters.`
       const raw = r.url.trim()
-      let u: URL | null = null
+      let u: URL | null
       try {
         u = raw.length <= MAX_SOCIAL_URL_LENGTH ? new URL(raw) : null
       } catch {

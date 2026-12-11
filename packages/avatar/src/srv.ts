@@ -110,6 +110,7 @@ function sanitizeDomain(input: string | null | undefined): string | null {
   const trimmed = input.trim()
   // domainToASCII parses like a URL host and silently drops everything after "/", "?" or "#", so
   // only non-ASCII (IDN) input goes through it. Plain input is validated as given.
+  // eslint-disable-next-line no-control-regex -- \u0000 starts the non-ASCII range being tested, not a control to strip
   const ascii = /[^\u0000-\u007f]/.test(trimmed) ? domainToASCII(trimmed) : trimmed
   return ascii ? sanitizeHostname(ascii) : null
 }

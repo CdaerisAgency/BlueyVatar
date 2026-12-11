@@ -22,7 +22,7 @@ const appHost = (): string => new URL(siteUrl(process.env.PUBLIC_URL, DEV_ORIGIN
 async function profileFor(host: string): Promise<string | null> {
   const hit = cache.get(host)
   if (hit) return hit.value
-  let id: string | null = null
+  let id: string | null
   try {
     id = await getDomainStore().profileFor(host)
   } catch (err) {

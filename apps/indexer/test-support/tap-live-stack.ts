@@ -183,7 +183,7 @@ export async function startManagedStack(runtime: 'docker' | 'binary'): Promise<L
     await waitForHealth(tapUrl, adminPassword, () => tapExit)
   } catch (e) {
     await stop()
-    throw new Error(`${(e as Error).message}\nTap logs: ${logs.slice(-2000)}`)
+    throw new Error(`${(e as Error).message}\nTap logs: ${logs.slice(-2000)}`, { cause: e })
   }
 
   return {

@@ -27,7 +27,6 @@ export default function AvatarRing({ src, alt, size = 88, referrerPolicy, webpSr
       {/* Avatars can be served by a PDS or the delivery app, so next/image optimization does not apply. */}
       <picture>
         {webpSrcSet && <source type="image/webp" srcSet={webpSrcSet} {...(sizes ? { sizes } : {})} />}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           className="absolute inset-[16%] size-[68%] rounded-full bg-bv-white object-cover"
           src={src}

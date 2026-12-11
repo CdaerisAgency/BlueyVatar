@@ -66,7 +66,9 @@ export async function startWeb(port, deliveryPort) {
   for (let i = 0; i < 120; i++) {
     try {
       if ((await fetch(`http://localhost:${port}/pricing`)).ok) return child
-    } catch {}
+    } catch {
+      // not listening yet: retry until the timeout
+    }
     await new Promise((r) => setTimeout(r, 500))
   }
   process.kill(-child.pid)

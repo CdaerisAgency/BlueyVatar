@@ -67,6 +67,8 @@ export type BugReportInput = {
 export type ParseResult = { ok: true; value: BugReportInput } | { ok: false; field: 'description' | 'contact' | 'page' | 'body' | 'screenshot'; error: string }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// Strips C0 control characters on purpose; user-supplied report text must not carry them.
+// eslint-disable-next-line no-control-regex
 const control = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g
 
 const text = (v: unknown, max: number): string => (typeof v === 'string' ? v.replace(control, '').trim().slice(0, max) : '')

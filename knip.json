@@ -9,7 +9,6 @@
   "workspaces": {
     ".": {
       "entry": [
-        "eslint.config.mjs",
         "tools/check-test-db.mjs",
         "tools/check-test-db.test.mjs",
         "tools/changelog/fold.mjs"
@@ -34,6 +33,9 @@
     },
     "apps/indexer": {
       "entry": ["src/index.ts", "src/ops-block.ts", "src/**/*.test.ts"]
+    },
+    "tools/lint": {
+      "entry": ["eslint.config.mjs"]
     },
     "packages/core": {
       "entry": ["src/index.ts", "src/moderation/index.ts", "src/verification/index.ts", "src/**/*.test.ts"]

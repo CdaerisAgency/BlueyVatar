@@ -57,7 +57,12 @@ export function memorySessions(clock: () => number): WebSessions {
     },
     async revokeAll(did) {
       let n = 0
-      for (const [id, v] of [...webSessions]) if (v.did === did) (webSessions.delete(id), n++)
+      for (const [id, v] of [...webSessions]) {
+        if (v.did === did) {
+          webSessions.delete(id)
+          n++
+        }
+      }
       floors.set(did, clock())
       return n
     },
