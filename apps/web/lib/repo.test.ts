@@ -121,4 +121,32 @@ describe('repoSession', () => {
     const images = await listImages(session as never)
     expect(images.map((i) => i.rkey)).toEqual(Array.from({ length: pages }, (_, i) => `r${i}`))
   })
+
+  it('stops when the server repeats a cursor instead of looping', async () => {
+    let calls = 0
+    const session = {
+      did: 'did:plc:x',
+      fetchHandler: vi.fn(async () => {
+        // Guard so a regression fails here instead of looping forever.
+        if (++calls > 60) throw new Error('listing never stopped')
+        return Response.json({ cursor: 'same', records: [{ uri: 'at://did:plc:x/x/r1', cid: 'c', value: {} }] })
+      }),
+    }
+    const images = await listImages(session as never)
+    expect(session.fetchHandler).toHaveBeenCalledTimes(2)
+    expect(images.map((i) => i.rkey)).toEqual(['r1'])
+  })
+
+  it('stops with an error after 50 pages instead of reading forever', async () => {
+    const session = {
+      did: 'did:plc:x',
+      fetchHandler: vi.fn(async (url: string) => {
+        const page = Number(new URL(url, 'https://pds.test').searchParams.get('cursor') ?? 0)
+        if (page > 60) throw new Error('listing never stopped')
+        return Response.json({ cursor: String(page + 1), records: [{ uri: `at://did:plc:x/x/r${page}`, cid: `c${page}`, value: {} }] })
+      }),
+    }
+    await expect(listImages(session as never)).rejects.toBeInstanceOf(RepoError)
+    expect(session.fetchHandler).toHaveBeenCalledTimes(50)
+  })
 })
