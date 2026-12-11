@@ -8,7 +8,7 @@ import { stripeClient } from '../../../../lib/billing/stripe'
 import { purgeImagePrefixes } from '../../../../lib/cache-purge'
 import { cfSaasConfig, deleteHostname } from '../../../../lib/cf-saas'
 import { limited } from '../../../../lib/rate-guard'
-import { getPool } from '../../../../lib/store'
+import { getPool } from '../../../../lib/pool'
 
 const back = (error: string): never => redirect(`/account/settings/danger?error=${encodeURIComponent(error)}`)
 

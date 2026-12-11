@@ -6,7 +6,7 @@ import { accountSummary, blockAll, cleanReason, listActions, recordAction } from
 import { decideAppeal } from './appeals'
 import { appealableActions, submitAppeal } from '../appeals'
 import { notifyReporters } from './followup'
-import { encryptJson } from '../token-crypto'
+import { encryptJson } from '@blueyvatar/core/verification'
 import { inTx } from '../tx'
 import { consumeTotp, createAdminSession, readAdminSession, revokeAdminSession } from './session'
 import { base32Decode, codeFor, matchStep, stepAt } from './totp'

@@ -1,6 +1,6 @@
 import type pg from 'pg'
 import { DID_RE } from '@blueyvatar/core/did'
-import { encryptJson } from './token-crypto'
+import { encryptJson } from '@blueyvatar/core/verification'
 
 export { REASONS, REASON_LABELS, type Reason }
 export type Source = 'profile' | 'avatar'

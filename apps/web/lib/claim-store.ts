@@ -1,8 +1,8 @@
 import type { ClaimRecord, OAuthProvider } from './claims'
-import type { MastodonApp } from './mastodon-oauth'
+import { type MastodonApp } from '@blueyvatar/core/verification'
 import { singleton } from './pool'
 import { inTx } from './tx'
-import { decryptJson, encryptJson } from './token-crypto'
+import { decryptJson, encryptJson } from '@blueyvatar/core/verification'
 
 export type AttestationRow = {
   uri: string

@@ -9,7 +9,7 @@ import { getDashboardStore } from '../../../lib/dashboard-store'
 import { PUBLIC_URL } from '../../../lib/oauth'
 import { canManageBilling } from '../../../lib/orgs/roles'
 import { memberRole, orgLicense } from '../../../lib/orgs/store'
-import { getPool } from '../../../lib/store'
+import { getPool } from '../../../lib/pool'
 import { trimSlash } from '../../../lib/trim-slash'
 
 async function ctx() {

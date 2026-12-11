@@ -5,12 +5,12 @@ import { claimLabel, normalizeClaim, parseMastodonUri, profileLinkFor } from './
 import { methodFor, platformAvailable } from './claim-providers'
 import { OAUTH_PROVIDERS, dnsProofName, providerAuthorizeUrl, providerClaimMatches, providerConfig, providerIdentities, verifyBluesky, verifyDnsTxt, type OAuthProvider, type TxtResolver } from './claims'
 import { githubAuthorizeUrl, githubClaimMatches, githubLogin } from './github-oauth'
-import { accountUrl, authorizeUrl, mastodonClaimMatches, registerApp, type MastodonApp } from './mastodon-oauth'
-import { extractRelMe, hasRelMeLink, sameUrl } from './relme'
-import { guardedLookup, SafeFetchError, type Fetcher } from './safe-fetch'
-import { isPrivateIp, isPublicHostname, parseSafeHttpsUrl } from './safe-url'
+import { accountUrl, authorizeUrl, mastodonClaimMatches, registerApp, type MastodonApp } from '@blueyvatar/core/verification'
+import { extractRelMe, hasRelMeLink, sameUrl } from '@blueyvatar/core/verification'
+import { guardedLookup, SafeFetchError, type Fetcher } from '@blueyvatar/core/verification'
+import { isPrivateIp, isPublicHostname, parseSafeHttpsUrl } from '@blueyvatar/core/verification'
 import { coolingDown } from './verification-service'
-import { verifyRelMe } from './verify'
+import { verifyRelMe } from '@blueyvatar/core/verification'
 
 const norm = (p: string, i: string) => {
   const r = normalizeClaim(p, i)

@@ -6,7 +6,7 @@ import { HOLD_MS, MAX_LINKED_EMAILS, decideLink } from './email-policy'
 import type { EmailSender } from './email'
 import { confirmLink, sendCode } from './link'
 import { emailDomain } from './mask'
-import { decryptJson, encryptJson } from './token-crypto'
+import { decryptJson, encryptJson } from '@blueyvatar/core/verification'
 import { memoryStore, pgStore, type Store } from './store'
 import { createSchemaPool, testDbUrl, useSchema } from './testing/pg-schema'
 

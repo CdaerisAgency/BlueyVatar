@@ -5,7 +5,7 @@ import { currentDid } from '../../../lib/auth'
 import { cleanStatement, submitAppeal } from '../../../lib/appeals'
 import { reportError } from '../../../lib/obs'
 import { limited } from '../../../lib/rate-guard'
-import { getPool } from '../../../lib/store'
+import { getPool } from '../../../lib/pool'
 
 const back = (action: unknown, key: 'sent' | 'error', value: string): never =>
   redirect(`/account/appeal?action=${encodeURIComponent(String(action ?? ''))}&${key}=${encodeURIComponent(value)}`)

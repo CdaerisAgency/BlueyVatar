@@ -2,7 +2,7 @@ import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { currentDid } from '../auth'
 import { PUBLIC_URL } from '../oauth'
-import { getPool } from '../store'
+import { getPool } from '../pool'
 import { ADMIN_COOKIE, ADMIN_SESSION_TTL_MS, adminEnabled, isAdminDid } from './config'
 import { readAdminSession } from './session'
 

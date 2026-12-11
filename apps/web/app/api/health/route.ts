@@ -1,5 +1,5 @@
 import { REQUEST_ID_HEADER, requestIdFrom } from '@blueyvatar/core'
-import { getPool } from '../../../lib/store'
+import { getPool } from '../../../lib/pool'
 import { log } from '../../../lib/obs'
 
 export const dynamic = 'force-dynamic'

@@ -1,5 +1,5 @@
 import type { LinkRow } from './store'
-import { decryptJson } from './token-crypto'
+import { decryptJson } from '@blueyvatar/core/verification'
 
 export type LinkedEmailView = {
   /** The full address (for the signed-in owner) or a masked form such as `***@cdaeris.com`. */

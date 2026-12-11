@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pgClaimStore } from './claim-store'
-import { decryptJson } from './token-crypto'
+import { decryptJson } from '@blueyvatar/core/verification'
 
 // A pool stub that records the last query and returns the rows it is given.
 function fakePool(rows: Record<string, unknown>[] = []) {

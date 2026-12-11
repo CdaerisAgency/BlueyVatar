@@ -4,7 +4,7 @@ import { requireDid } from '../../../lib/auth'
 import { resolvePlan } from '../../../lib/plan'
 import { STATS_DAYS, statsForPlan } from '../../../lib/profile-views'
 import { limited } from '../../../lib/rate-guard'
-import { getPool } from '../../../lib/store'
+import { getPool } from '../../../lib/pool'
 import { SignedInAs } from '../../../components/SignedInAs'
 
 export const metadata = { title: 'Profile views' }

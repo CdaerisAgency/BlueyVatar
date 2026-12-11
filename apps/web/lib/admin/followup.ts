@@ -1,8 +1,8 @@
 import type pg from 'pg'
-import { reportOutcomeNotice, type EmailSender } from '@blueyvatar/core/verification'
+import { reportOutcomeNotice, type EmailSender, decryptJson } from '@blueyvatar/core/verification'
 import { EMAIL_RE } from '@blueyvatar/core/patterns'
 import { reportError } from '../obs'
-import { decryptJson } from '../token-crypto'
+
 
 export type FollowUp = { sent: number; skipped: number; failed: number }
 

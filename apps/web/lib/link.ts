@@ -7,7 +7,7 @@ import { decideLink, linkErrorMessage, movedNotice } from './email-policy'
 import { emailDomain, looksLikeEmail, maskEmail } from './mask'
 import { linkMethod, parseTrustedHosts, pdsHost } from './pds'
 import { getStore, type Store } from './store'
-import { decryptJson, encryptJson } from './token-crypto'
+import { decryptJson, encryptJson } from '@blueyvatar/core/verification'
 import { reportError } from './obs'
 
 export type LinkOutcome =

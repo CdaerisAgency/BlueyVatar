@@ -6,7 +6,7 @@ import { attachIssue, deleteScreenshot, saveScreenshot } from '../../../lib/bug-
 import { reportError } from '../../../lib/obs'
 import { limitedResult } from '../../../lib/rate-guard'
 import { siteUrl } from '../../../lib/site'
-import { getPool } from '../../../lib/store'
+import { getPool } from '../../../lib/pool'
 import { resolveHandle } from '../../../lib/viewer'
 
 export const dynamic = 'force-dynamic'

@@ -1,7 +1,7 @@
 import type pg from 'pg'
 import { maskDomain, maskEmail } from './mask'
-import { decryptJson } from './token-crypto'
-import { releaseAllPg } from './store'
+import { decryptJson } from '@blueyvatar/core/verification'
+import { releaseAllPg } from './email-links-pg'
 import { DELETE_STEPS, EXPORT_SOURCES, type SourceKey } from './account-data/sources'
 
 /** Stripe billing rows are kept this long after a user deletes their data (owner decision on issue #140). */
