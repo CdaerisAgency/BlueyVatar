@@ -26,6 +26,8 @@ if ( function_exists( 'mb_strtolower' ) ) {
 	check( 'unicode lowercase', blueyvatar_normalize_email( ' ÉLISE@Example.com ' ), 'élise@example.com' );
 }
 check( 'ascii lowercase and trim', blueyvatar_normalize_email( " \tAda@Example.COM\n" ), 'ada@example.com' );
+check( 'trims U+FEFF and U+00A0 like the JavaScript package', blueyvatar_normalize_email( "\u{FEFF}\u{00A0}Ada@Example.com" ), 'ada@example.com' );
+check( 'keeps U+0085 like the JavaScript package', blueyvatar_normalize_email( "\u{0085}Ada@Example.com" ), "\u{0085}ada@example.com" );
 // Shared base URL vectors (integrations/sdk-test-vectors.json). A null expected value means the plugin uses its default.
 $shared = json_decode( file_get_contents( __DIR__ . '/../../sdk-test-vectors.json' ), true );
 $cases  = $shared['baseUrl'] ?? array();
@@ -34,6 +36,28 @@ foreach ( $cases as $case ) {
 	$origin = $case['expected'] ?? BLUEYVATAR_DEFAULT_BASE_URL;
 	check( 'base url: ' . $case['name'], blueyvatar_avatar_url( $case['input'], $ada ), "$origin/avatar/$ada" );
 }
+foreach ( $shared['emailHash'] as $case ) {
+	check( 'email hash: ' . json_encode( $case['input'] ), blueyvatar_email_hash( $case['input'] ), $case['expected'] );
+}
+
+// Avatar vectors limited to options every plugin maps: no handle, did, format, quality, name, key, custom baseUrl, uppercase hash, URL default, or MD5 hash (plugins accept only 64-hex SHA-256; shared vectors also allow 32-hex MD5).
+$option_map = array( 'size' => 'size', 'default' => 'style', 'rating' => 'rating', 'forceDefault' => 'force_default' );
+$selected   = 0;
+foreach ( $shared['avatarUrl'] as $case ) {
+	$o = $case['options'];
+	if ( isset( $case['error'] ) || ! isset( $o['hash'] ) || strlen( $o['hash'] ) !== 64 || $o['hash'] !== strtolower( $o['hash'] ) || array_diff( array_keys( $o ), array_merge( array( 'hash' ), array_keys( $option_map ) ) ) !== array() || preg_match( '/^https?:/i', $o['default'] ?? '' ) ) {
+		continue;
+	}
+	$opts = array();
+	foreach ( $option_map as $from => $to ) {
+		if ( array_key_exists( $from, $o ) ) {
+			$opts[ $to ] = $o[ $from ];
+		}
+	}
+	check( 'avatar url: ' . $case['name'], blueyvatar_avatar_url( BLUEYVATAR_DEFAULT_BASE_URL, $o['hash'], $opts ), $case['expected'] );
+	++$selected;
+}
+check( 'shared avatar url vectors selected', $selected >= 8, true );
 
 check( 'bare url', blueyvatar_avatar_url( 'https://img.blueyvatar.com', $ada ), "https://img.blueyvatar.com/avatar/$ada" );
 check(

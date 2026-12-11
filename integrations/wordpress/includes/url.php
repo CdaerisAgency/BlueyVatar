@@ -21,7 +21,7 @@ const BLUEYVATAR_BASE_URL_PATTERN = '#^https://((?:[a-z0-9-]+\.)*[a-z0-9-]+)(?::
  * Trim and lowercase an email the same way the API and @blueyvatar/avatar do.
  */
 function blueyvatar_normalize_email( string $email ): string {
-	$trimmed = preg_replace( '/^\s+|\s+$/u', '', $email );
+	$trimmed = preg_replace( '/^[\x{0009}-\x{000D}\x{FEFF}\p{Z}]+|[\x{0009}-\x{000D}\x{FEFF}\p{Z}]+$/u', '', $email );
 	if ( null === $trimmed ) {
 		$trimmed = trim( $email );
 	}

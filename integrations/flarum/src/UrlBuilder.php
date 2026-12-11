@@ -25,7 +25,7 @@ final class UrlBuilder
      */
     public static function normalizeEmail(string $email): string
     {
-        $trimmed = preg_replace('/^\s+|\s+$/u', '', $email);
+        $trimmed = preg_replace('/^[\x{0009}-\x{000D}\x{FEFF}\p{Z}]+|[\x{0009}-\x{000D}\x{FEFF}\p{Z}]+$/u', '', $email);
         if ($trimmed === null) {
             $trimmed = trim($email);
         }

@@ -26,6 +26,13 @@ class url_builder_test extends TestCase
 		$this->assertSame('ada@example.com', url_builder::normalize_email(" \tAda@Example.COM\n"));
 	}
 
+	public function test_unicode_whitespace_is_trimmed_like_javascript()
+	{
+		// U+FEFF and U+00A0 are trimmed by String.prototype.trim; U+0085 is not.
+		$this->assertSame('ada@example.com', url_builder::normalize_email("\u{FEFF}\u{00A0}Ada@Example.com"));
+		$this->assertSame("\u{0085}ada@example.com", url_builder::normalize_email("\u{0085}Ada@Example.com"));
+	}
+
 	public function test_unicode_lowercase()
 	{
 		if (!function_exists('mb_strtolower'))
@@ -107,6 +114,44 @@ class url_builder_test extends TestCase
 		{
 			$this->assertSame($case['expected'], url_builder::normalize_base_url($case['input']), $case['name']);
 		}
+	}
+
+	public function test_shared_email_hash_vectors()
+	{
+		$shared = json_decode(file_get_contents(__DIR__ . '/../../sdk-test-vectors.json'), true);
+		foreach ($shared['emailHash'] as $case)
+		{
+			$this->assertSame($case['expected'], url_builder::email_hash($case['input']), 'email hash: ' . json_encode($case['input']));
+		}
+	}
+
+	public function test_shared_avatar_url_vectors()
+	{
+		$shared = json_decode(file_get_contents(__DIR__ . '/../../sdk-test-vectors.json'), true);
+		// Only options phpBB maps: no handle, did, format, quality, name, key, custom baseUrl, rating, forceDefault, uppercase hash, URL default, or MD5 hash (phpBB avatar_url accepts only 64-hex SHA-256 and maps only size and style).
+		$option_map = ['size' => 'size', 'default' => 'style'];
+		$selected = 0;
+		foreach ($shared['avatarUrl'] as $case)
+		{
+			$o = $case['options'];
+			if (isset($case['error']) || !isset($o['hash']) || strlen($o['hash']) !== 64 || $o['hash'] !== strtolower($o['hash'])
+				|| array_diff(array_keys($o), array_merge(['hash'], array_keys($option_map))) !== []
+				|| preg_match('/^https?:/i', $o['default'] ?? ''))
+			{
+				continue;
+			}
+			$opts = [];
+			foreach ($option_map as $from => $to)
+			{
+				if (array_key_exists($from, $o))
+				{
+					$opts[$to] = $o[$from];
+				}
+			}
+			$this->assertSame($case['expected'], url_builder::avatar_url('https://img.blueyvatar.com', $o['hash'], $opts), 'avatar url: ' . $case['name']);
+			++$selected;
+		}
+		$this->assertGreaterThanOrEqual(7, $selected);
 	}
 
 	public function test_base_url_with_path_keeps_it()
