@@ -7,6 +7,10 @@ describe('saltSecret', () => {
     expect(saltSecret({ SESSION_SECRET: 'session' })).toBe('session')
   })
 
+  it('treats an empty REPORT_IP_SECRET as unset, as shipped in .env.example', () => {
+    expect(saltSecret({ REPORT_IP_SECRET: '', SESSION_SECRET: 'x', NODE_ENV: 'production' })).toBe('x')
+  })
+
   it('throws in production when neither secret is set, instead of using a published constant', () => {
     expect(() => saltSecret({ NODE_ENV: 'production' })).toThrow(/REPORT_IP_SECRET/)
   })

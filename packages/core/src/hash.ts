@@ -54,7 +54,7 @@ export function parseIdentifier(raw: string): Identifier | null {
  * SESSION_SECRET. Production must set one; a published constant salt would make the hashes reversible.
  */
 export function saltSecret(env: Record<string, string | undefined> = process.env): string {
-  const s = env.REPORT_IP_SECRET ?? env.SESSION_SECRET
+  const s = env.REPORT_IP_SECRET || env.SESSION_SECRET
   if (s) return s
   if (env.NODE_ENV === 'production') throw new Error('REPORT_IP_SECRET or SESSION_SECRET must be set')
   return 'blueyvatar'
