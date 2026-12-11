@@ -81,6 +81,7 @@ describe('issue text', () => {
   })
   it('neutralizes owner/repo#12 and GH-12 references', () => {
     expect(neutralize('see owner/repo#12 and GH-12')).not.toMatch(/#12|GH-12/)
+    expect(neutralize('gh-12')).toBe('gh\u200b-12')
   })
   it('titles from the first line, trimmed', () => {
     expect(issueTitle('Upload fails\nmore detail')).toBe('Upload fails')
