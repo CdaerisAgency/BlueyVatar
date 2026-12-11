@@ -25,9 +25,9 @@ describe.skipIf(!url)('overturning an appeal reverses only what the appealed act
     )
     const p = await pool.query<{ id: string }>(
       "INSERT INTO appeals (did, action_id, statement) VALUES ($1, $2, 'I disagree') RETURNING id",
-      [targetDid, a.rows[0].id],
+      [targetDid, a.rows[0]!.id],
     )
-    return Number(p.rows[0].id)
+    return Number(p.rows[0]!.id)
   }
 
   beforeAll(async () => {
