@@ -104,5 +104,10 @@ export async function superviseChannel(channel: { start(): Promise<void> }, o: C
     o.exit(1)
     return
   }
-  o.exit(o.stopRequested() ? 0 : 1)
+  if (o.stopRequested()) {
+    o.exit(0)
+    return
+  }
+  o.onError(new Error('tap channel ended without a stop request'))
+  o.exit(1)
 }

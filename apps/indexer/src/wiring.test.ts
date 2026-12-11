@@ -25,6 +25,7 @@ describe('superviseChannel', () => {
     const h = harness(false)
     await superviseChannel({ start: async () => {} }, h.opts)
     expect(h.exits).toEqual([1])
+    expect(h.errors).toEqual([expect.any(Error)])
     expect(h.stoppedCalls()).toBe(1)
   })
 

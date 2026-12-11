@@ -112,12 +112,12 @@ process.on('SIGTERM', () => {
 process.on('unhandledRejection', (err) => {
   log.error('unhandled rejection', { err })
   errors.captureException(err, { tags: { task: 'unhandled_rejection' } })
-  process.exit(1)
+  void errors.flush().finally(() => process.exit(1))
 })
 log.info('indexer starting', { tapUrl, stallSeconds })
 await superviseChannel(channel, {
   stopRequested: () => stopRequested,
-  exit: (code) => process.exit(code),
+  exit: (code) => void errors.flush().finally(() => process.exit(code)),
   onError: (err) => {
     log.error('tap channel failed', { err })
     errors.captureException(err, { tags: { task: 'tap_channel_start' } })
