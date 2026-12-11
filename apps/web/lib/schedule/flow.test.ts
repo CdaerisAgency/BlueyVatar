@@ -5,6 +5,11 @@ import { emptyRow, type EffectsRow } from '../effects/store'
 import { removeDateEntry, saveTimezone, setDateEntry, setWeekly, stripImage, tickSchedule, RETRY_MS, type ScheduleDeps } from './flow'
 import { memoryScheduleStore, pgScheduleStore } from './store'
 import { DID, img as fixtureImg } from '../testing/fixtures'
+import { reportError } from '../obs'
+import type * as ObsModule from '../obs'
+import { UNEXPECTED_MESSAGE } from '../push-sync'
+
+vi.mock('../obs', async (importOriginal) => ({ ...(await importOriginal<typeof ObsModule>()), reportError: vi.fn() }))
 
 const img = (rkey: string, isDefault = false) => fixtureImg(rkey, { isDefault })
 
@@ -164,7 +169,8 @@ describe('tick', () => {
     expect(await tickSchedule(s.deps, DID)).toBe('restored')
     expect(s.images.find((i) => i.value.isDefault)!.rkey).toBe('home')
   })
-  it('records a failure and retries in 15 minutes', async () => {
+  it('records an unexpected failure with the generic message, reports it, and retries in 15 minutes', async () => {
+    vi.mocked(reportError).mockClear()
     const s = setup()
     await withDay(s, '2026-11-14', 'a')
     s.deps.repo.setDefault = async () => {
@@ -172,8 +178,19 @@ describe('tick', () => {
     }
     expect(await tickSchedule(s.deps, DID)).toBe('failed')
     const row = (await s.store.get(DID))!
-    expect(row).toMatchObject({ state: 'failed', lastError: 'home server said no' })
+    expect(row).toMatchObject({ state: 'failed', lastError: UNEXPECTED_MESSAGE })
+    expect(reportError).toHaveBeenCalledWith('schedule change failed', expect.any(Error))
     expect(row.nextChangeAt!.getTime()).toBe(s.deps.now().getTime() + RETRY_MS)
+  })
+  it('a look the effects flow refuses keeps its message and is not reported', async () => {
+    vi.mocked(reportError).mockClear()
+    const message = 'Out-of-office is on. Turn it off before you change your look.'
+    const s = setup({ images: [img('a'), img('look', true)], effects: { frameImageRkey: 'look', frameSourceRkey: 'a' } })
+    await withDay(s, '2026-11-14', 'a')
+    s.deps.applyLook = async () => ({ ok: false, error: message })
+    expect(await tickSchedule(s.deps, DID)).toBe('failed')
+    expect(await s.store.get(DID)).toMatchObject({ state: 'failed', lastError: message })
+    expect(reportError).not.toHaveBeenCalled()
   })
 })
 
