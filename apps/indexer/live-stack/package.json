@@ -7,6 +7,6 @@
     "start": "node start.mjs"
   },
   "devDependencies": {
-    "@atproto/dev-env": "0.7.11"
+    "@atproto/dev-env": "0.8.6"
   }
 }
