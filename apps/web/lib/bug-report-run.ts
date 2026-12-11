@@ -55,9 +55,9 @@ export async function runBugReport(rawText: string, deps: RunDeps): Promise<RunR
   }
   const screenshotUrl = shotId && deps.screenshots ? `${trimSlash(deps.screenshots.baseUrl)}/admin/bug-reports/${shotId}/screenshot` : null
   const drop = async () => {
-    if (shotId) await deps.screenshots?.discard(shotId).catch(() => {})
+    if (shotId) await deps.screenshots?.discard(shotId).catch((err: unknown) => deps.report(err))
   }
-  const handle = parsed.value.includeHandle ? await deps.handleFor(deps.did).catch(() => null) : null
+  const handle = parsed.value.includeHandle ? await deps.handleFor(deps.did).catch((err: unknown) => (deps.report(err), null)) : null
   try {
     const res = await deps.fetchImpl(`https://api.github.com/repos/${deps.config.repo}/issues`, {
       method: 'POST',
@@ -78,7 +78,7 @@ export async function runBugReport(rawText: string, deps: RunDeps): Promise<RunR
       return fail(502, 'The report could not be filed. Try again later.')
     }
     const issue = (await res.json()) as { number?: number; html_url?: string }
-    if (shotId && issue.number) await deps.screenshots?.attach(shotId, Number(issue.number)).catch(() => {})
+    if (shotId && issue.number) await deps.screenshots?.attach(shotId, Number(issue.number)).catch((err: unknown) => deps.report(err))
     return { status: 200, body: { ok: true, number: Number(issue.number ?? 0), url: String(issue.html_url ?? '') } }
   } catch (err) {
     deps.report(new Error(`GitHub issue create failed: ${(err as Error).name}`))

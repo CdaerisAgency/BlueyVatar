@@ -1,6 +1,6 @@
 import type { OAuthSession } from '@atproto/oauth-client-node'
 import { CLAIM_COLLECTION, type ClaimRecord } from './claims'
-import { rkeyOf, xrpc, type StrongRef } from './repo'
+import { RepoError, rkeyOf, xrpc, type StrongRef } from './repo'
 
 export type StoredClaim = { uri: string; cid: string; rkey: string; value: ClaimRecord }
 
@@ -17,8 +17,9 @@ export async function getClaim(session: OAuthSession, rkey: string): Promise<Sto
       params: { repo: session.did, collection: CLAIM_COLLECTION, rkey },
     })
     return { uri: r.uri, cid: r.cid, rkey, value: r.value }
-  } catch {
-    return null
+  } catch (err) {
+    if (err instanceof RepoError && err.message === 'RecordNotFound') return null
+    throw err
   }
 }
 

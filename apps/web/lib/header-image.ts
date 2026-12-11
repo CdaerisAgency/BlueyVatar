@@ -16,6 +16,7 @@ import { BusyError, MIN_TEXT_CONTRAST, TEXT_COLOR_CANDIDATES, contrastRatio, lim
 import { HEADER_ASPECT, HEADER_MAX_BYTES, HEADER_MAX_WIDTH, HEADER_MIN_WIDTH } from '@blueyvatar/core/profile-header'
 import { BUSY_MESSAGE, MAX_INPUT_PIXELS } from './server-resize'
 import { validateImageBytes, type Check, type ImageMime } from './records'
+import { reportError } from './obs'
 import { headerRectFromCrop, type HeaderCrop, type HeaderFocus } from './header-crop'
 
 sharp.cache(false)
@@ -129,6 +130,7 @@ export async function prepareHeader(bytes: Uint8Array, choice: HeaderCropChoice 
     return await limitedHeader(bytes, img.value.mime, choice)
   } catch (err) {
     if (err instanceof BusyError) return { ok: false, error: BUSY_MESSAGE }
+    reportError('header image processing failed', err)
     return { ok: false, error: 'The image could not be processed. Choose a different PNG or JPEG.' }
   }
 }
