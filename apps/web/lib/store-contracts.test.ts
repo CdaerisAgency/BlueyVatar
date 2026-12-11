@@ -113,8 +113,9 @@ function describePushStoreContract(name: string, makeStore: () => PushStore) {
 
 function describeOauthStoresContract(name: string, makeStores: () => OauthStores) {
   describe(`oauth stores contract (${name})`, () => {
-    const state = (iss: string): NodeSavedState => ({ iss, nonce: `nonce-${iss}`, dpopKey: `key-${iss}`, verifier: 'v' })
-    const session = (sub: string, token: string): NodeSavedSession => ({ dpopKey: `dpop-${sub}`, tokenSet: { access_token: token, sub, iss: 'https://pds.test', token_type: 'DPoP' } as NodeSavedSession['tokenSet'] })
+    // The store keeps these values as opaque JSON, so each fixture fills only the fields the round trip compares.
+    const state = (iss: string) => ({ iss, dpopJwk: `jwk-${iss}`, verifier: 'v' }) as unknown as NodeSavedState
+    const session = (sub: string, token: string): NodeSavedSession => ({ dpopJwk: `dpop-${sub}`, tokenSet: { access_token: token, sub, iss: 'https://pds.test', token_type: 'DPoP' } as NodeSavedSession['tokenSet'] }) as unknown as NodeSavedSession
 
     it('returns nothing for an unknown request state, and round-trips a saved one', async () => {
       const { oauthState } = makeStores()
