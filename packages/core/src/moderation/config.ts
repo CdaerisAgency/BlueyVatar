@@ -6,6 +6,7 @@ export const SEVERITIES = ['critical', 'high', 'moderate', 'low'] as const
 export type Severity = (typeof SEVERITIES)[number]
 export const SEVERITY_LABELS: Record<Severity, string> = { critical: 'Critical', high: 'High', moderate: 'Moderate', low: 'Low' }
 export const severityRank = (s: Severity): number => SEVERITIES.indexOf(s)
+export const isSeverity = (v: unknown): v is Severity => typeof v === 'string' && (SEVERITIES as readonly string[]).includes(v)
 
 /** 'manual' is a case a reviewer opened by hand from an account page. */
 export type SignalKind = 'report' | 'scanner' | 'label' | 'appeal' | 'manual'

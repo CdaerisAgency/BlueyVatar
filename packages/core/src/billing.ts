@@ -77,7 +77,7 @@ export function resolveLicenseBilling(subs: readonly SubscriptionFacts[], now: D
     if (!best || RANK[s.tier] > RANK[best.tier] || (RANK[s.tier] === RANK[best.tier] && s.status !== 'past_due' && best.status === 'past_due')) best = s
   }
   if (!best) return { tier: 'free', status: 'active', graceEndsAt: null }
-  if (best.status === 'past_due') return { tier: best.tier, status: 'past_due', graceEndsAt: graceEndsAt(best.pastDueSince!) }
+  if (best.status === 'past_due' && best.pastDueSince) return { tier: best.tier, status: 'past_due', graceEndsAt: graceEndsAt(best.pastDueSince) }
   return { tier: best.tier, status: 'active', graceEndsAt: null }
 }
 

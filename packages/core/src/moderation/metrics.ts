@@ -1,5 +1,5 @@
 import type { Query } from './cases.js'
-import { SEVERITIES, slaDueAt, type Severity, type SlaHours } from './config.js'
+import { isSeverity, SEVERITIES, slaDueAt, type Severity, type SlaHours } from './config.js'
 
 export type Metrics = {
   windowDays: number
@@ -31,7 +31,8 @@ export async function moderationMetrics(q: Query, sla: SlaHours, now: Date = new
   ])
   const bySeverity = Object.fromEntries(SEVERITIES.map((s) => [s, { count: 0, withinSla: 0 }])) as Metrics['resolve']['bySeverity']
   let within = 0
-  for (const r of rs.rows) {
+  const resolved = rs.rows.filter((r) => isSeverity(r.severity))
+  for (const r of resolved) {
     const b = bySeverity[r.severity as Severity]
     b.count++
     if (new Date(r.resolved_at) <= slaDueAt(new Date(r.opened_at), r.severity, sla)) { b.withinSla++; within++ }
@@ -42,7 +43,7 @@ export async function moderationMetrics(q: Query, sla: SlaHours, now: Date = new
   return {
     windowDays,
     firstAction: { count: fa.rows.length, medianHours: median(fa.rows.map((r) => (new Date(r.first_action_at).getTime() - new Date(r.opened_at).getTime()) / HOURS)) },
-    resolve: { count: rs.rows.length, medianHours: median(rs.rows.map((r) => (new Date(r.resolved_at).getTime() - new Date(r.opened_at).getTime()) / HOURS)), withinSla: within, bySeverity },
+    resolve: { count: resolved.length, medianHours: median(resolved.map((r) => (new Date(r.resolved_at).getTime() - new Date(r.opened_at).getTime()) / HOURS)), withinSla: within, bySeverity },
     backlog: { open: ages.length, oldestHours: ages.length ? Math.max(...ages) : null, medianHours: median(ages) },
     overturn: { decided, overturned, rate: decided ? overturned / decided : null },
   }

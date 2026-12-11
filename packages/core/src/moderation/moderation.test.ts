@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { canViewChildSafety, citePolicy, DEFAULT_SLA_HOURS, deriveSeverity, formatSla, policyList, slaDueAt, slaHours, slaState } from './config.js'
 import { digestIsQuiet, formatDigest, type Digest } from './digest.js'
+import { moderationMetrics } from './metrics.js'
 
 describe('severity', () => {
   it('derives from report category and scanner or label source', () => {
@@ -68,7 +69,7 @@ describe('digest text', () => {
     expect(digestIsQuiet(zero)).toBe(true)
     expect(digestIsQuiet({ ...zero, appeals: 1 })).toBe(false)
     expect(digestIsQuiet({ ...zero, outageAllowed: 1 })).toBe(false)
-    expect(digestIsQuiet({ ...zero, childSafetyOpen: 1 })).toBe(true)
+    expect(digestIsQuiet({ ...zero, childSafetyOpen: 1 })).toBe(false)
   })
   it('has counts, the Cloudflare note, and a portal link, and nothing identifying', () => {
     const { subject, text } = formatDigest(busy, 'https://blueyvatar.com/')
@@ -78,5 +79,20 @@ describe('digest text', () => {
       'Cases opened by labels: 2', 'Escalations waiting: 1', 'Appeals waiting: 3', 'https://dash.cloudflare.com/', 'https://blueyvatar.com/admin']) expect(text).toContain(part)
     expect(text).not.toMatch(/did:|bafy|<img/)
     expect(text + subject).not.toContain(String.fromCharCode(0x2014))
+  })
+})
+
+describe('moderation metrics', () => {
+  it('skips resolved cases with an unknown severity instead of throwing', async () => {
+    const now = new Date('2026-11-07T12:00:00Z')
+    const q = {
+      query: async (sql: string) => ({
+        rows: sql.includes("status = 'resolved' AND resolved_at")
+          ? [{ severity: 'urgent', opened_at: new Date('2026-11-07T00:00:00Z'), resolved_at: new Date('2026-11-07T01:00:00Z') }]
+          : [],
+      }),
+    }
+    const m = await moderationMetrics(q, DEFAULT_SLA_HOURS, now)
+    expect(m.resolve).toMatchObject({ count: 0, withinSla: 0 })
   })
 })

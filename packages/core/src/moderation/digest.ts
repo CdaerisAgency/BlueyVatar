@@ -52,7 +52,7 @@ export async function buildDigest(q: Query, sla: SlaHours, now: Date = new Date(
 
 /** True when every figure that needs attention is zero. The digest is then skipped unless MODERATION_DIGEST_ALWAYS is set. */
 export function digestIsQuiet(d: Digest): boolean {
-  return d.newReports.length === 0 && d.slaBreaches === 0 && d.openCases === 0 && d.rejections.length === 0 && d.outageAllowed === 0 && d.labelCases === 0 && d.escalated === 0 && d.appeals === 0
+  return d.newReports.length === 0 && d.slaBreaches === 0 && d.openCases === 0 && d.rejections.length === 0 && d.outageAllowed === 0 && d.labelCases === 0 && d.escalated === 0 && d.appeals === 0 && d.childSafetyOpen === 0
 }
 
 const age = (h: number) => (h < 48 ? `${Math.max(0, Math.round(h))} hours` : `${Math.round(h / 24)} days`)
