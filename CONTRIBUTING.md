@@ -32,7 +32,7 @@ Pull requests that change what users or API developers see add one fragment file
 
 ## Tests with a local Postgres
 
-The Postgres integration tests run when `TEST_DATABASE_URL` is set and skip otherwise. Each run creates and drops its own schema, so a shared scratch database is fine. CI uses `postgres:16`:
+The Postgres integration tests run when `TEST_DATABASE_URL` is set and skip otherwise; without it, `pnpm test` prints a warning, and CI fails instead (`tools/check-test-db.mjs`). Each run creates and drops its own schema, so a shared scratch database is fine. CI uses `postgres:16`:
 
 ```sh
 docker run -d --name blueyvatar-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=blueyvatar_test -p 5432:5432 postgres:16
