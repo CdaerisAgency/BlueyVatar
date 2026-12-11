@@ -154,7 +154,7 @@ describe('organizations', () => {
       expect(r.formError).toBeTruthy()
       expect(r.values).toEqual({ member: 'did:plc:bob', role: 'owner' })
     }
-    expect((await runAddMember(DID, f, add({ add: async () => ({ ok: false, error: 'That account is already a member.' }) }))).errors?.member).toBeTruthy()
+    expect((await runAddMember(DID, f, add({ add: async () => ({ ok: false, error: 'That account is already a member.', code: 'already_member' as const }) }))).errors?.member).toBeTruthy()
     expect((await runAddMember(DID, f, add())).done).toBe('Member added.')
   })
 })

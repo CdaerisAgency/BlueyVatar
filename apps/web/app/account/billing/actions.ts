@@ -7,7 +7,7 @@ import { cancelScheduledChange, changePlan, createCheckoutUrl, createPortalUrl, 
 import { getBillingStore } from '../../../lib/billing/store'
 import { getDashboardStore } from '../../../lib/dashboard-store'
 import { PUBLIC_URL } from '../../../lib/oauth'
-import { canManageBilling } from '../../../lib/orgs/roles'
+import { canManageMembership } from '../../../lib/orgs/roles'
 import { memberRole, orgLicense } from '../../../lib/orgs/store'
 import { getPool } from '../../../lib/pool'
 import { trimSlash } from '../../../lib/trim-slash'
@@ -27,7 +27,7 @@ const back = (r: Extract<UrlResult, { ok: false }>, org: string | null = null): 
 async function orgBilling(did: string, orgId: string): Promise<{ ok: true; licenseId: string; payer: string } | { ok: false; error: string }> {
   const pool = getPool()
   if (!pool) return { ok: false, error: 'Organizations need the database, which is not configured here.' }
-  if (!canManageBilling(await memberRole(pool, orgId, did))) return { ok: false, error: 'Only organization owners can manage billing.' }
+  if (!canManageMembership(await memberRole(pool, orgId, did))) return { ok: false, error: 'Only organization owners can manage billing.' }
   const lic = await orgLicense(pool, orgId)
   return lic ? { ok: true, licenseId: lic.licenseId, payer: lic.billingDid } : { ok: false, error: 'Organization not found.' }
 }

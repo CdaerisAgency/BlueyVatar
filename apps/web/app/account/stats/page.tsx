@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { Note, PageHeader, PageMain, TableBox } from '../../../components/Page'
 import { requireDid } from '../../../lib/auth'
 import { resolvePlan } from '../../../lib/plan'
-import { STATS_DAYS, statsForPlan } from '../../../lib/profile-views'
+import { lastDaysStats, STATS_DAYS } from '../../../lib/profile-views'
 import { limited } from '../../../lib/rate-guard'
 import { getPool } from '../../../lib/pool'
 import { SignedInAs } from '../../../components/SignedInAs'
@@ -15,7 +15,7 @@ export default async function StatsPage() {
   const did = await requireDid('/account/stats')
   const plus = (await resolvePlan(did)) === 'plus'
   const wait = plus ? await limited(['stats.did'], did) : null
-  const stats = wait ? null : await statsForPlan(getPool(), did, plus ? 'plus' : 'free')
+  const stats = plus && !wait ? await lastDaysStats(getPool(), did) : null
 
   return (
     <PageMain>

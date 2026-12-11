@@ -5,7 +5,7 @@ import { billingEnabled } from '../../../lib/billing/config'
 import { getBillingStore } from '../../../lib/billing/store'
 import { getDashboardStore } from '../../../lib/dashboard-store'
 import { PRICING, formatPrice } from '../../../lib/pricing'
-import { canManageBilling } from '../../../lib/orgs/roles'
+import { canManageMembership } from '../../../lib/orgs/roles'
 import { getOrganization, memberRole, orgLicense } from '../../../lib/orgs/store'
 import { getPool } from '../../../lib/pool'
 import { viewerFor } from '../../../lib/viewer'
@@ -31,7 +31,7 @@ export async function OrgBilling({ did, orgId, q }: { did: string; orgId: string
       </PageMain>
     )
   }
-  if (!canManageBilling(role)) {
+  if (!canManageMembership(role)) {
     return (
       <PageMain>
         <BackLink href={`/account/orgs/${orgId}`}>Back to {org.name}</BackLink>

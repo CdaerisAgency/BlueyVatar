@@ -1,6 +1,6 @@
 import type pg from 'pg'
 import { describe, expect, it } from 'vitest'
-import { incrementView, isBotRequest, lastDaysStats, recordProfileView, statsForPlan, utcDay } from './profile-views'
+import { incrementView, isBotRequest, lastDaysStats, recordProfileView, utcDay } from './profile-views'
 import { testDbUrl, useSchema } from './testing/pg-schema'
 
 const h = (o: Record<string, string>) => ({ get: (k: string) => o[k.toLowerCase()] ?? null })
@@ -27,16 +27,6 @@ describe('recordProfileView without a database', () => {
   it('never throws when the write fails', async () => {
     const broken = { query: async () => { throw new Error('down') } } as unknown as pg.Pool
     expect(await recordProfileView(broken, 'did:plc:a', h({ 'user-agent': CHROME }))).toBe(false)
-  })
-})
-
-describe('statsForPlan', () => {
-  it('returns null for Free so the page shows the upgrade prompt, and never queries', async () => {
-    const spy = { query: async () => { throw new Error('should not query') } } as unknown as pg.Pool
-    expect(await statsForPlan(spy, 'did:plc:a', 'free')).toBeNull()
-    const s = await statsForPlan(null, 'did:plc:a', 'plus', new Date('2026-11-07T12:00:00Z'))
-    expect(s?.days).toHaveLength(30)
-    expect(s?.totalViews).toBe(0)
   })
 })
 

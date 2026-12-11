@@ -20,9 +20,6 @@ export const HANDLED_EVENTS = [
   'subscription_schedule.completed',
 ] as const
 
-/** Thrown when an event cannot be applied yet (for example its customer is not linked). The endpoint answers 500 so Stripe retries. */
-export class RetryableBillingError extends Error {}
-
 /** A message queued while an event is applied. It is sent only after the event's transaction commits. */
 export interface PendingNotice {
   did: string
@@ -113,7 +110,8 @@ async function onSubscription(tx: BillingTx, type: string, sub: SubscriptionObje
   const customer = idOf(sub.customer)
   if (!customer) return 'ignored: no customer'
   const did = isDid(sub.metadata?.did) ? sub.metadata!.did! : await tx.didForCustomer(customer)
-  if (!did) throw new RetryableBillingError(`customer ${customer} is not linked to a DID yet`)
+  // Not linked yet. The endpoint answers 500 so Stripe retries.
+  if (!did) throw new Error(`customer ${customer} is not linked to a DID yet`)
 
   if (await tx.isDeleted(did)) return 'ignored: the account owner deleted their data'
   const existing = await tx.getSubscription(sub.id)

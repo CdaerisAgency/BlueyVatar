@@ -137,6 +137,7 @@ export async function performCaseAction(pool: pg.Pool, actor: string, input: Act
     return { ok: true, message: `Appeal ${appealId} ${outcome}.`, purge: null, notice: null, reportIds: [], resolved: true, reportOutcome: 'actioned', actionId: 0, appeal: { did: r.did, appealId, outcome } }
   }
 
+  const action = input.action
   const done = await inTx(pool, async (c) => {
     const cs = (await c.query<CaseRow>('SELECT id::int AS id, status, subject_did, subject_cid, locked_by, locked_until, child_safety, diverted_at FROM review_cases WHERE id = $1 FOR UPDATE', [input.caseId])).rows[0]
     if (!cs) return { error: 'Case not found.' } as const
@@ -151,7 +152,7 @@ export async function performCaseAction(pool: pg.Pool, actor: string, input: Act
     let detail: Record<string, unknown> = {}
     let childFlag = false
 
-    switch (input.action) {
+    switch (action) {
       case 'acknowledge':
         resolves = true; reportOutcome = 'dismissed'
         actionId = await recordAction(c, actor, 'acknowledge', { did, cid: cs.subject_cid, reason, ...meta })
@@ -240,8 +241,10 @@ export async function performCaseAction(pool: pg.Pool, actor: string, input: Act
         actionId = await recordAction(c, actor, 'reverse', { did, cid: cids[0] ?? null, reason, detail, ...meta })
         break
       }
-      default:
-        return { error: 'Unknown action.' } as const
+      default: {
+        const unhandled: never = action
+        throw new Error(`Unhandled case action: ${unhandled}`)
+      }
     }
 
     await c.query(

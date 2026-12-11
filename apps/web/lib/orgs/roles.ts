@@ -6,9 +6,8 @@ export const isRole = (v: unknown): v is Role => v === 'owner' || v === 'member'
 
 export { DID_RE } from '@blueyvatar/core/did'
 
-export const canManageKeys = (role: Role | null): boolean => role === 'owner' || role === 'member'
+export const canManageKeys = (role: Role | null): boolean => role !== null
 export const canManageMembership = (role: Role | null): boolean => role === 'owner'
-export const canManageBilling = (role: Role | null): boolean => role === 'owner'
 
 export interface Member {
   did: string

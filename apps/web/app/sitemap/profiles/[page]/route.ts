@@ -1,6 +1,5 @@
 import { siteUrl } from '../../../../lib/site'
-import { profilesSitemap } from '../../../../lib/sitemap'
-import { pgSitemapSource } from '../../../../lib/sitemap-source'
+import { pgSitemapSource, profilesSitemap } from '../../../../lib/sitemap'
 
 export const dynamic = 'force-dynamic'
 
