@@ -1,6 +1,7 @@
 import { emailHash } from '@blueyvatar/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loadImport, parseSourceParam } from './import-load'
+import { forgetImport, loadImport, parseSourceParam } from './import-load'
+import { pngBytes } from './testing/fixtures'
 import { getStore } from './store'
 
 const HASH = 'a'.repeat(64)
@@ -48,5 +49,32 @@ describe('loadImport', () => {
 
     await expect(loadImport(did, `gravatar:${emailHash(email)}`)).rejects.toThrow('That email is not linked to your account.')
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('fetches again when asked for fresh bytes', async () => {
+    const did = 'did:plc:importfreshdddddddddddddd'
+    const email = 'fresh@example.test'
+    await getStore().links.link(emailHash(email), did, 'code')
+    const fetchSpy = vi.fn(async () => new Response(pngBytes(80, 80), { headers: { 'content-type': 'image/png' } }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const raw = `gravatar:${emailHash(email)}`
+
+    await loadImport(did, raw)
+    await loadImport(did, raw, { fresh: true })
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('fetches again once the kept copy is forgotten', async () => {
+    const did = 'did:plc:importforgetgggggggggggggg'
+    const email = 'forget@example.test'
+    await getStore().links.link(emailHash(email), did, 'code')
+    const fetchSpy = vi.fn(async () => new Response(pngBytes(80, 80), { headers: { 'content-type': 'image/png' } }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const raw = `gravatar:${emailHash(email)}`
+
+    await loadImport(did, raw)
+    forgetImport(did, raw)
+    await loadImport(did, raw)
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
   })
 })

@@ -20,8 +20,8 @@ export function parseSourceParam(raw: string): { source: ImportSource; hash?: st
   return hash !== undefined && isSha256Hex(hash) ? { source, hash } : null
 }
 
-/** Email hashes must already be linked to this account. A kept copy is served only after that check. */
-export async function loadImport(did: string, raw: string): Promise<Loaded> {
+/** Email hashes must already be linked to this account. A kept copy is served only after that check. `fresh` skips the kept copy and fetches again. */
+export async function loadImport(did: string, raw: string, opts: { fresh?: boolean } = {}): Promise<Loaded> {
   const parsed = parseSourceParam(raw)
   if (!parsed) throw new RepoError('Unknown import source.')
   if (parsed.hash !== undefined) {
@@ -29,11 +29,16 @@ export async function loadImport(did: string, raw: string): Promise<Loaded> {
     if (!links.some((l) => l.emailHash === parsed.hash)) throw new RepoError('That email is not linked to your account.')
   }
   const key = `${did}\n${raw}`
-  const kept = stash.get(key)
+  const kept = opts.fresh ? undefined : stash.get(key)
   if (kept) return kept.value
   const img = await fetchImport(did, parsed)
   stash.set(key, img)
   return img
+}
+
+/** Drops the kept copy of an import, once it has been saved. */
+export function forgetImport(did: string, raw: string): void {
+  stash.delete(`${did}\n${raw}`)
 }
 
 async function fetchImport(did: string, parsed: { source: ImportSource; hash?: string }): Promise<Loaded> {
