@@ -1,7 +1,7 @@
 'use server'
 
 import { randomBytes } from 'node:crypto'
-import { redirect } from 'next/navigation'
+import { redirect, unstable_rethrow } from 'next/navigation'
 import { currentDid } from '../../../lib/auth'
 import { getClaimStore } from '../../../lib/claim-store'
 import { MAX_CLAIMS, PLATFORM_LABELS, isOAuthProvider, isPlatform, normalizeClaim, parseMastodonUri, profileLinkFor, providerAuthorizeUrl, providerConfig, verifyBluesky, verifyDnsTxt, type ClaimRecord } from '../../../lib/claims'
@@ -38,6 +38,7 @@ export async function addClaim(form: FormData): Promise<void> {
     const ref = await createClaim(session, record)
     await getClaimStore().upsertClaim(did, ref.uri.slice(ref.uri.lastIndexOf('/') + 1), record)
   } catch (err) {
+    unstable_rethrow(err) // a redirect inside the try block must pass through
     reportError('claim add failed', err)
     return back('error', message(err))
   }
@@ -49,6 +50,7 @@ export async function deleteClaimAction(form: FormData): Promise<void> {
   try {
     await removeClaim(await repoSession(did), String(form.get('rkey') ?? ''))
   } catch (err) {
+    unstable_rethrow(err) // a redirect inside the try block must pass through
     reportError('claim delete failed', err)
     return back('error', message(err))
   }
@@ -66,6 +68,7 @@ export async function setHidden(form: FormData): Promise<void> {
     await putClaim(session, claim.rkey, value, claim.cid)
     await getClaimStore().upsertClaim(did, claim.rkey, value)
   } catch (err) {
+    unstable_rethrow(err) // a redirect inside the try block must pass through
     reportError('claim hide failed', err)
     return back('error', message(err))
   }
@@ -139,6 +142,7 @@ export async function verifyClaim(form: FormData): Promise<void> {
       target = authorizeUrl(app, state)
     }
   } catch (err) {
+    unstable_rethrow(err) // a redirect inside the try block must pass through
     reportError('claim verify failed', err)
     return back('error', message(err))
   }

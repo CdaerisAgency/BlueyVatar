@@ -1,12 +1,12 @@
 import { randomBytes } from 'node:crypto'
 import type pg from 'pg'
 import sharp from 'sharp'
+import { SCREENSHOT_RETENTION_DAYS } from '@blueyvatar/core/screenshot-retention'
 import { SCREENSHOT_MAX_BYTES, SCREENSHOT_MAX_EDGE } from './bug-report'
+import { inResizeSlot } from './server-resize'
 
 /** Server side of report screenshots (issue #266). Stored in Postgres, shown only to admins, deleted after 90 days (indexer). */
 
-/** How long a screenshot is kept. The indexer job (apps/indexer/src/bug-report-retention.ts) uses the same number. */
-export const SCREENSHOT_RETENTION_DAYS = 90
 /** A decoded picture larger than this many pixels is refused before it is opened. */
 const MAX_PIXELS = 40_000_000
 
@@ -18,22 +18,24 @@ type Q = Pick<pg.Pool, 'query'>
  * or stay over the cap. The browser already does the same, so this is the check that does not trust the browser.
  */
 export async function cleanScreenshot(input: Buffer): Promise<Buffer | null> {
-  try {
-    const meta = await sharp(input, { limitInputPixels: MAX_PIXELS }).metadata()
-    if (!meta.format || !['png', 'jpeg', 'webp'].includes(meta.format)) return null
-    for (const quality of [72, 55, 40]) {
-      const out = await sharp(input, { limitInputPixels: MAX_PIXELS })
-        .rotate()
-        .resize({ width: SCREENSHOT_MAX_EDGE, height: SCREENSHOT_MAX_EDGE, fit: 'inside', withoutEnlargement: true })
-        .flatten({ background: '#ffffff' })
-        .jpeg({ quality })
-        .toBuffer()
-      if (out.length <= SCREENSHOT_MAX_BYTES) return out
+  return inResizeSlot(async () => {
+    try {
+      const meta = await sharp(input, { limitInputPixels: MAX_PIXELS }).metadata()
+      if (!meta.format || !['png', 'jpeg', 'webp'].includes(meta.format)) return null
+      for (const quality of [72, 55, 40]) {
+        const out = await sharp(input, { limitInputPixels: MAX_PIXELS })
+          .rotate()
+          .resize({ width: SCREENSHOT_MAX_EDGE, height: SCREENSHOT_MAX_EDGE, fit: 'inside', withoutEnlargement: true })
+          .flatten({ background: '#ffffff' })
+          .jpeg({ quality })
+          .toBuffer()
+        if (out.length <= SCREENSHOT_MAX_BYTES) return out
+      }
+      return null
+    } catch {
+      return null
     }
-    return null
-  } catch {
-    return null
-  }
+  })
 }
 
 /** Decodes the base64 the dialog sends (a bare string, or a data URL). Null when it is not base64 or is larger than the input cap. */

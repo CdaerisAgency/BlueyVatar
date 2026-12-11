@@ -2,6 +2,7 @@ import type pg from 'pg'
 import { reportOutcomeNotice, type EmailSender } from '@blueyvatar/core/verification'
 import { EMAIL_RE } from '@blueyvatar/core/patterns'
 import { reportError } from '../obs'
+import { decryptJson } from '../token-crypto'
 
 export type FollowUp = { sent: number; skipped: number; failed: number }
 
@@ -24,7 +25,14 @@ export async function notifyReporters(
       [reportIds, outcome],
     )
     for (const { id, contact } of rows) {
-      const to = contact?.trim() ?? ''
+      let to = ''
+      try {
+        to = (contact?.startsWith('v1:') ? decryptJson<string>(contact) : (contact ?? '')).trim()
+      } catch (err) {
+        reportError('reporter follow-up failed', err)
+        out.failed++
+        continue
+      }
       if (!EMAIL_RE.test(to)) { out.skipped++; continue }
       try {
         await sender.send({ to, ...reportOutcomeNotice({ reportId: id, outcome, publicUrl }) })

@@ -134,7 +134,7 @@ describe.skipIf(!testDbUrl)('organizations', () => {
     const lic = (await orgLicense(pool, orgId))!
     await pool.query("INSERT INTO api_keys (key_hash, prefix, license_id, kind) VALUES ($1, 'sk_x', $2, 'secret')", ['e'.repeat(64), lic.licenseId])
     await removeMember(pool, orgId, A, B)
-    await deleteAccountData(pool, A)
+    await deleteAccountData(pool, A, { cancelSubscription: async () => {} })
     expect(await n('SELECT count(*)::int AS c FROM organizations WHERE org_id = $1', [orgId])).toBe(0)
     expect(await n('SELECT count(*)::int AS c FROM licenses WHERE org_id = $1', [orgId])).toBe(0)
     expect(await n('SELECT count(*)::int AS c FROM api_keys WHERE license_id = $1', [lic.licenseId])).toBe(0)

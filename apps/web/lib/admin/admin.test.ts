@@ -6,6 +6,8 @@ import { accountSummary, blockAll, cleanReason, listActions, recordAction } from
 import { decideAppeal } from './appeals'
 import { appealableActions, submitAppeal } from '../appeals'
 import { notifyReporters } from './followup'
+import { encryptJson } from '../token-crypto'
+import { inTx } from '../tx'
 import { consumeTotp, createAdminSession, readAdminSession, revokeAdminSession } from './session'
 import { base32Decode, codeFor, matchStep, stepAt } from './totp'
 
@@ -119,6 +121,16 @@ describe.skipIf(!url)('admin database operations', () => {
     expect(send).toHaveBeenCalledTimes(1)
   })
 
+  it('decrypts an encrypted reporter address before sending', async () => {
+    const send = vi.fn(async () => {})
+    const a = await report()
+    await pool.query('UPDATE reports SET reporter_contact = $1 WHERE id = $2', [encryptJson('enc@x.test'), a])
+    await dismiss(a, 'internal note')
+    expect(await notifyReporters(pool, { send }, [a], 'dismissed', 'https://blueyvatar.com')).toEqual({ sent: 1, skipped: 0, failed: 0 })
+    const msg = send.mock.calls[0] as unknown as [{ to: string }]
+    expect(msg[0].to).toBe('enc@x.test')
+  })
+
   it('skips reporters without an email, and still deletes the contact when sending fails', async () => {
     const send = vi.fn(async () => { throw new Error('down') })
     const junk = await report()
@@ -159,8 +171,11 @@ describe.skipIf(!url)('admin database operations', () => {
     const M2 = 'did:plc:admin2'
     await pool.query(`INSERT INTO images (did, rkey, cid, mime_type, rating, created_at) VALUES ($1, 'a', 'bafyccccccccccc', 'image/png', 'g', now())`, [O])
     expect(await submitAppeal(pool, O, 1, 'x')).toEqual({ ok: false, error: 'not_eligible' })
-    await blockAll(pool, O, 'bad image', A, 'takedown')
-    const td = { actionId: await recordAction(pool, A, 'takedown', { did: O, reason: 'bad image' }) }
+    // The real takedown flow writes the blocks and the action in one transaction, so their timestamps match.
+    const td = await inTx(pool, async (c) => {
+      await blockAll(c, O, 'bad image', A, 'takedown')
+      return { actionId: await recordAction(c, A, 'takedown', { did: O, reason: 'bad image' }) }
+    })
     expect((await appealableActions(pool, O)).map((a) => a.id)).toEqual([td.actionId])
     expect(await appealableActions(pool, 'did:plc:other')).toEqual([])
     expect(await submitAppeal(pool, 'did:plc:other', td.actionId, 'not mine')).toEqual({ ok: false, error: 'not_eligible' })

@@ -132,7 +132,9 @@ describe('oauthRequestLock with a Postgres pool', () => {
     const f = fakePool(2)
     getLockPool.mockReturnValue(f.pool)
     await expect(oauthRequestLock('@atproto-oauth-client-did:plc:x', () => 'v')).resolves.toBe('v')
-    expect(f.queries.some((q) => q.includes(`'${LOCK_WAIT_MS}ms'`))).toBe(true)
+    const waits = f.queries.map((q) => /lock_timeout = '(\d+)ms'/.exec(q)?.[1]).filter((w): w is string => w !== undefined).map(Number)
+    expect(waits.length).toBeGreaterThan(0)
+    expect(waits.every((ms) => ms <= LOCK_WAIT_MS)).toBe(true)
     expect(f.queries.filter((q) => q.includes('pg_advisory_xact_lock'))).toHaveLength(1)
     expect(f.queries.some((q) => q.includes('pg_advisory_lock') || q.includes('pg_advisory_unlock'))).toBe(false)
     expect(f.released).toEqual([false])
@@ -153,7 +155,7 @@ describe('oauthRequestLock with a Postgres pool', () => {
     }
   })
 
-  it('makes a waiter fail at the lock wait while another holder keeps the lock, then lets the holder finish', async () => {
+  it('makes a waiter give up at the turn wait while another holder keeps the lock, then lets the holder finish', async () => {
     vi.useFakeTimers()
     try {
       const f = fakePool(4)
@@ -172,10 +174,11 @@ describe('oauthRequestLock with a Postgres pool', () => {
       await vi.advanceTimersByTimeAsync(1)
       expect(await outcome).toBeInstanceOf(OAuthLockUnavailableError)
       expect(fn).not.toHaveBeenCalled()
-      expect(f.released).toEqual([true])
+      expect(f.released).toEqual([])
+      expect(f.inUse()).toBe(1)
       finish()
       await expect(holder).resolves.toBe('held')
-      expect(f.released).toEqual([true, false])
+      expect(f.released).toEqual([false])
       expect(f.inUse()).toBe(0)
     } finally {
       vi.useRealTimers()
@@ -295,5 +298,23 @@ describe('oauthRequestLock with a Postgres pool', () => {
     expect(f.released).toEqual([false])
     expect(f.inUse()).toBe(0)
     await expect(oauthRequestLock('k', () => 'again')).resolves.toBe('again')
+  })
+})
+
+describe('oauthRequestLock with several waiters on one account', () => {
+  it('lets another account through while the first account has waiters on the database', async () => {
+    const f = fakePool(2)
+    getLockPool.mockReset()
+    getLockPool.mockReturnValue(f.pool)
+    let finish!: () => void
+    const holder = oauthRequestLock('acct-a', () => new Promise<void>((r) => (finish = r)))
+    const waiters = [1, 2, 3].map(() => oauthRequestLock('acct-a', () => 'a'))
+    await sleep(20)
+    const other = await Promise.race([oauthRequestLock('acct-b', () => 'b'), sleep(1000).then(() => 'stuck' as const)])
+    expect(other).toBe('b')
+    finish()
+    await holder
+    await Promise.allSettled(waiters)
+    expect(f.inUse()).toBe(0)
   })
 })

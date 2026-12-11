@@ -133,18 +133,24 @@ export async function xrpc<T>(session: OAuthSession, method: 'GET' | 'POST', nsi
 
 export const rkeyOf = (uri: string): string => uri.slice(uri.lastIndexOf('/') + 1)
 
+/** Pages of image records read before the listing is treated as broken. An account needs only a few. */
+const MAX_IMAGE_PAGES = 50
+
 async function listImageRecords(session: OAuthSession): Promise<StoredImage[]> {
-  const out: StoredImage[] = []
+  const byUri = new Map<string, StoredImage>()
+  const seen = new Set<string>()
   let cursor: string | undefined
-  for (let page = 0; page < 5; page++) {
+  for (let page = 0; page < MAX_IMAGE_PAGES; page++) {
     const r = await xrpc<{ cursor?: string; records: { uri: string; cid: string; value: ImageRecord }[] }>(session, 'GET', 'com.atproto.repo.listRecords', {
       params: { repo: session.did, collection: IMAGE_COLLECTION, limit: '100', ...(cursor ? { cursor } : {}) },
     })
-    for (const x of r.records) out.push({ uri: x.uri, cid: x.cid, rkey: rkeyOf(x.uri), value: x.value })
+    for (const x of r.records) byUri.set(x.uri, { uri: x.uri, cid: x.cid, rkey: rkeyOf(x.uri), value: x.value })
+    // Stop at the last page, an empty page, or a cursor already seen (the server is repeating a page).
+    if (!r.cursor || r.records.length === 0 || seen.has(r.cursor)) return [...byUri.values()]
+    seen.add(r.cursor)
     cursor = r.cursor
-    if (!cursor) break
   }
-  return out
+  throw new RepoError("Your Bluesky account's home server returned more image pages than blueyvatar reads.")
 }
 
 /** Avatar records only. Gallery images stay out of the avatar list, its limit, and the default toggle. */

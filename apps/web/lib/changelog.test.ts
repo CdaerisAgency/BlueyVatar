@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { changelogFeed, emailParts, inlineParts, mergeFragments, parseChangelog, readChangelogFile, readChangelogFragments } from './changelog'
 
 const md = `# Changelog
@@ -99,5 +102,12 @@ describe('emailParts', () => {
   it('leaves scoped package names and plain text alone', () => {
     expect(emailParts('@vitest/mocker and @atproto/dev-env')).toEqual([{ email: null, text: '@vitest/mocker and @atproto/dev-env' }])
     expect(emailParts('')).toEqual([])
+  })
+})
+
+describe('readChangelogFile', () => {
+  it('fails instead of returning an empty changelog when CHANGELOG.md is missing', () => {
+    const empty = mkdtempSync(join(tmpdir(), 'changelog-missing-'))
+    expect(() => readChangelogFile(empty)).toThrow()
   })
 })

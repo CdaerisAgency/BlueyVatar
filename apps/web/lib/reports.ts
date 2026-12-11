@@ -1,5 +1,6 @@
 import type pg from 'pg'
 import { DID_RE } from '@blueyvatar/core/did'
+import { encryptJson } from './token-crypto'
 
 export { REASONS, REASON_LABELS, type Reason }
 export type Source = 'profile' | 'avatar'
@@ -56,7 +57,7 @@ export async function submitReport(pool: pg.Pool, input: ReportInput, ipHash: st
       const { rows } = await client.query(
         `INSERT INTO reports (target_did, source, reason, details, reporter_contact, ip_hash, created_at, reporter_did)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-        [input.did, input.source, input.reason, input.details, input.contact, ipHash, now, input.reporterDid],
+        [input.did, input.source, input.reason, input.details, encryptJson(input.contact), ipHash, now, input.reporterDid],
       )
       return { ok: true, id: Number(rows[0].id) }
     },

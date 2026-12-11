@@ -20,9 +20,9 @@ describe('exportAccountData shape', () => {
     const out = await exportAccountData({ query } as never, 'did:plc:x', new Date('2026-11-15T00:00:00Z'))
     expect(Object.keys(out)).toEqual([
       'exportedAt', 'did', 'note', 'emails', 'profileLinks', 'claims', 'attestations', 'visibilityRules', 'licenses', 'apiKeys', 'customDomain',
-      'organizations', 'appeals', 'effects', 'effectOffers', 'avatarCalendar', 'bugReportScreenshots', 'avatarSync', 'billing', 'profileViews', 'indexed',
+      'organizations', 'appeals', 'effects', 'effectOffers', 'avatarCalendar', 'bugReportScreenshots', 'avatarSync', 'billing', 'profileViews', 'indexed', 'uploadScans',
     ])
-    expect(query).toHaveBeenCalledTimes(24)
+    expect(query).toHaveBeenCalledTimes(25)
   })
 })
 
@@ -190,6 +190,20 @@ describe.skipIf(!url)('account data export and deletion', () => {
     expect((await pool.query('SELECT deleted_at FROM subscriptions WHERE did = $1', [B])).rows[0].deleted_at).toBeNull()
   })
 
+  it('clears the reporter DID and contact from reports the DID filed and keeps the report', async () => {
+    const reporter = 'did:plc:reporterx'
+    await pool.query("INSERT INTO reports (target_did, source, reason, ip_hash, reporter_did, reporter_contact) VALUES ($1, 'profile', 'spam', 'rx', $2, 'v1:secret')", [B, reporter])
+    await deleteAccountData(pool, reporter)
+    const { rows } = await pool.query("SELECT target_did, status, reporter_did, reporter_contact FROM reports WHERE ip_hash = 'rx'")
+    expect(rows).toEqual([{ target_did: B, status: 'open', reporter_did: null, reporter_contact: null }])
+  })
+
+  it('exports the upload scan records for the DID', async () => {
+    await pool.query("INSERT INTO upload_scan_events (did, service, outcome, flags) VALUES ($1, 'svc', 'match', '{nudity}')", [A])
+    const out = await exportAccountData(pool, A, new Date('2026-11-07T00:00:00Z'), () => 'x@example.com')
+    expect(out.uploadScans).toEqual([expect.objectContaining({ service: 'svc', outcome: 'match', flags: ['nudity'] })])
+  })
+
   it('exports an account with no effect settings as null', async () => {
     const out = await exportAccountData(pool, 'did:plc:nobody', new Date('2026-11-07T00:00:00Z'), () => 'x@example.com')
     expect(out.effects).toBeNull()
@@ -206,6 +220,19 @@ describe.skipIf(!url)('account data export and deletion', () => {
     await expect(deleteAccountData(pool, B, { deleteHostname: async () => { throw new Error('cf down') } })).rejects.toBeInstanceOf(DeletionBlocked)
     expect(await count('email_links', 'did', B)).toBe(1)
     expect(await count('images', 'did', B)).toBe(2)
+  })
+
+  it('refuses to delete an account with a live subscription when Stripe is not configured', async () => {
+    await expect(deleteAccountData(pool, B)).rejects.toBeInstanceOf(DeletionBlocked)
+    expect(await count('images', 'did', B)).toBe(2)
+  })
+
+  it('clears the reporter DID from reports and deletes the account upload scan events', async () => {
+    await pool.query("INSERT INTO reports (target_did, source, reason, ip_hash, reporter_did) VALUES ($1, 'profile', 'spam', 'h', $2)", [B, A])
+    await pool.query("INSERT INTO upload_scan_events (did, service, outcome) VALUES ($1, 'svc', 'match')", [A])
+    await deleteAccountData(pool, A, { cancelSubscription: async () => {}, deleteHostname: async () => {} })
+    expect((await pool.query('SELECT reporter_did FROM reports WHERE target_did = $1', [B])).rows[0].reporter_did).toBeNull()
+    expect(await count('upload_scan_events', 'did', A)).toBe(0)
   })
 
   it('ignores late Stripe events for a deleted account until a new checkout', async () => {

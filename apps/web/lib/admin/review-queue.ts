@@ -23,7 +23,7 @@ export const QUEUE_WHERE: Record<QueueName, string> = {
   resolved: "c.status = 'resolved'",
   child_safety: "c.status <> 'resolved' AND c.child_safety",
 }
-export const isQueue = (s: unknown): s is QueueName => typeof s === 'string' && s in QUEUE_WHERE
+export const isQueue = (s: unknown): s is QueueName => typeof s === 'string' && Object.prototype.hasOwnProperty.call(QUEUE_WHERE, s)
 
 /** Severity first (Critical to Low), then the oldest case. The Resolved queue shows the latest first. */
 export const ORDER_BY = (queue: QueueName) => (queue === 'resolved' ? 'c.resolved_at DESC, c.id DESC' : `${SEV_ORDER}, c.opened_at, c.id`)

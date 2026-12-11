@@ -17,7 +17,7 @@ export interface ChangelogEntry {
   groups: ChangelogGroup[]
 }
 
-/** Reads CHANGELOG.md. Next builds from apps/web and tests run there too, so both the repo root and the app folder are tried. */
+/** Reads CHANGELOG.md. Next builds from apps/web and tests run there too, so both the repo root and the app folder are tried. Throws when neither exists. */
 export function readChangelogFile(cwd: string = process.cwd()): string {
   for (const p of [join(cwd, '../../CHANGELOG.md'), join(cwd, 'CHANGELOG.md')]) {
     try {
@@ -26,7 +26,7 @@ export function readChangelogFile(cwd: string = process.cwd()): string {
       // try the next location
     }
   }
-  return ''
+  throw new Error('CHANGELOG.md not found at the repo root or in apps/web')
 }
 
 /** Reads changelog.d/YYYY-MM-DD-*.md (README.md and other names are ignored), sorted by name. Same locations as the file. */

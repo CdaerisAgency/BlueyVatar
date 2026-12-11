@@ -5,11 +5,22 @@ import {
 } from './bug-report'
 import sharp from 'sharp'
 import { cleanScreenshot, decodeScreenshot } from './bug-report-screenshot'
-import { runBugReport, type RunDeps } from './bug-report-run'
+import { readBodyCapped, runBugReport, type RunDeps } from './bug-report-run'
 import { BUCKETS } from './rate-limit'
 
 const good = { description: 'The avatar upload button does nothing on my phone.', contact: '', includeHandle: false, page: '/account/avatars?code=secret#x', userAgent: 'UA/1', viewportWidth: 390, viewportHeight: 844, hasScreenshot: false }
 const input = (o: Partial<BugReportInput> = {}): BugReportInput => ({ description: 'It broke.', contact: '', includeHandle: false, page: '/pricing', userAgent: 'UA/1', viewport: '390x844', hasScreenshot: false, screenshot: '', ...o })
+describe('readBodyCapped', () => {
+  it('returns the whole body when it is within the cap', async () => {
+    expect(await readBodyCapped(new Request('http://x.test', { method: 'POST', body: 'hello' }), 10)).toBe('hello')
+  })
+  it('returns null once a streamed body passes the cap, with no Content-Length', async () => {
+    const enc = new TextEncoder()
+    const body = new ReadableStream({ start(c) { c.enqueue(enc.encode('12345')); c.enqueue(enc.encode('67890')); c.close() } })
+    expect(await readBodyCapped(new Request('http://x.test', { method: 'POST', body, duplex: 'half' } as RequestInit), 8)).toBeNull()
+  })
+})
+
 
 describe('feedbackConfig', () => {
   it('is null without the token, so the button stays hidden', () => {
@@ -67,6 +78,10 @@ describe('issue text', () => {
   it('neutralizes mentions and issue references', () => {
     expect(neutralize('ping @octocat about #12')).not.toMatch(/@octocat|#12/)
     expect(neutralize('mail me at a@b.co')).toBe('mail me at a@b.co')
+  })
+  it('neutralizes owner/repo#12 and GH-12 references', () => {
+    expect(neutralize('see owner/repo#12 and GH-12')).not.toMatch(/#12|GH-12/)
+    expect(neutralize('gh-12')).toBe('gh\u200b-12')
   })
   it('titles from the first line, trimmed', () => {
     expect(issueTitle('Upload fails\nmore detail')).toBe('Upload fails')
