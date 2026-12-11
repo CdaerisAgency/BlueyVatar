@@ -275,6 +275,14 @@
       "expected": "https://img.blueyvatar.com/u/alice.example.com"
     },
     {
+      "name": "empty did with handle uses the handle",
+      "options": {
+        "did": "",
+        "handle": "alice.example.com"
+      },
+      "expected": "https://img.blueyvatar.com/u/alice.example.com"
+    },
+    {
       "name": "no identity",
       "options": {},
       "error": "avatarUrl needs exactly one of hash, handle, or did"
