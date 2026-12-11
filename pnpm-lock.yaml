@@ -8,6 +8,7 @@ overrides:
   '@types/react': 19.3.0
   '@types/react-dom': 19.3.0
   minimatch@<11.0.1: ^11.0.1
+  '@atproto-labs/did-resolver>zod': '>=4.6.6'
 
 importers:
 
@@ -1931,6 +1932,9 @@ packages:
   zod@3.25.76:
     resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
 
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
+
 snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
@@ -1942,7 +1946,7 @@ snapshots:
       '@atproto-labs/simple-store': 0.5.2
       '@atproto-labs/simple-store-memory': 0.2.7
       '@atproto/did': 0.5.7
-      zod: 3.25.76
+      zod: 4.6.7
 
   '@atproto-labs/fetch-node@0.5.0':
     dependencies:
@@ -3374,3 +3378,5 @@ snapshots:
       yargs-parser: 22.0.0
 
   zod@3.25.76: {}
+
+  zod@4.6.7: {}
