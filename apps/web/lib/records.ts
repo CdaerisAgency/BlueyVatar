@@ -211,7 +211,7 @@ export function validateNewImage(input: NewImageInput): Check<NewImageFields> {
 
 // ---------- profile ----------
 
-export { MAX_INTERESTS,  INTERESTS_BOX_MAX_LENGTH,  type ProfileErrors }
+export { MAX_INTERESTS, INTERESTS_BOX_MAX_LENGTH, type ProfileErrors }
 
 export type ProfileInput = {
   jobTitle: string
