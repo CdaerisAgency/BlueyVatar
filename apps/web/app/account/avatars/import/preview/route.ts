@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   if (!did || !parseSourceParam(source)) return new Response('Not found', { status: 404, headers: { 'cache-control': 'private, no-store' } })
   try {
     const img = await loadImport(did, source)
-    return new Response(img.bytes as BodyInit, { headers: { 'content-type': img.mime, 'cache-control': 'private, no-store' } })
+    return new Response(img.bytes as BodyInit, { headers: { 'content-type': img.mime, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } })
   } catch (err) {
     if (err instanceof RepoError) return new Response(err.message, { status: 404, headers: { 'cache-control': 'private, no-store' } })
     throw err
