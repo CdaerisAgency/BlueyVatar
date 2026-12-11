@@ -7,7 +7,7 @@
   "dependencies": {
     "flarum-webpack-config": "*",
     "webpack": "^5.0.0",
-    "webpack-cli": "^5.0.0"
+    "webpack-cli": "^7.3.3"
   },
   "devDependencies": {
     "flarum-tsconfig": "*",
