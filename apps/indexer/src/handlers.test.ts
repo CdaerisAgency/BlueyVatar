@@ -41,6 +41,11 @@ describe('indexer handlers', () => {
     expect(db.deleteImage).toHaveBeenCalledWith('did:plc:a', 'bad')
     expect(db.purgeImages).toHaveBeenCalledWith('did:plc:a', ['bafyold'])
   })
+  it('does not purge the other images of the DID when no row matched the removed record', async () => {
+    const db = fakeDb()
+    await handleRecord({ did: 'did:plc:a', collection: 'com.blueyvatar.image', rkey: 'missing', action: 'update', record: { image: 'not-a-blob', createdAt: '2026-11-03T00:00:00Z' } }, db)
+    expect(db.purgeImages).not.toHaveBeenCalled()
+  })
   it('indexes purpose, caption, and sort, and treats a missing purpose as avatar', async () => {
     const db = fakeDb()
     const image = { $type: 'blob', ref: { $link: 'bafygal' }, mimeType: 'image/png', size: 100 }
@@ -57,10 +62,10 @@ describe('indexer handlers', () => {
     expect(last.sort).toBeNull()
   })
   it('deletes and purges on image delete', async () => {
-    const db = fakeDb()
+    const db = { ...fakeDb(), deleteImage: vi.fn(async () => 'bafy3k') } as unknown as IndexWrites
     await handleRecord({ did: 'did:plc:a', collection: 'com.blueyvatar.image', rkey: '3k', action: 'delete' }, db)
     expect(db.deleteImage).toHaveBeenCalledWith('did:plc:a', '3k')
-    expect(db.purgeImages).toHaveBeenCalledWith('did:plc:a', undefined)
+    expect(db.purgeImages).toHaveBeenCalledWith('did:plc:a', ['bafy3k'])
   })
   it('passes backgroundColor through with the rest of the com.blueyvatar.profile record', async () => {
     const db = fakeDb()

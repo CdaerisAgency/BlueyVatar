@@ -76,7 +76,7 @@ export async function handleRecord(raw: RecordEvt, db: IndexWrites): Promise<voi
       const blob = del || !evt.record ? null : readBlobRef(getPath(evt.record, 'image'))
       if (del || !evt.record || !blob) {
         const cid = await db.deleteImage(evt.did, evt.rkey)
-        await db.purgeImages(evt.did, cid ? [cid] : undefined)
+        if (cid) await db.purgeImages(evt.did, [cid])
         return
       }
       await db.upsertImage({

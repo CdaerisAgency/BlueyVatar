@@ -41,6 +41,8 @@ export async function runModerationDigest(pool: pg.Pool, sender: EmailSender, en
   const claim = await pool.query('INSERT INTO moderation_digest_runs (run_day) VALUES ($1) ON CONFLICT DO NOTHING RETURNING run_day', [day])
   if (!claim.rowCount) return 'already'
   try {
+    // The recipient ledger keeps the last 30 days; older rows only guard days that can no longer be sent.
+    await pool.query('DELETE FROM moderation_digest_recipients WHERE run_day < $1::date - 30', [day])
     const digest = await buildDigest(pool, slaHours(env), now)
     if (digestIsQuiet(digest) && !['1', 'true'].includes((env.MODERATION_DIGEST_ALWAYS ?? '').toLowerCase())) return 'quiet'
     const to = await digestRecipients(pool, env)
@@ -54,7 +56,8 @@ export async function runModerationDigest(pool: pg.Pool, sender: EmailSender, en
       const key = createHash('sha256').update(a.toLowerCase()).digest('hex')
       if (mailed.has(key)) continue
       await sender.send({ to: a, ...mail })
-      await pool.query('INSERT INTO moderation_digest_recipients (run_day, recipient_key) VALUES ($1, $2)', [day, key])
+      await pool.query('INSERT INTO moderation_digest_recipients (run_day, recipient_key) VALUES ($1, $2) ON CONFLICT DO NOTHING', [day, key])
+      mailed.add(key)
     }
     await pool.query('UPDATE moderation_digest_runs SET sent = true WHERE run_day = $1', [day])
     return 'sent'

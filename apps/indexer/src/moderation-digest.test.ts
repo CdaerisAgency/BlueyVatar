@@ -114,4 +114,17 @@ describe.skipIf(!url)('moderation digest', () => {
     expect(await runModerationDigest(pool, sender, {}, NOW)).toBe('no_recipient')
     expect(send).not.toHaveBeenCalled()
   })
+
+  it('mails an address once when it is listed twice in different case', async () => {
+    await report('did:plc:one', 'spam', ago(1))
+    expect(await runModerationDigest(pool, sender, { ...ENV, MODERATION_DIGEST_TO: 'Owner@example.test, owner@example.test' }, NOW)).toBe('sent')
+    expect(send.mock.calls.map((c) => c[0].to)).toEqual(['Owner@example.test'])
+  })
+
+  it('drops recipient rows older than 30 days when a run starts', async () => {
+    await report('did:plc:one', 'spam', ago(1))
+    await pool.query("INSERT INTO moderation_digest_recipients (run_day, recipient_key) VALUES ('2026-09-30', 'old'), ('2026-10-10', 'recent')")
+    expect(await runModerationDigest(pool, sender, ENV, NOW)).toBe('sent')
+    expect((await pool.query('SELECT run_day::text AS run_day FROM moderation_digest_recipients ORDER BY run_day')).rows).toEqual([{ run_day: '2026-10-10' }, { run_day: '2026-11-07' }])
+  })
 })
