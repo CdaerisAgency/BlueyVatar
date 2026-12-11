@@ -18,7 +18,7 @@ export async function register() {
 /**
  * Sends server errors to the Sentry-compatible tracker (SENTRY_DSN; a no-op when unset). The tracker
  * scrubs Authorization, x-api-key, token, and cookie values and any query secret before it sends.
- * See docs/deploy.md, "Observability".
+ * See docs/deploy/observability-v2.md.
  */
 export const onRequestError: Instrumentation.onRequestError = async (err, request, context) => {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return
