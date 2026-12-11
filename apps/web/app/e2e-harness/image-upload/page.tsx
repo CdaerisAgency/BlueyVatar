@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation'
 import ImageFileInput from '../../account/avatars/ImageFileInput'
 import Report from './Report'
 
+export const metadata = { title: 'Upload crop harness' }
+
 export const dynamic = 'force-dynamic'
 
 /**

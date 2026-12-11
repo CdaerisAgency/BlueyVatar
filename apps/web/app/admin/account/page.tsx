@@ -5,6 +5,8 @@ import { Button } from '../../../components/Button'
 import { openCaseAction } from '../actions'
 import { AdminPage, fmt } from '../AdminBits'
 
+export const metadata = { title: 'Account' }
+
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ did?: string; msg?: string }> }) {
   const { did: me, pool } = await requireAdmin()
   const { did, msg } = await searchParams

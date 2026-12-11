@@ -5,10 +5,10 @@ import { footerLinksFor } from '../lib/chrome'
 import { COPY } from '../lib/copy'
 import { useViewer } from './useViewer'
 
-/** Footer links. The "Sign in" link is dropped once someone is signed in. */
+/** Footer links. The "Sign in" link shows only once /api/viewer says nobody is signed in (#424). */
 export default function FooterLinks() {
   const v = useViewer()
-  const links = footerLinksFor(COPY.footer.links, v.signedIn)
+  const links = footerLinksFor(COPY.footer.links, v?.signedIn !== false)
   return (
     <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-0">
       {links.map((l) => (

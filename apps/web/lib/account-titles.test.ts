@@ -16,6 +16,7 @@ const TITLES: Record<string, string> = {
   '../app/account/notifications/page': 'Notifications',
   '../app/account/settings/page': 'Sign-out options',
   '../app/account/verify/page': 'Verify',
+  '../app/account/appeal/page': 'Appeal',
 }
 
 describe('account page titles', () => {

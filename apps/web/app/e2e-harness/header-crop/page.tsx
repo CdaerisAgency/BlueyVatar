@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation'
 import HeaderCropper from '../../account/profile/HeaderCropper'
 import HeaderReport from './HeaderReport'
 
+export const metadata = { title: 'Header crop harness' }
+
 export const dynamic = 'force-dynamic'
 
 /**

@@ -106,8 +106,8 @@ export class FixtureResolver implements AvatarResolver {
     return !this.opts.fallback || identity.did.startsWith(FIXTURE_DID_PREFIX)
   }
 
-  async resolveIdentity(identifier: { kind: 'did' | 'handle'; value: string }): Promise<Identity | null> {
-    if (!this.handles(identifier)) return this.opts.fallback!.resolveIdentity(identifier)
+  async resolveIdentity(identifier: { kind: 'did' | 'handle'; value: string }, opts?: { verifyHandle?: boolean }): Promise<Identity | null> {
+    if (!this.handles(identifier)) return this.opts.fallback!.resolveIdentity(identifier, opts)
     const key = `${identifier.kind}:${identifier.value.toLowerCase()}`
     const hit = this.cache.get(key)
     if (hit) return hit
