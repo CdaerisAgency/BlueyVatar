@@ -37,13 +37,12 @@ describe.skipIf(!url)('postgres index writes', () => {
       image: { $type: 'blob', ref: { $link: 'bafyimg' }, mimeType: 'image/png', size: 10 },
       labels: { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: 'nudity' }] },
       isDefault: true,
-      license: 'cc-by',
       createdAt: '2026-01-01T00:00:00Z',
     }
     await handleRecord({ did: DID, collection: 'com.blueyvatar.image', rkey: 'r1', action: 'create', record }, db)
     await handleRecord({ did: DID, collection: 'com.blueyvatar.image', rkey: 'r1', action: 'update', record: { ...record, isDefault: false } }, db)
-    const { rows } = await pool.query('SELECT cid, mime_type, rating, is_default, license FROM images WHERE did = $1', [DID])
-    expect(rows).toEqual([{ cid: 'bafyimg', mime_type: 'image/png', rating: 'pg', is_default: false, license: 'cc-by' }])
+    const { rows } = await pool.query('SELECT cid, mime_type, rating, is_default FROM images WHERE did = $1', [DID])
+    expect(rows).toEqual([{ cid: 'bafyimg', mime_type: 'image/png', rating: 'pg', is_default: false }])
     await handleRecord({ did: DID, collection: 'com.blueyvatar.image', rkey: 'r1', action: 'delete' }, db)
     expect((await pool.query('SELECT 1 FROM images')).rowCount).toBe(0)
     expect(purged).toEqual([[DID, 'bafyimg']])
