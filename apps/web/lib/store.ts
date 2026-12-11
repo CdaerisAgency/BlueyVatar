@@ -194,7 +194,7 @@ export function pgStore(pool: pg.Pool): Store {
   }
 }
 
-/** Postgres when DATABASE_URL is set, otherwise in-memory (dev only, lost on restart). */
+/** Postgres, from DATABASE_URL. Outside tests, singleton() throws without it, so local dev needs DATABASE_URL too. */
 export function getStore(): Store {
   return singleton('__bvStore', pgStore, memoryStore)
 }

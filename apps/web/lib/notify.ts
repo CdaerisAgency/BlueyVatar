@@ -7,7 +7,7 @@ export interface PrefsDirectory extends NoticeDirectory {
   setPrefs(did: string, p: NoticePrefs): Promise<void>
 }
 
-/** No database (local dev): the address comes from the in-memory store and preferences live in memory. */
+/** Test-only memory fallback (singleton() allows it only under NODE_ENV=test): addresses come from the in-memory store, preferences live in memory. */
 function memoryDirectory(): PrefsDirectory {
   const prefs = new Map<string, NoticePrefs>()
   return {
@@ -24,7 +24,7 @@ function memoryDirectory(): PrefsDirectory {
   }
 }
 
-/** Preferences and addresses: Postgres when DATABASE_URL is set, otherwise memory. */
+/** Preferences and addresses: Postgres from DATABASE_URL; memory only under tests (see singleton). */
 export function getNoticeDirectory(): PrefsDirectory {
   return singleton('__bvNotices', pgNoticeDirectory, memoryDirectory)
 }
