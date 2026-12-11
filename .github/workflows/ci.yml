@@ -113,11 +113,19 @@ jobs:
         with:
           fetch-depth: 0
 
+      # A change to apps/ needs a fragment, or the PR body must say "No changelog entry" and why (PR template).
+      # The body is read when the run starts: write it before marking the PR ready or pushing.
       - name: Check for a changelog change
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
           if echo "$changed" | grep -q '^apps/' && ! echo "$changed" | grep -qE '^(CHANGELOG\.md|changelog\.d/.+\.md)$'; then
-            echo "::error file=changelog.d::This pull request changes apps/ but adds no changelog fragment. Add changelog.d/YYYY-MM-DD-short-slug.md (see changelog.d/README.md)."
+            if printf '%s' "$PR_BODY" | grep -qi 'no changelog entry'; then
+              echo "No fragment; the PR body says why."
+              exit 0
+            fi
+            echo "::error file=changelog.d::This pull request changes apps/ but adds no changelog fragment. Add changelog.d/YYYY-MM-DD-short-slug.md (see changelog.d/README.md), or write \"No changelog entry\" and why in the PR body."
             exit 1
           fi
 

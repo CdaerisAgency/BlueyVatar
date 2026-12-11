@@ -1,7 +1,7 @@
 name: Deploy Fly apps
 
 # Deploys one environment, then smoke tests it. deploy.yml calls this once for staging and once for production.
-# Each environment holds its own FLY_API_TOKEN secret (Settings > Environments). The token is set on the
+# FLY_API_TOKEN comes from the environment's secret (Settings > Environments), else the repository secret. It is set on the
 # flyctl steps only, so the checkout, Node setup, and smoke test never see it.
 on:
   workflow_call:

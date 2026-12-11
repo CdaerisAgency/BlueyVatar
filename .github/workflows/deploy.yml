@@ -18,13 +18,16 @@ concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: false
 
-# Each job calls deploy-fly.yml for one environment. The Fly token is an environment secret, so it is
-# not passed here: each environment's jobs can read only their own FLY_API_TOKEN.
+# Each job calls deploy-fly.yml for one environment. Set FLY_API_TOKEN as an environment secret in
+# staging and production to give each its own token; until then the repository secret is used.
 jobs:
   deploy-staging:
     # Opt-in: set the repository variable FLY_DEPLOY_ENABLED=true (docs/deploy.md).
     if: vars.FLY_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/deploy-fly.yml
+    # inherit: the job reads the staging environment's FLY_API_TOKEN when that secret exists,
+    # else the repository secret, so deploys keep working before per-environment tokens are set.
+    secrets: inherit
     with:
       environment: staging
 
@@ -33,6 +36,9 @@ jobs:
     needs: deploy-staging
     if: vars.FLY_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' && inputs.target == 'both'
     uses: ./.github/workflows/deploy-fly.yml
+    # inherit: the job reads the production environment's FLY_API_TOKEN when that secret exists,
+    # else the repository secret, so deploys keep working before per-environment tokens are set.
+    secrets: inherit
     with:
       environment: production
 
