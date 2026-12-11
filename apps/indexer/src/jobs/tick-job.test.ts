@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { effectsSwitch } from '../effects-switch.js'
-import { scheduleSwitch } from '../schedule-switch.js'
+import { effectsSwitch, scheduleSwitch } from '../switches.js'
 import { errors, log } from '../obs.js'
 
 const NOW = new Date('2026-11-14T12:00:00Z')

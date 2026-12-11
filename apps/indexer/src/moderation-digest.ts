@@ -70,7 +70,7 @@ export async function runModerationDigest(pool: pg.Pool, sender: EmailSender, en
  * Daily moderation digest email to the admin address (counts only). Checks every 15 minutes and sends once per day.
  * Off until an address or ADMIN_DIDS exists. Runs in the indexer because it is always on; the web and delivery apps scale to zero.
  */
-export const moderationDigestJob: JobFactory = (pool, env = process.env) => {
-  const sender = emailSender(env)
-  return job({ name: 'moderation_digest', everyMs: 15 * 60_000, run: () => runModerationDigest(pool, sender, env), summarize: (r) => (r === 'sent' || r === 'failed') && { result: r } })
+export const moderationDigestJob: JobFactory = (pool) => {
+  const sender = emailSender(process.env)
+  return job({ name: 'moderation_digest', everyMs: 15 * 60_000, run: () => runModerationDigest(pool, sender), summarize: (r) => (r === 'sent' || r === 'failed') && { result: r } })
 }

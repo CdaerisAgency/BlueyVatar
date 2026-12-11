@@ -116,8 +116,8 @@ function reverifyFromEnv(pool: Pick<pg.Pool, 'query'>, env: Record<string, strin
  * Re-checks attested claims older than REVERIFY_AFTER_DAYS every REVERIFY_INTERVAL_HOURS. The first pass runs at
  * startup, then on each interval.
  */
-export const reverifyJob: JobFactory = (pool, env = process.env) => {
-  const rv = reverifyFromEnv(pool, env)
+export const reverifyJob: JobFactory = (pool) => {
+  const rv = reverifyFromEnv(pool, process.env)
   const store = pgReverifyStore(pool)
   return job({
     name: 'reverify_pass', label: 'reverify pass', everyMs: rv.everyMs,

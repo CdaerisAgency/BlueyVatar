@@ -4,8 +4,7 @@ import { billingPurgeJob } from './billing-retention.js'
 import { screenshotPurgeJob } from './bug-report-retention.js'
 import { moderationDigestJob } from './moderation-digest.js'
 import { keyExpiryReminderJob } from './key-expiry-reminder.js'
-import { effectsSwitch } from './effects-switch.js'
-import { scheduleSwitch } from './schedule-switch.js'
+import { effectsSwitch, scheduleSwitch } from './switches.js'
 import { effectOffersJob } from './effect-offers.js'
 import { startJobs, type JobFactory } from './jobs/schedule.js'
 import { purgerFromEnv } from './cloudflare.js'
@@ -43,7 +42,7 @@ const jobs: JobFactory[] = [
   effectsSwitch.job,
   scheduleSwitch.job,
   effectOffersJob,
-  (pool, env) => warmNextLookJob(pool, env, warm),
+  (pool) => warmNextLookJob(pool, process.env, warm),
 ]
 
 // Postgres when DATABASE_URL is set (schema in db/migrations); console logging for local dev.
@@ -65,7 +64,7 @@ function writes(): IndexWrites {
     if (labelers.length === 0) log.info('LABELER_DIDS is not set; label enforcement is off')
     const labelStore = new PgLabelStore(pool, { onRemoved: purgeCache })
     for (const did of labelers) void runLabeler(did, wsLabelSource(did), labelStore)
-    return new PgIndexWrites(pool, { onPurge: purgeCache, onImageUpserted: warm, onWarm: warm })
+    return new PgIndexWrites(pool, { onPurge: purgeCache, onWarm: warm })
   }
   if (process.env.INDEXER_LOG_ONLY !== '1') {
     throw new Error('DATABASE_URL is not set. Set INDEXER_LOG_ONLY=1 to log index writes without storing them (local development only).')

@@ -9,10 +9,8 @@ interface PgWritesOptions {
    * for CDN purges or cache warming (spec sections 4 and 9).
    */
   onPurge?: (did: string, cids: string[]) => Promise<void>
-  /** Warms one blob through the CDN. Used after a purge when the caller asks. Best-effort. */
+  /** Warms one blob through the CDN. Called after each image upsert, and after a purge when the caller asks. Best-effort. */
   onWarm?: (did: string, cid: string) => Promise<void>
-  /** Called after an image upsert, for cache warming. Best-effort: not awaited, errors are logged. */
-  onImageUpserted?: (did: string, cid: string) => Promise<void>
 }
 
 const RATING = `COALESCE((SELECT o.rating FROM rating_overrides o WHERE o.did = $1 AND o.cid = $3 AND o.lifted_at IS NULL), $5)`
@@ -34,7 +32,7 @@ export class PgIndexWrites implements IndexWrites {
             crop_size = EXCLUDED.crop_size, indexed_at = now()`,
       [r.did, r.rkey, r.cid, r.mimeType, r.rating, r.isDefault, r.purpose, r.caption, r.sort, r.createdAt, r.crop?.x ?? null, r.crop?.y ?? null, r.crop?.size ?? null],
     )
-    this.opts.onImageUpserted?.(r.did, r.cid).catch((err) => log.warn('image upsert hook failed', { err }))
+    this.opts.onWarm?.(r.did, r.cid).catch((err) => log.warn('image upsert hook failed', { err }))
   }
 
   async deleteImage(did: string, rkey: string): Promise<string | undefined> {

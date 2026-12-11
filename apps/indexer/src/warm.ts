@@ -58,14 +58,17 @@ export class CacheWarmer {
   private waiters: Array<() => void> = []
   private stamps: number[] = []
   private cfg: WarmConfig
-  constructor(private o: WarmerOptions) { this.cfg = o.config ?? DEFAULT_WARM_CONFIG }
+  private log: (msg: string, meta?: unknown) => void
+  constructor(private o: WarmerOptions) {
+    this.cfg = o.config ?? DEFAULT_WARM_CONFIG
+    this.log = o.log ?? ((m, meta) => logger.warn(m, meta as Record<string, unknown> | undefined))
+  }
 
   /** Warms every configured size and format for one blob. Never throws. */
   async warm(did: string, cid: string): Promise<void> {
     try {
       const base = this.o.publicUrl.replace(/\/$/, '')
       const urls = this.cfg.formats.flatMap((f) => this.cfg.sizes.map((s) => base + imagePath(this.o.signingSecret, did, cid, s, f)))
-      const log = this.o.log ?? ((m: string, meta?: unknown) => logger.warn(m, meta as Record<string, unknown> | undefined))
       const counts: Record<string, number> = {}
       let dropped = 0
       await Promise.all(urls.map(async (url) => {
@@ -77,17 +80,17 @@ export class CacheWarmer {
           await res.arrayBuffer()
           const status = (res.headers?.get('cf-cache-status') ?? 'none').toLowerCase()
           counts[status] = (counts[status] ?? 0) + 1
-          if (!res.ok) log('cache warm got a non-ok response', { url, status: res.status })
+          if (!res.ok) this.log('cache warm got a non-ok response', { url, status: res.status })
         } catch (err) {
           counts.error = (counts.error ?? 0) + 1
-          log('cache warm failed', { url, error: (err as Error).message })
+          this.log('cache warm failed', { url, error: (err as Error).message })
         } finally {
           this.release()
         }
       }))
       logger.info('cache warm', { did, cid, requested: urls.length - dropped, dropped, cacheStatus: counts })
     } catch (err) {
-      ;(this.o.log ?? ((m: string, meta?: unknown) => logger.warn(m, meta as Record<string, unknown> | undefined)))('cache warm failed', { did, cid, error: (err as Error).message })
+      this.log('cache warm failed', { did, cid, error: (err as Error).message })
     }
   }
 
