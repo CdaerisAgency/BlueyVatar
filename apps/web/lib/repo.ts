@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import type { OAuthSession } from '@atproto/oauth-client-node'
 import type { CropParams } from '@blueyvatar/core'
 import { oauthClient } from './auth'
@@ -77,13 +78,24 @@ function hasLockCause(err: unknown): boolean {
   return false
 }
 
+/**
+ * DIDs whose session lock could not be had during the current server request. One render can restore the session
+ * several times (the page, SignedInAs, viewerFor, homeServerHost), and each xrpc call takes the lock again. After one
+ * wait ended in a lock failure, later restores in the same request fail at once instead of waiting again (issue #420).
+ * Outside a request, React gives a fresh set per call, so nothing is remembered.
+ */
+const lockFailuresThisRequest = cache(() => new Set<string>())
+
 /** Restores the stored OAuth session for the signed-in DID. Throws RepoError if it is gone. */
 export async function repoSession(did: string): Promise<OAuthSession> {
+  const lockFailures = lockFailuresThisRequest()
+  if (lockFailures.has(did)) throw new RepoError(COPY.session.busy)
   try {
     return await (await oauthClient()).restore(did)
   } catch (err) {
     // The session is fine. Another request holds the account's lock, so ask for a retry, not a new sign-in.
     if (hasLockCause(err)) {
+      lockFailures.add(did)
       log.warn('oauth lock unavailable', { did })
       throw new RepoError(COPY.session.busy)
     }
@@ -93,6 +105,8 @@ export async function repoSession(did: string): Promise<OAuthSession> {
 }
 
 export async function xrpc<T>(session: OAuthSession, method: 'GET' | 'POST', nsid: string, opts: { params?: Record<string, string>; body?: unknown } = {}): Promise<T> {
+  // The account's lock already failed in this request, so do not wait for it again (issue #420).
+  if (lockFailuresThisRequest().has(session.did)) throw new RepoError(COPY.session.busy)
   const qs = opts.params ? `?${new URLSearchParams(opts.params)}` : ''
   const res = await session
     .fetchHandler(`/xrpc/${nsid}${qs}`, {
@@ -100,8 +114,13 @@ export async function xrpc<T>(session: OAuthSession, method: 'GET' | 'POST', nsi
       ...(opts.body !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(opts.body) } : {}),
     })
     .catch((err: unknown) => {
-      // The client takes the account's lock on every request. The session is fine, so ask for a retry.
-      if (hasLockCause(err)) throw new RepoError(COPY.session.busy)
+      // The client takes the account's lock on every request. The session is fine, so ask for a retry, and make later
+      // restores in this request fail at once instead of waiting again.
+      if (hasLockCause(err)) {
+        lockFailuresThisRequest().add(session.did)
+        log.warn('oauth lock unavailable', { did: session.did, during: 'request' })
+        throw new RepoError(COPY.session.busy)
+      }
       throw err
     })
   if (!res.ok) {
