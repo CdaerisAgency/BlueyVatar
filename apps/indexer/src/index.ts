@@ -16,7 +16,7 @@ import { PgIndexWrites } from './pg-writes.js'
 import { reverifyJob } from './reverify-wiring.js'
 import { IndexerHealth, probeTap, startHealthServer } from './health.js'
 import { errors, log, metrics } from './obs.js'
-import { createIndexer } from './wiring.js'
+import { createIndexer, superviseChannel } from './wiring.js'
 import { PgLabelStore, labelerDidsFromEnv, runLabeler } from './labels.js'
 import { wsLabelSource } from './label-stream.js'
 
@@ -113,10 +113,24 @@ const indexer = createIndexer(db, (err) => {
 }, tracked)
 
 const channel = tap.channel(indexer)
-process.on('SIGTERM', () => void channel.destroy())
+// A stop requested here (SIGTERM) exits 0. Any other end of the channel exits 1; see superviseChannel.
+let stopRequested = false
+process.on('SIGTERM', () => {
+  stopRequested = true
+  void channel.destroy()
+})
 process.on('unhandledRejection', (err) => {
   log.error('unhandled rejection', { err })
   errors.captureException(err, { tags: { task: 'unhandled_rejection' } })
+  process.exit(1)
 })
 log.info('indexer starting', { tapUrl, stallSeconds })
-await channel.start()
+await superviseChannel(channel, {
+  stopRequested: () => stopRequested,
+  exit: (code) => process.exit(code),
+  onError: (err) => {
+    log.error('tap channel failed', { err })
+    errors.captureException(err, { tags: { task: 'tap_channel_start' } })
+  },
+  onStopped: () => health.markChannelStopped(),
+})

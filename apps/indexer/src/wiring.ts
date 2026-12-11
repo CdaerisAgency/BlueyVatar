@@ -26,3 +26,32 @@ export function createIndexer(db: IndexWrites, onError: (err: Error) => void, tr
   indexer.error(onError)
   return indexer
 }
+
+/** What `superviseChannel` needs from the process around it. */
+interface ChannelSupervision {
+  /** True once the process has asked the channel to stop (SIGTERM). */
+  stopRequested: () => boolean
+  exit: (code: number) => void
+  onError: (err: unknown) => void
+  onStopped: () => void
+}
+
+/**
+ * Runs the Tap channel until it stops. A channel that ends without a stop request, or fails to start,
+ * exits non-zero so the platform restarts the indexer instead of reporting ready with no consumer.
+ */
+export async function superviseChannel(channel: { start(): Promise<void> }, o: ChannelSupervision): Promise<void> {
+  let failure: { err: unknown } | undefined
+  try {
+    await channel.start()
+  } catch (err) {
+    failure = { err }
+  }
+  o.onStopped()
+  if (failure) {
+    o.onError(failure.err)
+    o.exit(1)
+    return
+  }
+  o.exit(o.stopRequested() ? 0 : 1)
+}
