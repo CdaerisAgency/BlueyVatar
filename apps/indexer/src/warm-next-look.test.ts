@@ -193,19 +193,20 @@ describe('runNextLookWarm', () => {
     const { pool, query } = fakePool({})
     await runNextLookWarm(pool, { warm: vi.fn() }, NOW)
     const until = new Date(NOW.getTime() + cfg.windowMs)
-    expect(query).toHaveBeenCalledWith(CALENDAR_SQL, [NOW, until, cfg.batch, NOW, ''])
-    expect(query).toHaveBeenCalledWith(AWAY_END_SQL, [NOW, until, cfg.batch, NOW, ''])
+    expect(query).toHaveBeenCalledWith(CALENDAR_SQL, [NOW, until, cfg.batch, String(NOW.getTime() / 1000), ''])
+    expect(query).toHaveBeenCalledWith(AWAY_END_SQL, [NOW, until, cfg.batch, String(NOW.getTime() / 1000), ''])
   })
 
   it('pages through the whole window, so accounts after the first page are warmed too', async () => {
     const small = { ...cfg, batch: 2 }
     const dids = ['did:plc:a', 'did:plc:b', 'did:plc:c', 'did:plc:d', 'did:plc:e']
-    const all = dids.map((did) => ({ did, away_end_at: flip, away_prev_default_rkey: 'p' }))
+    const all = dids.map((did) => ({ did, away_end_at: flip, away_prev_default_rkey: 'p', cursor_t: String(flip.getTime() / 1000) }))
     const query = vi.fn(async (sql: string, params: unknown[]) => {
       if (sql === CALENDAR_SQL) return { rows: [] }
       if (sql === AWAY_END_SQL) {
-        const [, , limit, t, did] = params as [Date, Date, number, Date, string]
-        return { rows: all.filter((r) => r.away_end_at > t || (r.away_end_at.getTime() === t.getTime() && r.did > did)).slice(0, limit) }
+        const [, , limit, t, did] = params as [Date, Date, number, string, string]
+        const ms = Number(t) * 1000
+        return { rows: all.filter((r) => r.away_end_at.getTime() > ms || (r.away_end_at.getTime() === ms && r.did > did)).slice(0, limit) }
       }
       return { rows: [{ cid: `cid-${params[0]}` }] }
     })
@@ -213,7 +214,7 @@ describe('runNextLookWarm', () => {
     const r = await runNextLookWarm({ query } as unknown as pg.Pool, { warm, cfg: small }, new Date(flip.getTime() - MIN))
     expect(r).toMatchObject({ upcoming: 5, warmed: 5 })
     expect(query.mock.calls.filter((c) => c[0] === AWAY_END_SQL)).toHaveLength(3)
-    expect(query).toHaveBeenCalledWith(AWAY_END_SQL, [expect.any(Date), expect.any(Date), 2, flip, 'did:plc:b'])
+    expect(query).toHaveBeenCalledWith(AWAY_END_SQL, [expect.any(Date), expect.any(Date), 2, String(flip.getTime() / 1000), 'did:plc:b'])
   })
 
   it('warms calendar and away-end flips once their warm time comes, and only once', async () => {

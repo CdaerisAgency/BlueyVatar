@@ -12,7 +12,7 @@ export const COLLECTIONS = {
 } as const
 
 export interface IndexWrites {
-  upsertImage(row: { did: string; rkey: string; cid: string; mimeType: string; rating: string; isDefault: boolean; license: string | null; purpose: string; caption: string | null; sort: number | null; crop: { x: number; y: number; size: number } | null; createdAt: string }): Promise<void>
+  upsertImage(row: { did: string; rkey: string; cid: string; mimeType: string; rating: string; isDefault: boolean; purpose: string; caption: string | null; sort: number | null; crop: { x: number; y: number; size: number } | null; createdAt: string }): Promise<void>
   /** Returns the blob CID of the deleted record, when known, so its cached URLs can be purged. */
   deleteImage(did: string, rkey: string): Promise<string | undefined | void>
   upsertProfile(did: string, record: Record<string, unknown>): Promise<void>
@@ -37,17 +37,48 @@ interface RecordEvt {
   record?: Record<string, unknown>
 }
 
-export async function handleRecord(evt: RecordEvt, db: IndexWrites): Promise<void> {
+/** Postgres rejects NUL (\u0000) in text and jsonb. Removes it from strings and keys; returns the same value when nothing changed. */
+function stripNul<T>(v: T): T {
+  if (typeof v === 'string') return (v.includes('\u0000') ? v.replaceAll('\u0000', '') : v) as T
+  if (Array.isArray(v)) { const a = v.map(stripNul); return (a.some((x, i) => x !== v[i]) ? a : v) as T }
+  if (v && typeof v === 'object') {
+    let changed = false
+    const out: Record<string, unknown> = {}
+    for (const [k, x] of Object.entries(v)) {
+      const key = k.replaceAll('\u0000', '')
+      const val = stripNul(x)
+      if (key !== k || val !== x) changed = true
+      out[key] = val
+    }
+    return (changed ? out : v) as T
+  }
+  return v
+}
+
+/** Longest text Postgres can index in a btree column (claims.uri, claims.platform, link url). Longer keys fail with SQLSTATE 54000. */
+export const INDEXED_TEXT_MAX_BYTES = 2000
+/** Longest link title kept, in code points. */
+const LINK_TITLE_MAX = 300
+
+/** A record's createdAt as an ISO timestamp. Missing, unparseable, or out-of-range values fall back to now, since Postgres rejects them. */
+const isoTime = (v: unknown): string => {
+  const ms = typeof v === 'string' ? Date.parse(v) : Number.NaN
+  const iso = Number.isNaN(ms) ? '' : new Date(ms).toISOString()
+  return /^\d{4}-/.test(iso) ? iso : new Date().toISOString()
+}
+
+export async function handleRecord(raw: RecordEvt, db: IndexWrites): Promise<void> {
+  const evt = raw.record ? { ...raw, record: stripNul(raw.record) } : raw
   const del = evt.action === 'delete'
   switch (evt.collection) {
     case COLLECTIONS.image: {
-      if (del || !evt.record) {
+      // A delete, or an update with no valid image, removes the indexed row so the old image stops serving.
+      const blob = del || !evt.record ? null : readBlobRef(getPath(evt.record, 'image'))
+      if (del || !evt.record || !blob) {
         const cid = await db.deleteImage(evt.did, evt.rkey)
-        await db.purgeImages(evt.did, cid ? [cid] : undefined)
+        if (cid) await db.purgeImages(evt.did, [cid])
         return
       }
-      const blob = readBlobRef(getPath(evt.record, 'image'))
-      if (!blob) return
       await db.upsertImage({
         did: evt.did,
         rkey: evt.rkey,
@@ -55,13 +86,11 @@ export async function handleRecord(evt: RecordEvt, db: IndexWrites): Promise<voi
         mimeType: blob.mimeType,
         rating: ratingFromLabels(selfLabelValues(getPath(evt.record, 'labels'))),
         isDefault: getPath(evt.record, 'isDefault') === true,
-        // Deprecated field: no longer written by blueyvatar. Old records keep their value so the data export stays complete.
-        license: typeof evt.record.license === 'string' ? evt.record.license : null,
         purpose: purposeOf(evt.record.purpose),
         caption: typeof evt.record.caption === 'string' && evt.record.caption.trim() !== '' ? [...evt.record.caption].slice(0, GALLERY_CAPTION_MAX).join('') : null,
         sort: Number.isSafeInteger(evt.record.sort) && Math.abs(evt.record.sort as number) < 2 ** 31 ? (evt.record.sort as number) : null,
         crop: parseCrop(evt.record.crop),
-        createdAt: typeof evt.record.createdAt === 'string' ? evt.record.createdAt : new Date().toISOString(),
+        createdAt: isoTime(evt.record.createdAt),
       })
       return
     }
@@ -81,13 +110,18 @@ export async function handleRecord(evt: RecordEvt, db: IndexWrites): Promise<voi
         return
       }
       if (typeof evt.record.url !== 'string' || !evt.cid) return
+      // An over-long url is not indexed, so any row this record already had is removed.
+      if (Buffer.byteLength(evt.record.url) > INDEXED_TEXT_MAX_BYTES) {
+        await db.deleteProfileLink(evt.did, evt.rkey)
+        return
+      }
       await db.upsertProfileLink({
         did: evt.did,
         rkey: evt.rkey,
         cid: evt.cid,
         url: evt.record.url,
-        title: typeof evt.record.title === 'string' ? evt.record.title : null,
-        createdAt: typeof evt.record.createdAt === 'string' ? evt.record.createdAt : new Date().toISOString(),
+        title: typeof evt.record.title === 'string' ? [...evt.record.title].slice(0, LINK_TITLE_MAX).join('') : null,
+        createdAt: isoTime(evt.record.createdAt),
       })
       return
     }

@@ -45,10 +45,10 @@ export async function runKeyExpiryReminders(pool: pg.Pool, sender: EmailSender, 
 }
 
 /** Checks hourly. Runs in the indexer because it is always on; the web and delivery apps scale to zero. */
-export const keyExpiryReminderJob: JobFactory = (pool, env = process.env) => {
-  const sender = emailSender(env)
+export const keyExpiryReminderJob: JobFactory = (pool) => {
+  const sender = emailSender(process.env)
   return job({
     name: 'key_expiry_reminder', label: 'key expiry reminders', everyMs: 60 * 60_000,
-    run: () => runKeyExpiryReminders(pool, sender, env), summarize: (r) => (r.sent || r.failed) && r,
+    run: () => runKeyExpiryReminders(pool, sender), summarize: (r) => (r.sent || r.failed) && r,
   })
 }

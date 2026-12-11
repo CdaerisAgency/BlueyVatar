@@ -25,6 +25,7 @@ This page is an index. Each topic lives in its own file under `docs/deploy/`. A 
 - [Original blob cache](deploy/original-blob-cache-v1.md)
 - [Observability](deploy/observability-v1.md)
 - [Log retention](deploy/log-retention-v1.md)
+- [Scheduled jobs](deploy/scheduled-jobs-v1.md)
 - [Publish the npm packages and the release checklist](deploy/npm-and-release-v1.md)
 - [Low-resource mode](deploy/low-resource-mode-v1.md)
 - [Provisioned resources](deploy/provisioned-resources-v1.md)

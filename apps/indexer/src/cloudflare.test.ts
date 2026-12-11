@@ -34,10 +34,11 @@ describe('CloudflarePurger', () => {
     await new CloudflarePurger({ zoneId: 'z', apiToken: 't', publicUrl: 'https://blueyvatar.com', mode: 'prefix', fetch }).purge('did:plc:a', ['bafya'])
     expect(JSON.parse((fetch.mock.calls[0]![1] as RequestInit).body as string)).toEqual({ prefixes: ['blueyvatar.com/img/did%3Aplc%3Aa/bafya/'] })
   })
-  it('retries, then logs and gives up without throwing', async () => {
+  it('retries, then logs and reports false without throwing', async () => {
     const fetch = vi.fn(async () => new Response('no', { status: 500 }))
     const log = { info: vi.fn(), error: vi.fn() }
-    await new CloudflarePurger({ zoneId: 'z', apiToken: 't', publicUrl: 'https://x.test', signingSecret: 's', retries: 3, retryDelayMs: 1, fetch, log }).purge('did:plc:a', ['bafya'])
+    const ok = await new CloudflarePurger({ zoneId: 'z', apiToken: 't', publicUrl: 'https://x.test', signingSecret: 's', retries: 3, retryDelayMs: 1, fetch, log }).purge('did:plc:a', ['bafya'])
+    expect(ok).toBe(false)
     expect(fetch).toHaveBeenCalledTimes(3) // 75 URLs fit one request
     expect(log.error).toHaveBeenCalledOnce()
   })

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type pg from 'pg'
 import { predictCalendar, type CalendarRow } from '@blueyvatar/core/schedule-predict'
 import { log } from './obs.js'
+import { posInt } from './env.js'
 import { job as defineJob, type JobDef } from './jobs/schedule.js'
 
 /**
@@ -46,10 +47,10 @@ export interface NextLookConfig {
 
 /** Page cap per kind of flip per run, so one huge midnight cannot make a run unbounded. */
 export const MAX_PAGES = 20
+/** Concurrent flip lookups. Matches the default pg pool size (PG_POOL_MAX), so lookups do not queue on the pool. */
+const LOOKUP_CONCURRENCY = 5
 
 export const DEFAULT_NEXT_LOOK_CONFIG: NextLookConfig = { windowMs: 600_000, leadMs: 420_000, batch: 50 }
-
-const posInt = (v: string | undefined, d: number) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : d)
 
 /** Reads the config. Invalid values fall back to the default; lead is held between MIN_LEAD_SECONDS and the window. */
 export function nextLookConfigFromEnv(env: Env = process.env): NextLookConfig {
@@ -88,17 +89,18 @@ const GATES = (t: string) => `
 
 export const CALENDAR_SQL = `
   SELECT s.did, s.schedule, s.holidays, s.timezone, s.next_change_at, s.applied_image, s.applied_default,
+         EXTRACT(EPOCH FROM s.next_change_at) AS cursor_t,
          s.prev_default, s.prev_look_source, e.frame_image_rkey, e.away_image_rkey, e.away_state, e.away_end_at,
          (SELECT i.rkey FROM images i WHERE i.did = s.did AND i.is_default ORDER BY i.indexed_at DESC LIMIT 1) AS default_rkey,
          (SELECT array_agg(i.rkey) FROM images i WHERE i.did = s.did) AS rkeys
     FROM avatar_schedule s LEFT JOIN avatar_effects e ON e.did = s.did
-   WHERE s.next_change_at > $1 AND s.next_change_at <= $2 AND (s.next_change_at, s.did) > ($4, $5) AND ${GATES('s')}
+  WHERE s.next_change_at > $1 AND s.next_change_at <= $2 AND (EXTRACT(EPOCH FROM s.next_change_at), s.did) > ($4::numeric, $5) AND ${GATES('s')}
    ORDER BY s.next_change_at, s.did LIMIT $3`
 
 export const AWAY_END_SQL = `
-  SELECT e.did, e.away_end_at, e.away_prev_default_rkey
+  SELECT e.did, e.away_end_at, e.away_prev_default_rkey, EXTRACT(EPOCH FROM e.away_end_at) AS cursor_t
     FROM avatar_effects e
-   WHERE e.away_state = 'active' AND e.away_end_at > $1 AND e.away_end_at <= $2 AND (e.away_end_at, e.did) > ($4, $5)
+   WHERE e.away_state = 'active' AND e.away_end_at > $1 AND e.away_end_at <= $2 AND (EXTRACT(EPOCH FROM e.away_end_at), e.did) > ($4::numeric, $5)
      AND e.away_prev_default_rkey IS NOT NULL
      AND EXISTS (SELECT 1 FROM images i WHERE i.did = e.did AND i.rkey = e.away_image_rkey AND i.is_default)
      AND ${GATES('e')}
@@ -110,19 +112,23 @@ export const CID_SQL = `
    WHERE i.did = $1 AND i.rkey = $2
      AND NOT EXISTS (SELECT 1 FROM blocked_images b WHERE b.did = i.did AND b.cid = i.cid AND b.unblocked_at IS NULL)`
 
+type CalRow = CalendarRow & { cursor_t: string }
+
 /**
  * Reads every row of one query in the window, a page at a time, keyed on (time, did). Rows stay in the window until
  * their flip, so without paging the same first page would come back on every run and later accounts never warm.
+ * The cursor is the time as epoch seconds from SQL (numeric). A JS Date would drop the microseconds, so a page
+ * boundary row could repeat.
  */
-async function pages<R extends { did: string }>(pool: pg.Pool, sql: string, now: Date, until: Date, cfg: NextLookConfig, time: (r: R) => Date): Promise<R[]> {
+async function pages<R extends { did: string; cursor_t: string }>(pool: pg.Pool, sql: string, now: Date, until: Date, cfg: NextLookConfig): Promise<R[]> {
   const out: R[] = []
-  let cursor: [Date, string] = [now, '']
+  let cursor: [string, string] = [String(now.getTime() / 1000), '']
   for (let page = 0; page < MAX_PAGES; page++) {
     const { rows } = await pool.query<R>(sql, [now, until, cfg.batch, cursor[0], cursor[1]])
     out.push(...rows)
     if (rows.length < cfg.batch) break
     const last = rows[rows.length - 1]!
-    cursor = [time(last), last.did]
+    cursor = [last.cursor_t, last.did]
   }
   return out
 }
@@ -130,10 +136,10 @@ async function pages<R extends { did: string }>(pool: pg.Pool, sql: string, now:
 /** Every upcoming flip in (now, now + window] whose new default is an existing image. */
 export async function findFlips(pool: pg.Pool, now: Date, cfg: NextLookConfig): Promise<Flip[]> {
   const until = new Date(now.getTime() + cfg.windowMs)
-  type AwayRow = { did: string; away_end_at: Date; away_prev_default_rkey: string }
+  type AwayRow = { did: string; away_end_at: Date; away_prev_default_rkey: string; cursor_t: string }
   const [cal, away] = await Promise.all([
-    pages<CalendarRow>(pool, CALENDAR_SQL, now, until, cfg, (r) => r.next_change_at),
-    pages<AwayRow>(pool, AWAY_END_SQL, now, until, cfg, (r) => r.away_end_at),
+    pages<CalRow>(pool, CALENDAR_SQL, now, until, cfg),
+    pages<AwayRow>(pool, AWAY_END_SQL, now, until, cfg),
   ])
   const flips: Flip[] = []
   for (const row of cal) {
@@ -161,7 +167,7 @@ export async function runNextLookWarm(pool: pg.Pool, deps: RunDeps, now: Date = 
   const out: NextLookRun = { upcoming: 0, due: 0, warmed: 0, skipped: 0, failed: 0 }
   const flips = await findFlips(pool, now, cfg)
   out.upcoming = flips.length
-  await Promise.all(flips.map(async (f) => {
+  const one = async (f: Flip): Promise<void> => {
     if (warmAt(f.did, f.flipAt, cfg) > now.getTime()) return
     out.due++
     try {
@@ -177,7 +183,12 @@ export async function runNextLookWarm(pool: pg.Pool, deps: RunDeps, now: Date = 
       out.failed++
       log.warn('next look warm failed', { did: f.did, source: f.source, error: (err as Error).message })
     }
-  }))
+  }
+  let next = 0
+  const lane = async (): Promise<void> => {
+    while (next < flips.length) await one(flips[next++]!)
+  }
+  await Promise.all(Array.from({ length: Math.min(LOOKUP_CONCURRENCY, flips.length) }, lane))
   return out
 }
 

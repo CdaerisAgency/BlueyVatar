@@ -1,6 +1,6 @@
 # Web rate limits
 
-The web app limits its expensive or abusable actions with fixed windows stored in the `rate_windows` table (the same table delivery uses, keys prefixed `web:`). Counts are shared by every web instance. Keys hold a salted SHA-256 of the IP or DID, never the raw value; the salt is `REPORT_IP_SECRET`, falling back to `SESSION_SECRET`. Expired rows are removed by the delivery cleanup job. Limits live in `BUCKETS` in `apps/web/lib/rate-limit.ts`.
+The web app limits its expensive or abusable actions with fixed windows stored in the `rate_windows` table (the same table delivery uses, keys prefixed `web:`). Counts are shared by every web instance. Keys hold a salted SHA-256 of the IP or DID, never the raw value; the salt is `REPORT_IP_SECRET`, falling back to `SESSION_SECRET`. Expired rows are removed by the indexer's daily `rate_window_cleanup` job (see [scheduled jobs](scheduled-jobs-v1.md)). Limits live in `BUCKETS` in `apps/web/lib/rate-limit.ts`.
 
 Client IP: the web app reads `CF-Connecting-IP` only when the request carries `x-origin-auth` equal to `ORIGIN_SECRET`. Set `ORIGIN_SECRET` on the web app (the same value the Cloudflare transform rule sends) and add that rule for the web hostname too, in step 5 of the Cloudflare section. Without it the app falls back to `Fly-Client-IP`, which behind Cloudflare is an edge address, so many users would share one IP bucket. `X-Forwarded-For` is never trusted.
 
