@@ -13,7 +13,7 @@ export function purposeOf(value: unknown): string {
   return typeof value === 'string' && value !== '' ? value.slice(0, 32) : 'avatar'
 }
 
-/** True when `plusDids` (the PLUS_DIDS comma list) names this DID. Plan storage does not exist yet. */
+/** True when `plusDids` (the PLUS_DIDS comma list) names this DID. This is the manual grant; paid Plus is resolved from the billing store in apps/web/lib/plan.ts. */
 export function isPlusDid(did: string, plusDids: string | undefined): boolean {
   return (plusDids ?? '').split(',').map((d) => d.trim()).includes(did)
 }

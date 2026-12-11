@@ -2,7 +2,7 @@ import { normalizeTier, type Tier } from './tiers.js'
 
 /**
  * How long a past-due license keeps its paid tier before dropping to Free limits (spec section 12).
- * PROPOSAL for the owner: 7 days. Stripe's own retry schedule (Smart Retries, configured in the dashboard) should
+ * The grace period is 7 days. Stripe's own retry schedule (Smart Retries, configured in the dashboard) should
  * finish inside this window. Change it here only; delivery, web, and the webhook all read this constant.
  */
 export const PAST_DUE_GRACE_DAYS = 7
