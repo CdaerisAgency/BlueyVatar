@@ -244,8 +244,6 @@ function walk(def: Json, path: string, ctx: Ctx): void {
       }
       return
     }
-    case 'token':
-      return
     default:
       return
   }
