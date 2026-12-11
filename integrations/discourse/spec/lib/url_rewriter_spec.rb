@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "json"
+
 RSpec.describe DiscourseBlueyvatar::UrlRewriter do
   let(:hash) { "0bc83cb571cd1c50ba6f3e8a78ef1346" }
   let(:gravatar_url) do
