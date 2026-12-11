@@ -4,5 +4,5 @@
  * and aria-labels use WORDMARK_NAME with no apostrophe.
  */
 export const WORDMARK_NAME = 'BlueyVatar'
-export const WORDMARK_APOSTROPHE = '’'
+const WORDMARK_APOSTROPHE = '’'
 export const WORDMARK_VISIBLE = `BlueyVa${WORDMARK_APOSTROPHE}tar`

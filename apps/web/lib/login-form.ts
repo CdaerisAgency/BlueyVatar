@@ -1,7 +1,7 @@
 import type { FormState } from './form-state'
 import { HANDLE_ERROR, normalizeHandle } from './login-handle'
 
-export type LoginValues = { handle: string; next: string }
+type LoginValues = { handle: string; next: string }
 export type LoginState = FormState<LoginValues, 'handle'>
 
 export type LoginDeps = {

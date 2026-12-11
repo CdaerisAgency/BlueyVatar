@@ -147,6 +147,7 @@ export async function deleteAccountData(pool: pg.Pool, did: string, deps: Delete
     await c.query('COMMIT')
     summary = { emailLinksHeld, images: removed.images ?? 0, claims: removed.claims ?? 0, subscriptionsCanceled: live.length }
   } catch (err) {
+    // A failed rollback is secondary: the original error is rethrown below.
     await c.query('ROLLBACK').catch(() => {})
     throw err
   } finally {
@@ -164,7 +165,7 @@ export async function deleteAccountData(pool: pg.Pool, did: string, deps: Delete
  * organization the DID just leaves: membership goes, and the DID is cleared from audit rows and `added_by` so the organization keeps
  * its history without the deleted identity. A billing owner who still has co-members is refused before anything is removed.
  */
-export async function leaveOrganizations(c: pg.PoolClient, did: string): Promise<void> {
+async function leaveOrganizations(c: pg.PoolClient, did: string): Promise<void> {
   const orgs = (await c.query('SELECT org_id FROM organization_members WHERE did = $1 ORDER BY org_id', [did])).rows as { org_id: string }[]
   for (const { org_id: orgId } of orgs) {
     // Same lock the membership changes take, so a member added at this instant cannot slip in after the check.

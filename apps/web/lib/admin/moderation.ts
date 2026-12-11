@@ -15,16 +15,16 @@ export function cleanReason(raw: unknown): string | null {
 /** Blocks every indexed image of the DID with the given kind. A takedown is never downgraded by a later suspension. */
 export async function blockAll(c: Q, did: string, reason: string, by: string, kind: 'takedown' | 'suspension'): Promise<string[]> {
   const { rows } = await c.query<{ cid: string }>('SELECT DISTINCT cid FROM images WHERE did = $1', [did])
-  for (const { cid } of rows) {
-    await c.query(
-      `INSERT INTO blocked_images (did, cid, reason, blocked_by, kind) VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (did, cid) DO UPDATE SET
-         reason = EXCLUDED.reason, blocked_by = EXCLUDED.blocked_by, blocked_at = now(), unblocked_at = NULL,
-         kind = CASE WHEN EXCLUDED.kind = 'suspension' AND blocked_images.unblocked_at IS NULL THEN blocked_images.kind ELSE EXCLUDED.kind END`,
-      [did, cid, reason, by, kind],
-    )
-  }
-  return rows.map((r) => r.cid)
+  const cids = rows.map((r) => r.cid)
+  await c.query(
+    `INSERT INTO blocked_images (did, cid, reason, blocked_by, kind)
+     SELECT $1::text, cid, $2::text, $3::text, $4::text FROM unnest($5::text[]) AS t(cid)
+     ON CONFLICT (did, cid) DO UPDATE SET
+       reason = EXCLUDED.reason, blocked_by = EXCLUDED.blocked_by, blocked_at = now(), unblocked_at = NULL,
+       kind = CASE WHEN EXCLUDED.kind = 'suspension' AND blocked_images.unblocked_at IS NULL THEN blocked_images.kind ELSE EXCLUDED.kind END`,
+    [did, reason, by, kind, cids],
+  )
+  return cids
 }
 
 export type ActionRow = {

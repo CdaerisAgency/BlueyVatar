@@ -58,7 +58,7 @@ describe('contact info on /profile (issue #290)', () => {
       expect(xml, path).not.toMatch(/<(email|phone)\b/)
       const block = xml.match(/ {2}<contact>\n([\s\S]*?) {2}<\/contact>\n/)
       expect(block, path).not.toBeNull()
-      const fields = Object.fromEntries([...block![1].matchAll(/<(\w+)>([^<]*)<\/\1>/g)].map((m) => [m[1], m[2]]))
+      const fields = Object.fromEntries([...block![1]!.matchAll(/<(\w+)>([^<]*)<\/\1>/g)].map((m) => [m[1], m[2]]))
       expect(fields, path).toEqual(json.contact)
     }
   })

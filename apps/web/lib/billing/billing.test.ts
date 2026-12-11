@@ -558,4 +558,14 @@ describe.skipIf(!testDbUrl)('postgres billing store', () => {
     })
     expect((await pool.query("SELECT tier FROM licenses WHERE license_id = 'lic_ent'")).rows[0].tier).toBe('enterprise')
   })
+
+  // Last in this block: it drops the tier CHECK to simulate a schema and code mismatch.
+  it('fails loudly instead of reading an unknown stored tier as Plus', async () => {
+    const store = postgresBillingStore(pool)
+    const did = 'did:plc:unknowntier'
+    await pool.query("INSERT INTO licenses (license_id, owner, tier) VALUES ('lic_unknown', $1, 'plus')", [did])
+    await pool.query('ALTER TABLE subscriptions DROP CONSTRAINT subscriptions_tier_check')
+    await pool.query("INSERT INTO subscriptions (stripe_subscription_id, stripe_customer_id, did, license_id, price_id, tier, status, last_event_at) VALUES ('sub_unknown', 'cus_unknown', $1, 'lic_unknown', 'p', 'gold', 'active', now())", [did])
+    await expect(store.subscriptionFor(did)).rejects.toThrow('unknown plan')
+  })
 })

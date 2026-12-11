@@ -20,7 +20,7 @@ export interface SubscriptionRow {
   lastEventAt: Date
 }
 
-export interface LicenseState {
+interface LicenseState {
   tier: Tier
   status: 'active' | 'past_due'
   graceEndsAt: Date | null
@@ -142,13 +142,19 @@ export function memoryBillingStore() {
 
 const subCols = `stripe_subscription_id, stripe_customer_id, did, license_id, price_id, tier, status,
   current_period_end, cancel_at_period_end, past_due_since, last_event_at`
+/** A stored plan the CHECK constraint allows always maps; anything else means the schema and code disagree, so fail loudly. */
+function storedPlan(value: unknown): PaidPlan {
+  const plan = normalizePaidPlan(value)
+  if (!plan) throw new Error(`subscriptions.tier holds an unknown plan: ${String(value).slice(0, 32)}`)
+  return plan
+}
 const toSub = (r: Record<string, unknown>): SubscriptionRow => ({
   id: r.stripe_subscription_id as string,
   customerId: r.stripe_customer_id as string,
   did: r.did as string,
   licenseId: r.license_id as string,
   priceId: r.price_id as string,
-  tier: normalizePaidPlan(r.tier) ?? 'plus',
+  tier: storedPlan(r.tier),
   status: r.status as SubscriptionStatus,
   currentPeriodEnd: (r.current_period_end as Date | null) ?? null,
   cancelAtPeriodEnd: r.cancel_at_period_end as boolean,

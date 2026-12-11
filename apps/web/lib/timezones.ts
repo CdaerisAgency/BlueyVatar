@@ -80,6 +80,7 @@ export function offsetMinutes(zone: string, at: Date): number | null {
     if (!m) return null
     return (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3]))
   } catch {
+    // Unparseable zone: there is no offset to report.
     return null
   }
 }

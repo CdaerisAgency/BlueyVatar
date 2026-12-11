@@ -9,7 +9,6 @@ import { NotificationsForm } from './NotificationsForm'
 
 export const metadata = { title: 'Notifications' }
 
-
 export default async function NotificationsPage() {
   const did = await requireDid('/account/notifications')
   const [prefs, address] = await Promise.all([getNoticeDirectory().prefs(did), getStore().links.noticeAddress(did)])

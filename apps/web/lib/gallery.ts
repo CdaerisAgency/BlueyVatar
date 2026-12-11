@@ -19,8 +19,8 @@ import {
 import type { Check } from './check'
 
 export const GALLERY_PLUS_MESSAGE = 'Gallery images are part of the Plus plan.'
-export const galleryFullMessage = `The gallery holds up to ${GALLERY_MAX} images. Delete one to add another.`
-export const GALLERY_RKEY_PATTERN = /^[A-Za-z0-9._~:-]{1,512}$/
+const galleryFullMessage = `The gallery holds up to ${GALLERY_MAX} images. Delete one to add another.`
+const GALLERY_RKEY_PATTERN = /^[A-Za-z0-9._~:-]{1,512}$/
 
 export const isPlus = async (did: string): Promise<boolean> => (await resolvePlan(did)) === 'plus'
 

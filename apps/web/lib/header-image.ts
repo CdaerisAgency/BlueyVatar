@@ -23,17 +23,17 @@ import { headerRectFromCrop, type HeaderCrop } from './header-crop'
 sharp.cache(false)
 sharp.concurrency(1)
 
-export const HEADER_MIN_HEIGHT = HEADER_MIN_WIDTH / HEADER_ASPECT
+const HEADER_MIN_HEIGHT = HEADER_MIN_WIDTH / HEADER_ASPECT
 export const HEADER_TOO_SMALL = `Header images must be at least ${HEADER_MIN_WIDTH} by ${HEADER_MIN_HEIGHT} pixels. Choose a larger image.`
-export const HEADER_TOO_BIG = 'The header image is still over 1 MB after resizing. Choose a simpler image or a smaller one.'
+const HEADER_TOO_BIG = 'The header image is still over 1 MB after resizing. Choose a simpler image or a smaller one.'
 
 /** Share of the image height, measured from the bottom, where overlaid text sits. */
-export const HEADER_TEXT_BAND = 0.4
+const HEADER_TEXT_BAND = 0.4
 /** The text band is split into BAND_COLS by BAND_ROWS areas. */
 export const BAND_COLS = 16
 export const BAND_ROWS = 4
 /** Share of band areas that must reach the contrast ratio for text to go over the image. */
-export const BAND_PASS_SHARE = 0.9
+const BAND_PASS_SHARE = 0.9
 
 export type Rgb = readonly [number, number, number]
 const toHex = ([r, g, b]: Rgb) => `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`

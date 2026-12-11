@@ -1,6 +1,6 @@
 import pg from 'pg'
 import { INDEXED_TEXT_MAX_BYTES, type IndexWrites } from './handlers.js'
-import { errors, log } from './obs.js'
+import { log } from './obs.js'
 
 interface PgWritesOptions {
   /**

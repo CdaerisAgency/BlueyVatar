@@ -18,7 +18,7 @@ function setup(opts: { plan?: Plan; images?: StoredImage[]; now?: Date; screenOk
     repo: {
       list: async () => images.map((i) => ({ ...i, value: { ...i.value } })),
       blob: async (i) => ({ ok: true, value: new TextEncoder().encode(i.rkey) }),
-      async add(bytes, _mime, meta, makeDefault) {
+      async add(_bytes, _mime, meta, makeDefault) {
         const rkey = `new${++n}`
         calls.push(`add:${rkey}:${meta.alt ?? ''}:${meta.labels ? 'labels' : 'nolabels'}`)
         if (makeDefault) for (const i of images) i.value.isDefault = false

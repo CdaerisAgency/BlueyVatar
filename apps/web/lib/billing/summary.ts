@@ -1,5 +1,5 @@
-import type { PaidPlan } from '@blueyvatar/core'
 import { PRICING, formatPrice } from '../pricing'
+import { longDate } from '../long-date'
 
 /** The fields of a subscription row that the Billing page shows. */
 export interface SubscriptionView {
@@ -27,9 +27,6 @@ const STATUS_TEXT: Record<string, string> = {
   trialing: 'In trial',
   past_due: 'Payment failed',
 }
-
-/** "November 30, 2026", always in UTC so the server and the reader see the same day. */
-export const longDate = (d: Date): string => d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
 
 /** Plain-English facts about one subscription, for the Billing page. */
 export function summarize(sub: SubscriptionView, pending?: { tier: 'plus' | 'business'; at: Date } | null): PlanSummary {

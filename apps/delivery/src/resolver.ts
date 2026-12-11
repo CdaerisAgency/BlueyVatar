@@ -2,7 +2,7 @@ import { selfLabelHidesAccount } from './label-block.js'
 import { IdResolver, MemoryCache } from '@atproto/identity'
 import {
   BLUESKY_PROFILE_ADAPTER, LabelView, detectAtprotoAppsForRepo, activeAdapters, getPath, isHandle, ratingFromLabels, readBlobRef, selfLabelValues,
-  type Candidate, type ProfileAdapter, type Rating,
+  type Candidate, type ProfileAdapter, type Rating, type SubjectLabel,
 } from '@blueyvatar/core'
 import { BodyTooLargeError, PDS_BLOB_MAX_BYTES, PDS_JSON_MAX_BYTES, discardBody, guardedFetch, readCapped, readJsonCapped } from '@blueyvatar/core/untrusted-fetch'
 import { bytesMatchCid } from './cid.js'
@@ -30,9 +30,9 @@ export interface AvatarResolver {
    */
   resolveIdentity(identifier: { kind: 'did' | 'handle'; value: string }, opts?: { verifyHandle?: boolean }): Promise<Identity | null>
   /** Candidates in resolution order (spec section 7). */
-  candidates(identity: Identity, account?: Record<string, unknown> | null): Promise<Candidate[]>
+  candidates(identity: Identity, account?: Record<string, unknown> | null, subjectLabels?: SubjectLabel[]): Promise<Candidate[]>
   /** Gallery images in display order, empty when the account label hides the account. Blocked images are left out. */
-  galleryItems(identity: Identity, account?: Record<string, unknown> | null): Promise<GalleryItem[]>
+  galleryItems(identity: Identity, account?: Record<string, unknown> | null, subjectLabels?: SubjectLabel[]): Promise<GalleryItem[]>
   /** Raw record from the user's PDS, or null. */
   getRecord(identity: Identity, collection: string, rkey: string): Promise<Record<string, unknown> | null>
   /** Original blob bytes from the PDS via com.atproto.sync.getBlob. */
@@ -48,14 +48,14 @@ export const AVATAR_TOO_LARGE_LOG = 'adapter avatar over size limit'
  * to this long to show after a miss was cached.
  */
 export const NO_RECORD_TTL_MS = 10 * 60_000
-export const NO_RECORD_MAX = 10_000
+const NO_RECORD_MAX = 10_000
 
 /** The DID document cache is refetched after 1 minute and dropped after 5, so key and PDS changes land quickly. */
-export const DID_CACHE_STALE_MS = 60_000
-export const DID_CACHE_MAX_MS = 5 * 60_000
+const DID_CACHE_STALE_MS = 60_000
+const DID_CACHE_MAX_MS = 5 * 60_000
 /** Handle-to-DID answers are reused for a minute; the library looks handles up over the network on every call. */
-export const HANDLE_CACHE_TTL_MS = 60_000
-export const HANDLE_CACHE_MAX = 10_000
+const HANDLE_CACHE_TTL_MS = 60_000
+const HANDLE_CACHE_MAX = 10_000
 
 /** The parts of @atproto/identity's IdResolver the resolver uses. Tests pass a fake. */
 export interface IdentityLookup {
@@ -283,11 +283,11 @@ export class AtprotoResolver implements AvatarResolver {
     })
   }
 
-  async galleryItems(identity: Identity, account?: Record<string, unknown> | null): Promise<GalleryItem[]> {
+  async galleryItems(identity: Identity, account?: Record<string, unknown> | null, subjectLabels?: SubjectLabel[]): Promise<GalleryItem[]> {
     // Same account-level label rule as avatars. Gallery images are never avatar candidates.
     if ((await this.readAccountLabels(identity, account)).hidden) return []
     const out: GalleryItem[] = []
-    const view = new LabelView(identity.did, await this.opts.index.labelsFor(identity.did))
+    const view = new LabelView(identity.did, subjectLabels ?? (await this.opts.index.labelsFor(identity.did)))
     const images = await this.opts.index.galleryImages(identity.did)
     const blocked = await this.opts.index.blockedAmong(identity.did, images.map((img) => img.cid))
     for (const img of images) {
@@ -328,7 +328,7 @@ export class AtprotoResolver implements AvatarResolver {
     }
   }
 
-  async candidates(identity: Identity, account?: Record<string, unknown> | null): Promise<Candidate[]> {
+  async candidates(identity: Identity, account?: Record<string, unknown> | null, subjectLabels?: SubjectLabel[]): Promise<Candidate[]> {
     // The label covers the whole account, so it is read before any source is consulted.
     const bsky = BLUESKY_PROFILE_ADAPTER
     const labels = await this.readAccountLabels(identity, account)
@@ -336,13 +336,14 @@ export class AtprotoResolver implements AvatarResolver {
     const bskyRecord = labels.record
 
     const out: Candidate[] = []
-    const view = new LabelView(identity.did, await this.opts.index.labelsFor(identity.did))
+    const view = new LabelView(identity.did, subjectLabels ?? (await this.opts.index.labelsFor(identity.did)))
     if (view.accountRemoved()) return []
     const images = await this.opts.index.serviceImages(identity.did)
     const sorted = [...images].sort((a, b) =>
       a.isDefault === b.isDefault ? b.createdAt.localeCompare(a.createdAt) : a.isDefault ? -1 : 1)
+    const blocked = await this.opts.index.blockedAmong(identity.did, sorted.map((img) => img.cid))
     for (const img of sorted) {
-      if (await this.opts.index.isBlocked(identity.did, img.cid)) continue
+      if (blocked.has(img.cid)) continue
       const uri = imageUri(identity.did, img.rkey)
       if (view.recordRemoved(uri)) continue
       out.push({

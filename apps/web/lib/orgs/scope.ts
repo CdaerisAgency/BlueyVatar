@@ -12,7 +12,7 @@ export interface Scope {
   audit(actor: string, action: AuditAction, target?: string | null, detail?: string | null): Promise<void>
 }
 
-export const NOT_A_MEMBER = 'You are not a member of that organization.'
+const NOT_A_MEMBER = 'You are not a member of that organization.'
 
 /** Resolves the scope for `orgId` (or the personal license when null). Returns an error message when access is denied. */
 export async function resolveScope(did: string, orgId: string | null): Promise<Scope | { error: string }> {

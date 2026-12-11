@@ -3,7 +3,7 @@ import { CARD_HEIGHT, CARD_WIDTH } from './profile-card'
 import { escapeMarkup as esc } from './escape'
 import { trimSlash } from './trim-slash'
 
-export const OEMBED_PROVIDER = 'BlueyVatar'
+const OEMBED_PROVIDER = 'BlueyVatar'
 
 /** Handle from a profile URL on this site: /p/{handle}, /p/{handle}/card, or /p/{handle}.card. Any other host or path gives null. */
 export function handleFromProfileUrl(raw: string, siteBase: string): string | null {
@@ -13,6 +13,7 @@ export function handleFromProfileUrl(raw: string, siteBase: string): string | nu
     u = new URL(raw)
     site = new URL(siteBase)
   } catch {
+    // Not a URL: there is no profile handle to read.
     return null
   }
   if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.host.toLowerCase() !== site.host.toLowerCase()) return null
@@ -21,11 +22,12 @@ export function handleFromProfileUrl(raw: string, siteBase: string): string | nu
   try {
     return decodeURIComponent(m[1]!) || null
   } catch {
+    // Malformed percent-encoding: not a profile link.
     return null
   }
 }
 
-export const cardUrl = (handle: string, siteBase: string, token?: string | null): string =>
+const cardUrl = (handle: string, siteBase: string, token?: string | null): string =>
   `${trimSlash(siteBase)}/p/${encodeURIComponent(handle)}/card${token ? `?token=${encodeURIComponent(token)}` : ''}`
 
 /** The discovery URL for the <link rel="alternate" type="application/json+oembed"> on a profile page. */

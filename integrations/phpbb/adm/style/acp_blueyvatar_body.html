@@ -20,6 +20,20 @@
 				</select>
 			</dd>
 		</dl>
+		<dl>
+			<dt><label for="cdaeris_blueyvatar_rating">{{ lang('ACP_BLUEYVATAR_RATING') }}{{ lang('COLON') }}</label><br /><span>{{ lang('ACP_BLUEYVATAR_RATING_EXPLAIN') }}</span></dt>
+			<dd>
+				<select id="cdaeris_blueyvatar_rating" name="cdaeris_blueyvatar_rating">
+					<!-- BEGIN ratings -->
+					<option value="{ratings.VALUE}"<!-- IF ratings.SELECTED --> selected="selected"<!-- ENDIF -->>{ratings.VALUE}</option>
+					<!-- END ratings -->
+				</select>
+			</dd>
+		</dl>
+		<dl>
+			<dt><label for="cdaeris_blueyvatar_force_default">{{ lang('ACP_BLUEYVATAR_FORCE_DEFAULT') }}</label><br /><span>{{ lang('ACP_BLUEYVATAR_FORCE_DEFAULT_EXPLAIN') }}</span></dt>
+			<dd><input type="checkbox" id="cdaeris_blueyvatar_force_default" name="cdaeris_blueyvatar_force_default" value="1"<!-- IF S_FORCE_DEFAULT --> checked="checked"<!-- ENDIF --> /></dd>
+		</dl>
 	</fieldset>
 
 	<fieldset class="submit-buttons">

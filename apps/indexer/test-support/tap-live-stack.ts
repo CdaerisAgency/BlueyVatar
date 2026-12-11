@@ -31,7 +31,7 @@ export function managedMode(env: NodeJS.ProcessEnv = process.env): ManagedMode {
 }
 
 /** Tap image and env that production uses, read from fly/tap.toml so the test cannot drift from it. */
-export function readTapConfig(): { image: string; signalCollection: string; collectionFilters: string } {
+function readTapConfig(): { image: string; signalCollection: string; collectionFilters: string } {
   const toml = readFileSync(new URL('fly/tap.toml', root), 'utf8')
   const pick = (re: RegExp, what: string) => {
     const m = re.exec(toml)
@@ -183,7 +183,7 @@ export async function startManagedStack(runtime: 'docker' | 'binary'): Promise<L
     await waitForHealth(tapUrl, adminPassword, () => tapExit)
   } catch (e) {
     await stop()
-    throw new Error(`${(e as Error).message}\nTap logs: ${logs.slice(-2000)}`)
+    throw new Error(`${(e as Error).message}\nTap logs: ${logs.slice(-2000)}`, { cause: e })
   }
 
   return {

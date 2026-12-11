@@ -13,24 +13,26 @@
  * Only fixed hosts are ever contacted. Callers pass an email hash from the user's own links, never a URL.
  */
 import { isSha256Hex, ratingFromLabels, type Rating } from '@blueyvatar/core'
+import { discardBody } from '@blueyvatar/core/untrusted-fetch'
 import { labelValues, validateImageBytes, type ImageMime } from './records'
-import { MAX_BLOB_BYTES, MAX_BLOB_MB, MAX_BLOB_MESSAGE } from './upload-limits'
+import { MAX_BLOB_BYTES, MAX_BLOB_MB } from './upload-limits'
 import type { Check } from './check'
 
-export const IMPORT_SOURCES = ['bluesky', 'gravatar', 'libravatar'] as const
+const IMPORT_SOURCES = ['bluesky', 'gravatar', 'libravatar'] as const
 export type ImportSource = (typeof IMPORT_SOURCES)[number]
 
-export const IMPORT_TIMEOUT_MS = 8000
+const IMPORT_TIMEOUT_MS = 8000
 const MAX_REDIRECTS = 3
 
 /** Hosts the importer may contact, including redirect targets. HTTPS only. */
-export const ALLOWED_IMPORT_HOSTS: readonly string[] = ['gravatar.com', 'www.gravatar.com', 'secure.gravatar.com', 'seccdn.libravatar.org', 'cdn.libravatar.org']
+const ALLOWED_IMPORT_HOSTS: readonly string[] = ['gravatar.com', 'www.gravatar.com', 'secure.gravatar.com', 'seccdn.libravatar.org', 'cdn.libravatar.org']
 
 export function isAllowedImportUrl(raw: string): boolean {
   let u: URL
   try {
     u = new URL(raw)
   } catch {
+    // Not a parseable URL: reject it.
     return false
   }
   if (u.protocol !== 'https:' || u.username || u.password || u.port) return false
@@ -81,7 +83,7 @@ export function bskyAvatarBlob(record: unknown): Check<BlobMeta> {
 export async function readCapped(res: Response, maxBytes: number): Promise<Uint8Array | null> {
   const declared = Number(res.headers.get('content-length'))
   if (Number.isFinite(declared) && declared > maxBytes) {
-    void res.body?.cancel().catch(() => {})
+    discardBody(res)
     return null
   }
   if (!res.body) {
@@ -96,6 +98,7 @@ export async function readCapped(res: Response, maxBytes: number): Promise<Uint8
     if (done) break
     total += value.length
     if (total > maxBytes) {
+      // Past the cap: the rest of the stream is dropped, so a failed cancel changes nothing.
       void reader.cancel().catch(() => {})
       return null
     }
@@ -128,17 +131,17 @@ export async function fetchRemoteImage(url: string, source: 'Gravatar' | 'Librav
       })
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers.get('location')
-        void res.body?.cancel().catch(() => {})
+        discardBody(res)
         if (!loc) break
         current = new URL(loc, current).toString()
         continue
       }
       if (res.status === 404) {
-        void res.body?.cancel().catch(() => {})
+        discardBody(res)
         return { ok: false, error: `${source} has no image for this email.` }
       }
       if (!res.ok) {
-        void res.body?.cancel().catch(() => {})
+        discardBody(res)
         return { ok: false, error: `${source} could not be reached (${res.status}). Try again later.` }
       }
       const bytes = await readCapped(res, MAX_BLOB_BYTES)

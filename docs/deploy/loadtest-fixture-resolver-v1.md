@@ -33,4 +33,4 @@ fly deploy --config fly/delivery.toml --app blueyvatar-delivery-staging --docker
 fly deploy --config fly/delivery.toml --app blueyvatar-delivery-staging --dockerfile Dockerfile --remote-only
 ```
 
-A CI deploy of staging (a merge to `main` while `FLY_DEPLOY_ENABLED` is `true`, see [CI deploys](ci-deploys-v1.md)) does not pass the flag, so it is expected to turn it off in the middle of a run (**unconfirmed**: Fly's documentation was not checked for whether a later deploy keeps a value set with `--env`). Either way, check it before each run with the request in the load-test steps (`docs/research/load-test-v2.md`, "Running it against staging after deploy").
+A CI deploy of staging (a merge to `main` while `FLY_DEPLOY_ENABLED` is `true`, see [CI deploys](ci-deploys-v2.md)) does not pass the flag, so it is expected to turn it off in the middle of a run (**unconfirmed**: Fly's documentation was not checked for whether a later deploy keeps a value set with `--env`). Either way, check it before each run with the request in the load-test steps (`docs/research/load-test-v2.md`, "Running it against staging after deploy").

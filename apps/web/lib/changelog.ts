@@ -1,13 +1,11 @@
 /** Parser and Atom feed for CHANGELOG.md and the changelog.d/ fragments at the repo root (issue #178). */
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { parseChangelogGroups, type ChangelogGroupName } from '@blueyvatar/core/changelog'
 import { absoluteUrl } from './site'
 import { escapeMarkup } from './escape'
 
-export const CHANGELOG_GROUPS = ['Added', 'Changed', 'Fixed'] as const
-export type ChangelogGroupName = (typeof CHANGELOG_GROUPS)[number]
-
-export interface ChangelogGroup {
+interface ChangelogGroup {
   name: ChangelogGroupName
   items: string[]
 }
@@ -45,45 +43,48 @@ export function readChangelogFragments(cwd: string = process.cwd()): { date: str
 }
 
 const DATE_HEADING = /^##\s+(\d{4}-\d{2}-\d{2})\s*$/
-const GROUP_HEADING = /^###\s+(.+?)\s*$/
 const ITEM = /^[-*]\s+(.+?)\s*$/
+
+/** Text of each bullet line, without its marker. Continuation lines are left out: the page and feed never showed them. */
+function bulletTexts(lines: readonly string[]): string[] {
+  const items: string[] = []
+  for (const line of lines) {
+    const it = ITEM.exec(line)
+    if (it) items.push(it[1]!)
+  }
+  return items
+}
+
+/** One dated section as an entry, or null when no group has an item. */
+function entryFrom(date: string, lines: readonly string[]): ChangelogEntry | null {
+  const groups = parseChangelogGroups(lines).map((g) => ({ name: g.name, items: bulletTexts(g.lines) }))
+  return groups.some((g) => g.items.length > 0) ? { date, groups } : null
+}
 
 /** Parses dated `##` entries with `###` Added/Changed/Fixed groups and `-` items. Newest first as written; unknown groups and stray lines are ignored. */
 export function parseChangelog(md: string): ChangelogEntry[] {
-  const entries: ChangelogEntry[] = []
-  let entry: ChangelogEntry | null = null
-  let group: ChangelogGroup | null = null
+  const sections: { date: string; lines: string[] }[] = []
+  let lines: string[] | null = null
   for (const line of md.split(/\r?\n/)) {
     const d = DATE_HEADING.exec(line)
     if (d) {
-      entry = { date: d[1]!, groups: [] }
-      entries.push(entry)
-      group = null
-      continue
+      lines = []
+      sections.push({ date: d[1]!, lines })
+    } else if (/^##\s/.test(line)) {
+      lines = null
+    } else {
+      lines?.push(line)
     }
-    if (/^##\s/.test(line)) {
-      entry = null
-      group = null
-      continue
-    }
-    const g = GROUP_HEADING.exec(line)
-    if (g && entry) {
-      const name = CHANGELOG_GROUPS.find((n) => n.toLowerCase() === g[1]!.toLowerCase())
-      group = name ? { name, items: [] } : null
-      if (group) entry.groups.push(group)
-      continue
-    }
-    const it = ITEM.exec(line)
-    if (it && group) group.items.push(it[1]!)
   }
-  return entries.filter((e) => e.groups.some((x) => x.items.length > 0))
+  return sections.flatMap((s) => entryFrom(s.date, s.lines) ?? [])
 }
 
 /** Merges fragments into parsed entries: items join the section for the fragment's date (created in date order, newest first) under the matching group. */
 export function mergeFragments(entries: ChangelogEntry[], fragments: { date: string; md: string }[]): ChangelogEntry[] {
   const out: ChangelogEntry[] = entries.map((e) => ({ date: e.date, groups: e.groups.map((g) => ({ ...g, items: [...g.items] })) }))
   for (const f of fragments) {
-    for (const part of parseChangelog(`## ${f.date}\n${f.md}`)) {
+    const part = entryFrom(f.date, f.md.split(/\r?\n/))
+    if (part) {
       let entry = out.find((e) => e.date === part.date)
       if (!entry) {
         entry = { date: part.date, groups: [] }

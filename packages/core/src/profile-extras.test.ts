@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeLanguageTag, profileExtras, sanitizeLanguages, sanitizeVisibleWallets } from './profile-extras'
+import { normalizeLanguageTag, profileExtras, sanitizeLanguages, sanitizeVisibleWallets } from './profile-extras.js'
 
 describe('languages', () => {
   it('accepts well-formed BCP 47 tags and canonicalizes case', () => {

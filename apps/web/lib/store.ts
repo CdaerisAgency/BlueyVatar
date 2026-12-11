@@ -7,7 +7,7 @@ import { memoryOauthStores, pgOauthStores } from './oauth-stores'
 import { singleton } from './pool'
 import { memorySessions, pgSessions, type WebSessions } from './web-sessions'
 
-export type LinkMethod = 'trusted_pds' | 'code'
+type LinkMethod = 'trusted_pds' | 'code'
 /** `emailDomain` is the domain of the linked address, or null for links made before migration 0016. `emailEnc` is the address encrypted (`v1:` envelope), or null for links made before migration 0037. */
 export type LinkRow = { emailHash: string; method: LinkMethod; verifiedAt: Date; primary: boolean; emailDomain: string | null; emailEnc: string | null }
 

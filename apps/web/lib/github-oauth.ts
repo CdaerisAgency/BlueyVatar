@@ -21,12 +21,14 @@ export async function githubLogin(c: GithubConfig, code: string, redirectUri: st
     body: JSON.stringify({ client_id: c.clientId, client_secret: c.clientSecret, code, redirect_uri: redirectUri }),
     signal: AbortSignal.timeout(8000),
   })
+  // A non-JSON reply carries no token, which the check below treats as a failed login.
   const token = ((await t.json().catch(() => ({}))) as { access_token?: string }).access_token
   if (!t.ok || !token) return null
   const u = await f(USER, {
     headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'blueyvatar' },
     signal: AbortSignal.timeout(8000),
   })
+  // A non-JSON reply carries no login, which the check below treats as a failed login.
   const login = ((await u.json().catch(() => ({}))) as { login?: unknown }).login
   return u.ok && typeof login === 'string' ? login : null
 }

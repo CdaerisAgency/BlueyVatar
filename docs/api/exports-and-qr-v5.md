@@ -127,4 +127,4 @@ With `center=logo` or `center=avatar` the code uses error correction level H and
 
 Checks: the test suite decodes generated PNGs with a software decoder (jsQR) at 128, 256, 512, 777, and 1024 pixels, for short and long targets, with and without a center image, and after shrinking and blurring. A software decoder is not a phone camera. Scan tests with phone cameras are still to be done by the owner.
 
-Errors: `400 invalid_qr_option` for a bad `center`, `quiet`, `style`, or `version` (or a `style` and `version` that disagree), and the codes in [errors-v3.md](errors-v3.md) for the rest.
+Errors: `400 invalid_qr_option` for a bad `center`, `quiet`, `style`, or `version` (or a `style` and `version` that disagree), and the codes in [errors-v4.md](errors-v4.md) for the rest.

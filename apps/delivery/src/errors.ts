@@ -1,5 +1,5 @@
 /** Stable, machine-readable error codes (spec section 7). */
-export const DOCS_BASE = 'https://blueyvatar.com/docs/errors'
+const DOCS_BASE = 'https://blueyvatar.com/docs/errors'
 
 export const ERROR_CODES = [
   'invalid_identifier', 'invalid_size', 'invalid_default', 'default_url_not_allowed',

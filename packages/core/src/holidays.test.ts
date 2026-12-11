@@ -51,7 +51,7 @@ describe('resolveHoliday overlap rules', () => {
     expect(resolveHoliday([pick('b', 'b', 3, 0), pick('a', 'a', 0, 0)], t, '2026-12-24')?.image).toBe('a')
   })
   it('a full tie keeps the earlier entry', () => {
-    const t: OccurrenceSource = (id, y) => (y === 2026 ? [{ start: '2026-12-25', days: 1 }] : [])
+    const t: OccurrenceSource = (_id, y) => (y === 2026 ? [{ start: '2026-12-25', days: 1 }] : [])
     expect(resolveHoliday([pick('x', 'first', 2, 0), pick('y', 'second', 2, 0)], t, '2026-12-24')?.image).toBe('first')
     expect(resolveHoliday([pick('y', 'second', 2, 0), pick('x', 'first', 2, 0)], t, '2026-12-24')?.image).toBe('second')
   })

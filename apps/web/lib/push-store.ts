@@ -25,8 +25,8 @@ export const DEFAULT_PUSH_STATE: PushState = { enabled: false, mayCreate: false,
 /** How long a started consent step stays open for the user to come back to it. */
 export const CONSENT_WINDOW_MS = 30 * 60 * 1000
 
-export type LogAction = 'set' | 'auto_set' | 'restore'
-export type LogEntry = { did: string; app: string; action: LogAction; fromCid: string | null; toCid: string | null; sourceCid: string | null; at: Date }
+type LogAction = 'set' | 'auto_set' | 'restore'
+type LogEntry = { did: string; app: string; action: LogAction; fromCid: string | null; toCid: string | null; sourceCid: string | null; at: Date }
 
 export interface PushStore {
   get(did: string, app: string): Promise<PushState>

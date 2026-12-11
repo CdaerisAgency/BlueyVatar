@@ -8,6 +8,7 @@ import { validateCustomHostname } from '../../../lib/domains'
 import { resolvePlan } from '../../../lib/plan'
 import { limited } from '../../../lib/rate-guard'
 import { runAddDomain } from '../../../lib/domain-form'
+import { reportError } from '../../../lib/obs'
 import type { DomainState } from '../../../lib/domain-limits'
 import { siteUrl } from '../../../lib/site'
 
@@ -35,7 +36,9 @@ export async function addDomain(_prev: DomainState, form: FormData): Promise<Dom
         return { ok: false, error: err instanceof CfError ? `Cloudflare could not add that hostname: ${err.message}` : 'Could not reach Cloudflare. Try again later.' }
       }
       if (!(await store.insert(did, hostname, id))) {
-        await deleteHostname(cfg!, id).catch(() => undefined)
+        await deleteHostname(cfg!, id).catch((err) => {
+          reportError('hostname cleanup failed', err)
+        })
         return { ok: false, error: 'That hostname is already in use.', field: true }
       }
       return { ok: true }

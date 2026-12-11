@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic'
 export async function POST(req: Request) {
   if (req.headers.get('origin') !== siteUrl()) return new NextResponse(null, { status: 403 })
   const s = await currentSession()
+  // Both revokes are best effort: logout clears the cookie either way.
   if (s?.sid) await getStore().sessions.revoke(s.did, s.sid).catch(() => undefined)
   if (s) await (await oauthClient()).revoke(s.did).catch(() => undefined)
   await clearSessionCookie()

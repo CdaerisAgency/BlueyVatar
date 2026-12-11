@@ -6,4 +6,4 @@ Plan a key change as a sign-out for everyone: announce it first, change the key 
 
 ### OAuth request lock
 
-Moved to [OAuth request lock](oauth-lock-v1.md).
+Moved to [OAuth request lock](oauth-lock-v2.md).

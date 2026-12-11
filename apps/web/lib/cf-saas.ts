@@ -29,7 +29,7 @@ export function cfSaasConfig(env: Record<string, string | undefined> = process.e
 export const fallbackOrigin = (env: Record<string, string | undefined> = process.env): string | null => env.CF_SAAS_FALLBACK_ORIGIN?.trim() || null
 
 export type DomainStatus = 'pending' | 'active' | 'failed'
-export type DnsRecord = { type: 'TXT'; name: string; value: string; purpose: 'hostname' | 'certificate' }
+type DnsRecord = { type: 'TXT'; name: string; value: string; purpose: 'hostname' | 'certificate' }
 
 export type HostnameState = {
   id: string

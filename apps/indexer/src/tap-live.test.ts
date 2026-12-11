@@ -12,7 +12,7 @@ import { createIndexer } from './wiring.js'
  * Live integration test for the indexer against a real Tap instance (issue #42). Opt-in: with no
  * flag and no variables below it skips, so default `pnpm -r test` and CI are unaffected.
  *
- * Two ways to run it (docs/testing-live-tap-v1.md):
+ * Two ways to run it (docs/testing-live-tap-v2.md):
  *
  *  1. Managed (LIVE_TAP_TEST=1 plus Docker, or TAP_LIVE_TAP_BIN). The test starts a local PLC
  *     directory and PDS (apps/indexer/live-stack) and the Tap image pinned in fly/tap.toml with the
@@ -55,7 +55,7 @@ if (!enabled) {
   console.info(
     mode.kind === 'skip' && flagged
       ? `[tap-live] skipped: ${mode.reason}.`
-      : `[tap-live] skipped: set LIVE_TAP_TEST=1 (with Docker), or ${externalMissing.join(', ')}, to run the live Tap test (docs/testing-live-tap-v1.md).`,
+      : `[tap-live] skipped: set LIVE_TAP_TEST=1 (with Docker), or ${externalMissing.join(', ')}, to run the live Tap test (docs/testing-live-tap-v2.md).`,
   )
 }
 

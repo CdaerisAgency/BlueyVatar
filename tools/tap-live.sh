@@ -3,7 +3,7 @@
 #   tools/tap-live.sh          external mode: TAP_LIVE_URL, TAP_LIVE_IDENTIFIER, TAP_LIVE_APP_PASSWORD, TEST_DATABASE_URL
 #   tools/tap-live.sh --local  managed mode: a local PLC directory, PDS and the pinned Tap image in Docker
 #                              (or TAP_LIVE_TAP_BIN), plus TEST_DATABASE_URL. Nothing leaves the machine.
-# See docs/testing-live-tap-v1.md. Stop any other consumer of the same Tap first.
+# See docs/testing-live-tap-v2.md. Stop any other consumer of the same Tap first.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

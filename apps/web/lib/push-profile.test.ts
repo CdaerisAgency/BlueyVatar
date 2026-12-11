@@ -5,7 +5,6 @@ import { currentAvatar, pushMessages, restoreProfileAvatar, setProfileAvatar } f
 import { mockHomeServer, testJpeg } from './testing/push-test-server'
 
 const BSKY = pushApp('bluesky')!
-const TANGLED = pushApp('tangled')!
 
 const tooLarge = vi.hoisted(() => ({ on: false }))
 vi.mock('./push-avatar-image', async (orig) => {

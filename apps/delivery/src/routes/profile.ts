@@ -70,7 +70,7 @@ export function mountProfile(app: Hono<AppEnv>, ctx: Ctx): void {
 
     let ownReadFailed = false
     let bskyReadFailed = false
-    const [bsky, own] = await Promise.all([
+    const [bsky, own, labels] = await Promise.all([
       deps.resolver.getRecord(identity, 'app.bsky.actor.profile', 'self').catch(() => {
         bskyReadFailed = true
         return null
@@ -80,10 +80,11 @@ export function mountProfile(app: Hono<AppEnv>, ctx: Ctx): void {
         logger.warn('profile record read failed; hiding every hideable section', { did: identity.did, err })
         return null
       }),
+      deps.index.labelsFor(identity.did),
     ])
     // The !no-unauthenticated self-label hides the whole account. A failed read cannot rule it out, so it hides too.
     if (bskyReadFailed || selfLabelHidesAccount(bsky)) return fail(c, 404, 'not_found', 'No profile')
-    const picked = pickCandidate(await deps.resolver.candidates(identity, bsky), 'g', false)
+    const picked = pickCandidate(await deps.resolver.candidates(identity, bsky, labels), 'g', false)
     // Attested claims only. The Free tier cap applies to the JSON (spec section 11.1); the
     // oldest verifications are kept. Hidden accounts stay in the list with hidden: true.
     const cap = entitlementsFor(e.tier, deps.settings.current()).maxVerifiedAccountsInJson
@@ -99,7 +100,7 @@ export function mountProfile(app: Hono<AppEnv>, ctx: Ctx): void {
     // are signed /img paths. The page shows at most GALLERY_MAX.
     const plus = isPlusDid(identity.did, deps.plusDids) || (await deps.index.hasPlusSubscription(identity.did, new Date(deps.now?.() ?? Date.now())))
     const gallery = plus
-      ? (await deps.resolver.galleryItems(identity, bsky))
+      ? (await deps.resolver.galleryItems(identity, bsky, labels))
           .filter((g) => ratingAllowed(g.rating, 'g'))
           .slice(0, GALLERY_MAX)
           .map((g) => ({ url: signedPath(c, e, vis, identity.did, g.cid, 512, 'png'), caption: g.caption }))
@@ -107,7 +108,7 @@ export function mountProfile(app: Hono<AppEnv>, ctx: Ctx): void {
     // Header image (issue #289): same Plus gate and rating rule as the gallery. It lives in the profile record, so a failed
     // record read (own is null) means no header. Blocked and label-removed images never come back.
     const hdr = profileHeader(own)
-    const header = plus && hdr && ratingAllowed(hdr.rating, 'g') && !(await deps.index.isBlocked(identity.did, hdr.cid)) && !(await labelBlocksBlob(deps.index, identity.did, hdr.cid))
+    const header = plus && hdr && ratingAllowed(hdr.rating, 'g') && !(await deps.index.isBlocked(identity.did, hdr.cid)) && !(await labelBlocksBlob(deps.index, identity.did, hdr.cid, labels))
       ? { url: signedPath(c, e, vis, identity.did, hdr.cid, 1500, 'webp', 85, true), width: 1500, height: 500, alt: hdr.alt, textColor: hdr.textColor }
       : null
     // Fail closed: without the record the hidden list is unknown, so nothing hideable goes out and the response is never cached.

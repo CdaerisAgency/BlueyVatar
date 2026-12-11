@@ -2,7 +2,7 @@
 
 BlueyVatar is a Gravatar-style avatar service built on atproto. Users keep their avatar images and profile records in their own repository on their own PDS. The service indexes those records, links verified email hashes to atproto identities, and serves resized avatars through Cloudflare's free CDN at Gravatar-compatible URLs (`/avatar/{sha256}`, or `/avatar/{md5}` for older Gravatar clients), with atproto identities as a second route (`/u/{handle-or-did}`).
 
-This code follows the product spec at [docs/spec/blueyvatar-product-spec-v15.md](docs/spec/blueyvatar-product-spec-v15.md). Section numbers in code comments refer to the current spec.
+This code follows the product spec at [docs/spec/blueyvatar-product-spec-v16.md](docs/spec/blueyvatar-product-spec-v16.md). Section numbers in code comments refer to the current spec.
 
 ## Layout
 
@@ -21,7 +21,7 @@ This code follows the product spec at [docs/spec/blueyvatar-product-spec-v15.md]
 
 ## More documentation
 
-- [docs/self-hosting-v1.md](docs/self-hosting-v1.md): components, environment variables, migrations, and a Docker Compose example for running your own instance.
+- [docs/self-hosting-v2.md](docs/self-hosting-v2.md): components, environment variables, migrations, and a Docker Compose example for running your own instance.
 - [CONTRIBUTING.md](CONTRIBUTING.md): setup, commands, tests, and pull request conventions.
 - [SECURITY.md](SECURITY.md): how to report a vulnerability.
 - [docs/research/tangled-mirror-v1.md](docs/research/tangled-mirror-v1.md#mirror-setup): read-only mirror on Tangled, the atproto git forge (GitHub stays canonical).

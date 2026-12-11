@@ -8,7 +8,7 @@ import { siteUrl } from './site'
 
 export const PUBLIC_URL = siteUrl()
 
-/** NSID of the permission set published by tools/lexicon (docs/deploy.md, "Publish the lexicons"). */
+/** NSID of the permission set published by tools/lexicon (docs/deploy/lexicons-v1.md). */
 export const PERMISSION_SET_NSID = 'com.blueyvatar.authFull'
 
 /**
@@ -16,7 +16,7 @@ export const PERMISSION_SET_NSID = 'com.blueyvatar.authFull'
  * default: an `include:` scope fails at the authorization server until the set is published and
  * `_lexicon.blueyvatar.com` resolves (https://atproto.com/specs/permission, "Resolution and Caching").
  */
-export function usePermissionSet(env: Record<string, string | undefined> = process.env): boolean {
+export function permissionSetEnabled(env: Record<string, string | undefined> = process.env): boolean {
   const v = env.OAUTH_USE_PERMISSION_SET?.trim().toLowerCase()
   return v === 'true' || v === '1'
 }
@@ -33,7 +33,7 @@ export const profileWriteScope = (collection: string): string => `repo:${collect
  * Whether the integrations page is switched on (`OAUTH_PUSH_APPS`). Off by default. Switching it on adds the
  * per-app profile scopes to the OAuth client metadata, which every sign-in sends to the authorization server, and
  * whether Bluesky's server accepts a third-party client that declares them is untested. Test on staging with the
- * owner's account first (docs/deploy.md, "Avatar push permission").
+ * owner's account first (docs/deploy/avatar-push-permission-v1.md).
  */
 export function pushAppsEnabled(env: Record<string, string | undefined> = process.env): boolean {
   const v = env.OAUTH_PUSH_APPS?.trim().toLowerCase()
@@ -57,7 +57,7 @@ export function grantsProfileWrite(collection: string, granted: string | undefin
  * account:email is requested only during email linking. Profile scopes of other apps are
  * requested only through `consentScope`, so sign-in for everyone else is unchanged.
  */
-export function signInScope(permissionSet: boolean = usePermissionSet()): string {
+export function signInScope(permissionSet: boolean = permissionSetEnabled()): string {
   return [
     'atproto',
     ...(permissionSet
@@ -68,11 +68,11 @@ export function signInScope(permissionSet: boolean = usePermissionSet()): string
 }
 
 /** The sign-in scope plus the profile scope of each listed collection: what one app's consent step asks for. It lists the apps already allowed too, so a new grant never drops an earlier one. */
-export function consentScope(collections: readonly string[], permissionSet: boolean = usePermissionSet()): string {
+export function consentScope(collections: readonly string[], permissionSet: boolean = permissionSetEnabled()): string {
   return [signInScope(permissionSet), ...[...new Set(collections)].map(profileWriteScope)].join(' ')
 }
 
-export function emailLinkScope(permissionSet: boolean = usePermissionSet()): string {
+export function emailLinkScope(permissionSet: boolean = permissionSetEnabled()): string {
   return `${signInScope(permissionSet)} account:email`
 }
 
@@ -80,7 +80,7 @@ export function emailLinkScope(permissionSet: boolean = usePermissionSet()): str
  * Scope declared in the client metadata: everything the client may ever request. The profile scopes
  * are declared only when the integrations page is on (`pushAppsEnabled`), so metadata is unchanged until then.
  */
-export function declaredScope(collections: readonly string[] = [], permissionSet: boolean = usePermissionSet(), pushApps: boolean = pushAppsEnabled()): string {
+export function declaredScope(collections: readonly string[] = [], permissionSet: boolean = permissionSetEnabled(), pushApps: boolean = pushAppsEnabled()): string {
   return pushApps ? `${consentScope(collections, permissionSet)} account:email` : emailLinkScope(permissionSet)
 }
 

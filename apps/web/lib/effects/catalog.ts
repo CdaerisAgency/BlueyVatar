@@ -8,7 +8,7 @@ import type { Plan } from '../records'
  */
 export type FrameStyle = 'ring' | 'double' | 'dashed' | 'thick' | 'dotted' | 'inset'
 export type FilterId = 'mono' | 'sepia' | 'warm' | 'cool' | 'contrast'
-export type Badge = 'away'
+type Badge = 'away'
 export type EffectId = `frame:${FrameStyle}` | `filter:${FilterId}` | `badge:${Badge}`
 export type Access = 'free' | 'plus'
 
@@ -67,7 +67,7 @@ export function canUse(effect: EffectId, plan: Plan, grants: readonly EffectId[]
 /** A look may combine one frame and one filter, plus the out-of-office badge. */
 export type Look = { frame?: { style: FrameStyle; color: string }; filter?: FilterId; badge?: Badge }
 
-export const isFrameStyle = (v: unknown): v is FrameStyle => FRAME_STYLES.some((s) => s.id === v)
+const isFrameStyle = (v: unknown): v is FrameStyle => FRAME_STYLES.some((s) => s.id === v)
 export const isFilterId = (v: unknown): v is FilterId => FILTERS.some((s) => s.id === v)
 export const colorHex = (id: string): string | undefined => FRAME_COLORS.find((c) => c.id === id)?.hex
 

@@ -28,7 +28,7 @@ export const NOINDEX_HEADER = ['x-robots-tag', 'noindex'] as const
 export const absoluteUrl = (path: string, base: string = siteUrl()): string => `${base}${path.startsWith('/') ? path : `/${path}`}`
 
 /** Default Open Graph image for the site and for profiles without an avatar. */
-export const DEFAULT_OG_IMAGE_PATH = '/logo.jpg'
+const DEFAULT_OG_IMAGE_PATH = '/logo.jpg'
 export const defaultOgImage = (base: string = siteUrl()): string => absoluteUrl(DEFAULT_OG_IMAGE_PATH, base)
 
 /** Indexable static pages. The sitemap lists these. */

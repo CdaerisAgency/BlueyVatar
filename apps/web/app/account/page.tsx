@@ -13,6 +13,7 @@ import { PUBLIC_URL } from '../../lib/oauth'
 import { publicDeliveryBase } from '../../lib/delivery-base'
 import { getProfile, listImages, repoSession, type ProfileRecord } from '../../lib/repo'
 import { getStore } from '../../lib/store'
+import { reportError } from '../../lib/obs'
 import { SignedInAs } from '../../components/SignedInAs'
 import { AvatarUrlSection } from './AvatarUrlSection'
 import { ChecklistSection } from './ChecklistSection'
@@ -24,15 +25,18 @@ import { ShareSection } from './ShareSection'
 
 export const metadata = { title: 'Overview' }
 
-
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ error?: string; qr?: string; galleryError?: string; galleryDone?: string }> }) {
   const did = await requireDid('/account')
   const { error, qr, galleryError, galleryDone } = await searchParams
   const links = await getStore().links.list(did)
-  const emails = describeLinkedEmails(links, readPrimaryAddress(await getStore().links.noticeAddress(did).catch(() => undefined)))
+  const notice = await getStore().links.noticeAddress(did).catch((err) => {
+    reportError('notice address read failed', err)
+    return undefined
+  })
+  const emails = describeLinkedEmails(links, readPrimaryAddress(notice))
 
   // QR code for the user's own profile. The target can be a verified, visible platform.
-  let handle: string | null = null
+  let handle: string | null
   const platforms = new Map<string, string>()
   let avatarCount: number | null = null
   let profile: ProfileRecord | null = null
@@ -56,7 +60,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         platforms.set(c.value.platform.toLowerCase(), PLATFORM_LABELS[c.value.platform] ?? c.value.platform)
       }
     }
-  } catch {
+  } catch (err) {
+    reportError('account page lookup failed', err)
     handle = null
   }
   const target = qr && platforms.has(qr) ? qr : ''
@@ -70,7 +75,12 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           emailLinked: links.length > 0,
           avatarCount,
           profile,
-          visibilitySaved: await getDashboardStore().rulesSaved(did).catch(() => false),
+          visibilitySaved: await getDashboardStore()
+            .rulesSaved(did)
+            .catch((err) => {
+              reportError('visibility rules read failed', err)
+              return false
+            }),
           viewedPublicProfile: prefs.viewed,
         })
   const primary = links.find((l) => l.primary)

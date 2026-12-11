@@ -4,7 +4,7 @@ import { usageNotice, type Notifier } from '@blueyvatar/core/verification'
 import { errors, log } from './obs.js'
 
 /** Percent of included volume that triggers an alert (spec section 12). */
-export const ALERT_THRESHOLDS = [80, 100] as const
+const ALERT_THRESHOLDS = [80, 100] as const
 export type AlertThreshold = (typeof ALERT_THRESHOLDS)[number]
 
 export interface UsageAlert {
@@ -81,7 +81,7 @@ export function crossedThresholds(before: number, after: number, included: numbe
 }
 
 /** Thresholds a count has reached, for catching up after a counter jumped past several. Pure. */
-export function reachedThresholds(used: number, included: number | null): AlertThreshold[] {
+function reachedThresholds(used: number, included: number | null): AlertThreshold[] {
   return crossedThresholds(0, used, included)
 }
 

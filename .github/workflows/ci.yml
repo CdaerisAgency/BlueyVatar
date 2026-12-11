@@ -60,6 +60,12 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Lint
+        run: pnpm lint
+
+      - name: Knip
+        run: pnpm knip
+
       - name: Apply migrations
         run: pnpm db:migrate
         env:
@@ -74,18 +80,6 @@ jobs:
 
       - name: Test
         run: pnpm test
-
-      - name: Build web
-        run: pnpm --filter @blueyvatar/web build
-
-      - name: Install Chromium for accessibility checks
-        run: bash .github/scripts/with-apt-lock.sh pnpm --filter @blueyvatar/web exec playwright install --with-deps chromium
-
-      - name: Pick free ports
-        run: node .github/scripts/free-port.mjs A11Y_PORT A11Y_DELIVERY_PORT
-
-      - name: Accessibility (axe-core and hovercard keyboard)
-        run: pnpm --filter @blueyvatar/web a11y
 
   # PHP lint and unit test for the WordPress plugin in integrations/wordpress.
   wordpress-plugin:
@@ -140,8 +134,8 @@ jobs:
       - name: Build image
         run: docker build -t blueyvatar:ci .
 
-  # Browser tests against `next start`, a stub delivery server, and the Postgres service below. No outside
-  # services are called. Runs beside `check`, so it does not lengthen it.
+  # Browser tests and accessibility checks against `next start`, a stub delivery server, and the Postgres service
+  # below. They share one web build. No outside services are called. Runs beside `check`.
   e2e:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -179,10 +173,17 @@ jobs:
         run: bash .github/scripts/with-apt-lock.sh pnpm --filter @blueyvatar/web exec playwright install --with-deps chromium
 
       - name: Pick free ports
-        run: node .github/scripts/free-port.mjs E2E_PORT E2E_STUB_PORT
+        run: node .github/scripts/free-port.mjs E2E_PORT E2E_STUB_PORT A11Y_PORT A11Y_DELIVERY_PORT
 
       - name: E2E
         run: pnpm e2e
+
+      - name: Accessibility (axe-core and hovercard keyboard)
+        # Runs even when E2E fails: this check was its own job before, so it never waited on the browser tests.
+        if: ${{ !cancelled() }}
+        env:
+          TEST_DATABASE_URL: ${{ env.E2E_DATABASE_URL }}
+        run: pnpm --filter @blueyvatar/web a11y
 
       - name: Upload report
         if: failure()

@@ -4,7 +4,7 @@ import type { PaidPlan } from '@blueyvatar/core'
 export type Env = Record<string, string | undefined>
 
 /** The environment variable that holds each sold plan's Stripe price id. There is no Pro variable: Pro was merged into Plus. */
-export const PRICE_ENV: Record<PaidPlan, string> = { plus: 'STRIPE_PRICE_PLUS', business: 'STRIPE_PRICE_BUSINESS' }
+const PRICE_ENV: Record<PaidPlan, string> = { plus: 'STRIPE_PRICE_PLUS', business: 'STRIPE_PRICE_BUSINESS' }
 
 const val = (env: Env, name: string): string | undefined => env[name]?.trim() || undefined
 
@@ -28,7 +28,7 @@ export function tierForPrice(priceId: string, env: Env = process.env): PaidPlan 
   return null
 }
 
-export const NOT_CONFIGURED = 'Billing is not configured on this deployment. Set STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_PLUS, and STRIPE_PRICE_BUSINESS (see docs/deploy.md, Stripe billing).'
+export const NOT_CONFIGURED = 'Billing is not configured on this deployment. Set STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_PLUS, and STRIPE_PRICE_BUSINESS (see docs/deploy/stripe-v1.md).'
 
 /** Names of unset variables that Checkout and the portal need. With a plan, only that plan's price is checked. */
 export function missingForCheckout(env: Env = process.env, plan?: PaidPlan): string[] {

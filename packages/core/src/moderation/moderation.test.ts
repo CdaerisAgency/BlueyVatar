@@ -86,10 +86,10 @@ describe('moderation metrics', () => {
   it('skips resolved cases with an unknown severity instead of throwing', async () => {
     const now = new Date('2026-11-07T12:00:00Z')
     const q = {
-      query: async (sql: string) => ({
-        rows: sql.includes("status = 'resolved' AND resolved_at")
+      query: async <R>(sql: string) => ({
+        rows: (sql.includes("status = 'resolved' AND resolved_at")
           ? [{ severity: 'urgent', opened_at: new Date('2026-11-07T00:00:00Z'), resolved_at: new Date('2026-11-07T01:00:00Z') }]
-          : [],
+          : []) as R[],
       }),
     }
     const m = await moderationMetrics(q, DEFAULT_SLA_HOURS, now)

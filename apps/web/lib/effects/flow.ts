@@ -175,7 +175,7 @@ export async function turnOffAway(deps: FlowDeps, did: string): Promise<Result> 
   return switchOff(deps, did, row)
 }
 
-export const RETRY_AFTER_MS = 15 * 60_000
+const RETRY_AFTER_MS = 15 * 60_000
 
 /**
  * One scheduled step for an account, called by the indexer job through the tick route. It re-reads the row and

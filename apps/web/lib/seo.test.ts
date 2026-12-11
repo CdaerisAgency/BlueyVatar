@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import robots from '../app/robots'
 import { applyHiddenSections } from '@blueyvatar/core/profile-sections'
 import { pageMetadata, pricingDescription, ROBOTS_ALLOW, ROBOTS_DISALLOW, siteUrl, STATIC_PAGES } from './site'
@@ -6,8 +6,11 @@ import { PRICING } from './pricing'
 import { jsonLdString, personJsonLd, profileCanonical, sitemapIndexXml, urlsetXml } from './seo'
 import { profileMetadata, type PublicProfile } from './profile-page'
 import { profilesSitemap, rootSitemap, type SitemapSource } from './sitemap'
-import { countEligibleProfiles, eligibleProfiles, filterByLabel, type SitemapProfile } from './sitemap-store'
+import { bskyLabelCheck, checkLabels, countEligibleProfiles, eligibleProfiles, saveLabelChecks, storedLabelChecks, type SitemapProfile } from './sitemap-store'
 import { testDbUrl, useSchema } from './testing/pg-schema'
+import { reportError } from './obs'
+import type * as Obs from './obs'
+vi.mock('./obs', async (importOriginal) => ({ ...(await importOriginal<typeof Obs>()), reportError: vi.fn() }))
 
 const base = 'https://blueyvatar.com'
 
@@ -97,9 +100,11 @@ describe('personJsonLd', () => {
 
 describe('sitemap documents', () => {
   const profile = (i: number): SitemapProfile => ({ did: `did:plc:${i}`, handle: `u${i}.test`, updatedAt: new Date('2026-01-02T03:04:05Z') })
-  const source = (rows: SitemapProfile[], hidden: string[] = []): SitemapSource => ({
+  const source = (rows: SitemapProfile[], hidden: string[] = [], known: [string, boolean][] = []): SitemapSource => ({
     count: async () => rows.length,
     page: async (limit, offset) => rows.slice(offset, offset + limit),
+    stored: async (dids) => new Map<string, boolean>(known.filter(([did]) => dids.includes(did))),
+    save: async () => {},
     check: async (did) => !hidden.includes(did),
   })
   it('lists static pages and profiles, escaping XML', () => {
@@ -116,7 +121,37 @@ describe('sitemap documents', () => {
     const xml = await rootSitemap(source([profile(1), profile(2)], ['did:plc:2']), base)
     expect(xml).toContain('u1.test')
     expect(xml).not.toContain('u2.test')
-    expect(await filterByLabel([profile(1), profile(2), profile(3)], async (d) => d !== 'did:plc:2', 2)).toHaveLength(2)
+    const results = await checkLabels(['did:plc:1', 'did:plc:2', 'did:plc:3'], async (d) => d !== 'did:plc:2', 2)
+    expect(results.size).toBe(3)
+    expect(results.get('did:plc:2')?.listed).toBe(false)
+    expect((await checkLabels(['did:plc:1'], async () => true, 8, 0)).size).toBe(0)
+  })
+  it('shares one label lookup among concurrent checks of the same account', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ labels: [] }))
+    const check = bskyLabelCheck(fetchImpl)
+    expect(await Promise.all([check('did:plc:shared-lookup'), check('did:plc:shared-lookup')])).toEqual([true, true])
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+  })
+  it('reuses stored label results and saves only the fresh checks', async () => {
+    const save = vi.fn(async () => {})
+    const src: SitemapSource = { ...source([profile(1), profile(2)], ['did:plc:1', 'did:plc:2'], [['did:plc:1', true]]), save }
+    const xml = await rootSitemap(src, base)
+    expect(xml).toContain('u1.test')
+    expect(xml).not.toContain('u2.test')
+    expect(save).toHaveBeenCalledWith(new Map([['did:plc:2', { listed: false, checkedAt: expect.any(Date) }]]))
+  })
+  it('falls back to live checks when the stored results cannot be read', async () => {
+    const src: SitemapSource = { ...source([profile(1), profile(2)], ['did:plc:2']), stored: async () => { throw new Error('db down') } }
+    const xml = await rootSitemap(src, base)
+    expect(xml).toContain('u1.test')
+    expect(xml).not.toContain('u2.test')
+    expect(reportError).toHaveBeenCalledWith(expect.any(String), expect.any(Error))
+  })
+  it('still serves the sitemap when saving the label checks fails', async () => {
+    const src: SitemapSource = { ...source([profile(1)]), save: async () => { throw new Error('db down') } }
+    const xml = await rootSitemap(src, base)
+    expect(xml).toContain('u1.test')
+    expect(reportError).toHaveBeenCalledWith(expect.any(String), expect.any(Error))
   })
   it('switches to a sitemap index past the URL limit and pages the profiles', async () => {
     const rows = Array.from({ length: 7 }, (_, i) => profile(i))
@@ -168,5 +203,24 @@ describe.skipIf(!testDbUrl)('eligibleProfiles (Postgres)', () => {
   })
   it('pages in a stable order', async () => {
     expect((await eligibleProfiles(pool, 1, 1)).map((r) => r.handle)).toEqual(['optout.test'])
+  })
+})
+
+describe.skipIf(!testDbUrl)('sitemap label checks (Postgres)', () => {
+  const pool = useSchema('label_checks', { migrations: ['0052_sitemap_label_checks'] })
+  it('returns stored results only within their TTL and overwrites them on save', async () => {
+    const at = new Date()
+    await saveLabelChecks(pool, new Map([['did:plc:listed', { listed: true, checkedAt: at }], ['did:plc:hidden', { listed: false, checkedAt: at }], ['did:plc:old', { listed: true, checkedAt: at }]]))
+    await pool.query(`UPDATE sitemap_label_checks SET checked_at = now() - interval '11 minutes' WHERE did = 'did:plc:hidden'`)
+    await pool.query(`UPDATE sitemap_label_checks SET checked_at = now() - interval '7 hours' WHERE did = 'did:plc:old'`)
+    expect(await storedLabelChecks(pool, ['did:plc:listed', 'did:plc:hidden', 'did:plc:old', 'did:plc:none'])).toEqual(new Map([['did:plc:listed', true]]))
+    await saveLabelChecks(pool, new Map([['did:plc:listed', { listed: false, checkedAt: new Date() }]]))
+    expect(await storedLabelChecks(pool, ['did:plc:listed'])).toEqual(new Map([['did:plc:listed', false]]))
+  })
+  it('keeps a newer stored check when an older check is saved later', async () => {
+    const now = Date.now()
+    await saveLabelChecks(pool, new Map([['did:plc:race', { listed: false, checkedAt: new Date(now) }]]))
+    await saveLabelChecks(pool, new Map([['did:plc:race', { listed: true, checkedAt: new Date(now - 60_000) }]]))
+    expect(await storedLabelChecks(pool, ['did:plc:race'])).toEqual(new Map([['did:plc:race', false]]))
   })
 })

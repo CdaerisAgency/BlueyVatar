@@ -13,7 +13,7 @@ import { getEffectsStore } from './store'
 import { myOffers } from './my-offers'
 
 /** The repository port for one signed-in account, using the same record writes as an upload. */
-export function repoPort(session: OAuthSession): RepoPort {
+function repoPort(session: OAuthSession): RepoPort {
   return {
     list: () => listImages(session),
     async blob(img) {

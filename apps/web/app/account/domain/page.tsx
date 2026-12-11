@@ -5,6 +5,7 @@ import { cfSaasConfig, fallbackOrigin, getHostname, type HostnameState } from '.
 import { getDomainStore } from '../../../lib/domain-store'
 import { resolvePlan } from '../../../lib/plan'
 import { limited } from '../../../lib/rate-guard'
+import { reportError } from '../../../lib/obs'
 import { removeDomain } from './actions'
 import { DomainForm } from './DomainForm'
 
@@ -12,7 +13,6 @@ import { PollRefresh } from './PollRefresh'
 import { SignedInAs } from '../../../components/SignedInAs'
 
 export const metadata = { title: 'Custom profile domain' }
-
 
 export default async function DomainPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const did = await requireDid('/account/domain')
@@ -23,7 +23,8 @@ export default async function DomainPage({ searchParams }: { searchParams: Promi
   const store = getDomainStore()
   let row = await store.get(did)
 
-  // Poll Cloudflare for the current state and the TXT records to show.
+  // Poll Cloudflare for the current state and the TXT records to show. Saving a changed status here is deliberate:
+  // it is an idempotent copy of Cloudflare's answer, rate limited per account, and a failure is reported and skipped.
   let live: HostnameState | null = null
   // Over the refresh limit the page shows the stored state and skips the Cloudflare call.
   if (row && cfg && !(await limited(['domainRefresh.did'], did))) {
@@ -33,7 +34,8 @@ export default async function DomainPage({ searchParams }: { searchParams: Promi
         await store.setStatus(did, live.status)
         row = { ...row, status: live.status }
       }
-    } catch {
+    } catch (err) {
+      reportError('domain status refresh failed', err)
       // Keep the stored state; the next refresh retries.
     }
   }

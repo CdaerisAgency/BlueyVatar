@@ -27,4 +27,9 @@ $lang = array_merge($lang, [
 	'ACP_BLUEYVATAR_SAVED' => 'BlueyVatar settings saved.',
 	'ACP_BLUEYVATAR_BAD_URL' => 'The delivery base URL must be an absolute https URL with no query string or fragment.',
 	'ACP_BLUEYVATAR_BAD_STYLE' => 'Choose a default image from the list.',
+	'ACP_BLUEYVATAR_RATING' => 'Maximum rating',
+	'ACP_BLUEYVATAR_RATING_EXPLAIN' => 'The highest rating of avatar to show. G is the default.',
+	'ACP_BLUEYVATAR_FORCE_DEFAULT' => 'Always show the default image',
+	'ACP_BLUEYVATAR_FORCE_DEFAULT_EXPLAIN' => 'Shows the default image to everyone, including members with a BlueyVatar profile. Off by default.',
+	'ACP_BLUEYVATAR_BAD_RATING' => 'Choose a maximum rating from the list.',
 ]);

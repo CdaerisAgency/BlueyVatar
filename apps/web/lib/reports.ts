@@ -4,7 +4,7 @@ import { encryptJson } from '@blueyvatar/core/verification'
 import { inTx } from './tx'
 import { MAX_CONTACT, MAX_DETAILS, MIN_DETAILS, REASONS, REASON_LABELS, type Reason } from './report-limits'
 
-export { REASONS, REASON_LABELS, type Reason }
+export {  REASON_LABELS, type Reason }
 export type Source = 'profile' | 'avatar'
 
 /** Submissions allowed per IP in the window. */
@@ -12,9 +12,9 @@ export const RATE_LIMIT = 5
 /** Submissions allowed per signed-in account in the window, in addition to the per-IP limit. */
 export const RATE_LIMIT_DID = 5
 export const RATE_WINDOW_MS = 60 * 60 * 1000
-export { MAX_CONTACT, MAX_DETAILS, MIN_DETAILS }
 
-export type ReportErrorField = 'did' | 'reason' | 'details' | 'contact'
+
+type ReportErrorField = 'did' | 'reason' | 'details' | 'contact'
 export type ReportInput = { did: string; reporterDid: string; source: Source; reason: Reason; details: string; contact: string }
 export type Parsed = { ok: true; value: ReportInput } | { ok: false; error: string; field: ReportErrorField }
 

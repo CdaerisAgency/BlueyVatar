@@ -1,8 +1,8 @@
 import { SESSION_EXPIRED_MESSAGE } from './form-state'
-import { IMPORT_FIELDS, type ImportField, type ImportState, type ImportValues } from './import-limits'
+import { type ImportField, type ImportState, type ImportValues } from './import-limits'
 import { parseRLabel, parseRating, validateAlt, validateNewImage, type NewImageFields } from './records'
 
-export function readImportForm(form: FormData): ImportValues {
+function readImportForm(form: FormData): ImportValues {
   return {
     alt: String(form.get('alt') ?? ''),
     rating: String(form.get('rating') ?? ''),
@@ -20,7 +20,7 @@ export type ImportDeps = {
 }
 
 /** Checks each field on its own so every problem shows at once. */
-export function importFieldErrors(v: ImportValues): Partial<Record<ImportField, string>> {
+function importFieldErrors(v: ImportValues): Partial<Record<ImportField, string>> {
   const errors: Partial<Record<ImportField, string>> = {}
   const alt = validateAlt(v.alt)
   if (!alt.ok) errors.alt = alt.error

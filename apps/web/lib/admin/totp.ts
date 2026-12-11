@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
 /** RFC 6238 time-based one-time codes (SHA-1, 6 digits, 30 second steps), the format every authenticator app reads. */
-export const STEP_SEC = 30
+const STEP_SEC = 30
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 
 export function base32Decode(input: string): Buffer {

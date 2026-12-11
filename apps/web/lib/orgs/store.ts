@@ -33,8 +33,8 @@ export interface AuditRow {
 
 export type OrgResult<T = object> = ({ ok: true } & T) | { ok: false; error: string; code?: 'already_member' }
 
-export const MAX_ORGS_PER_OWNER = 10
-export const MAX_MEMBERS = 50
+const MAX_ORGS_PER_OWNER = 10
+const MAX_MEMBERS = 50
 
 export async function recordOrgAudit(q: Q, orgId: string, actor: string | null, action: AuditAction, target?: string | null, detail?: string | null): Promise<void> {
   await q.query('INSERT INTO organization_audit (org_id, actor, action, target_did, detail) VALUES ($1, $2, $3, $4, $5)', [orgId, actor, action, target ?? null, detail ?? null])

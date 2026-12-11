@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { PERMISSION_SET_NSID, clientMetadata, consentScope, declaredScope, emailLinkScope, grantsProfileWrite, profileWriteScope, pushAppsEnabled, signInScope, usePermissionSet } from './oauth'
+import { PERMISSION_SET_NSID, clientMetadata, consentScope, declaredScope, emailLinkScope, grantsProfileWrite, profileWriteScope, pushAppsEnabled, signInScope, permissionSetEnabled } from './oauth'
 import { PUSH_APPS } from './push-apps'
 
 describe('OAuth scope', () => {
   it('defaults to the three granular repo scopes', () => {
-    expect(usePermissionSet({})).toBe(false)
+    expect(permissionSetEnabled({})).toBe(false)
     expect(signInScope(false)).toBe('atproto repo:com.blueyvatar.image repo:com.blueyvatar.profile repo:com.blueyvatar.claim blob:image/*')
     expect(emailLinkScope(false)).toBe(`${signInScope(false)} account:email`)
   })
 
   it('switches to the include: scope behind OAUTH_USE_PERMISSION_SET', () => {
-    for (const v of ['true', 'TRUE', '1', ' true ']) expect(usePermissionSet({ OAUTH_USE_PERMISSION_SET: v })).toBe(true)
-    for (const v of ['', 'false', '0', 'yes', undefined]) expect(usePermissionSet({ OAUTH_USE_PERMISSION_SET: v })).toBe(false)
+    for (const v of ['true', 'TRUE', '1', ' true ']) expect(permissionSetEnabled({ OAUTH_USE_PERMISSION_SET: v })).toBe(true)
+    for (const v of ['', 'false', '0', 'yes', undefined]) expect(permissionSetEnabled({ OAUTH_USE_PERMISSION_SET: v })).toBe(false)
     expect(PERMISSION_SET_NSID).toBe('com.blueyvatar.authFull')
     expect(signInScope(true)).toBe('atproto include:com.blueyvatar.authFull blob:image/*')
   })
