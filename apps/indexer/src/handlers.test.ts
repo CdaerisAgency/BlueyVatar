@@ -122,7 +122,7 @@ describe('indexer handlers', () => {
       did: 'did:plc:a', collection: 'app.bsky.actor.link', rkey: '3l', cid: 'bafylink', action: 'create',
       record: { url: 'https://a.test/', title: 'A', createdAt: '2026-11-03T00:00:00Z' },
     }, db)
-    expect(db.upsertProfileLink).toHaveBeenCalledWith({ did: 'did:plc:a', rkey: '3l', cid: 'bafylink', url: 'https://a.test/', title: 'A', createdAt: '2026-11-03T00:00:00Z' })
+    expect(db.upsertProfileLink).toHaveBeenCalledWith({ did: 'did:plc:a', rkey: '3l', cid: 'bafylink', url: 'https://a.test/', title: 'A', createdAt: '2026-11-03T00:00:00.000Z' })
     await handleRecord({ did: 'did:plc:a', collection: 'app.bsky.actor.link', rkey: '3l', action: 'delete' }, db)
     expect(db.deleteProfileLink).toHaveBeenCalledWith('did:plc:a', '3l')
   })
