@@ -1,5 +1,5 @@
 import { purgeCloudflareCache, imageFiles, imagePrefixes, cloudflareConfigFromEnv } from '@blueyvatar/core/cache-purge'
-import { log } from './obs.js'
+import { errors, log } from './obs.js'
 
 /**
  * Purges cached `/img` URLs from Cloudflare (spec sections 9 and 14.1). Sending and batching live in core.
@@ -38,11 +38,14 @@ interface CloudflarePurgerOptions {
 export class CloudflarePurger {
   constructor(private o: CloudflarePurgerOptions) {}
 
-  /** Purges every cached variant of the given CIDs. Failures are retried, then logged. Never throws. */
-  async purge(did: string, cids: string[]): Promise<void> {
+  /**
+   * Purges every cached variant of the given CIDs. Core retries each request and logs every failed one.
+   * Resolves false when Cloudflare did not confirm the whole purge, and reports that to Sentry.
+   */
+  async purge(did: string, cids: string[]): Promise<boolean> {
     const base = this.o.publicUrl.replace(/\/$/, '')
     const prefix = this.o.mode === 'prefix'
-    await purgeCloudflareCache({
+    const ok = await purgeCloudflareCache({
       zoneId: this.o.zoneId,
       apiToken: this.o.apiToken,
       kind: prefix ? 'prefixes' : 'files',
@@ -55,17 +58,22 @@ export class CloudflarePurger {
       log: this.o.log ?? log,
       context: { did },
     })
+    if (!ok) errors.captureException(new Error('cloudflare purge failed'), { tags: { task: 'cache_purge' }, extra: { did, cids } })
+    return ok
   }
 }
 
-/** Returns a purge hook, or a no-op logger when CF_ZONE_ID, CF_API_TOKEN, or PUBLIC_DELIVERY_URL is unset. */
-export function purgerFromEnv(env = process.env): (did: string, cids: string[]) => Promise<void> {
+/** Returns a purge hook. It resolves false without purging when CF_ZONE_ID, CF_API_TOKEN, PUBLIC_DELIVERY_URL, or IMG_SIGNING_SECRET (files mode) is unset. */
+export function purgerFromEnv(env = process.env): (did: string, cids: string[]) => Promise<boolean> {
   const cfg = cloudflareConfigFromEnv(env)
   const mode: PurgeMode = env.CF_PURGE_MODE === 'prefix' ? 'prefix' : 'files'
   const signingSecret = env.IMG_SIGNING_SECRET
   if (!cfg || (mode === 'files' && !signingSecret)) {
-    log.warn('CF_ZONE_ID, CF_API_TOKEN, PUBLIC_DELIVERY_URL, or IMG_SIGNING_SECRET (files mode) is not set; Cloudflare purges are logged only')
-    return async (did, cids) => log.info('purge (no-op)', { did, cids })
+    log.warn('CF_ZONE_ID, CF_API_TOKEN, PUBLIC_DELIVERY_URL, or IMG_SIGNING_SECRET (files mode) is not set; Cloudflare purges are skipped')
+    return async (did, cids) => {
+      log.error('cloudflare purge skipped: not configured', { did, cids })
+      return false
+    }
   }
   const purger = new CloudflarePurger({ zoneId: cfg.zoneId, apiToken: cfg.apiToken, publicUrl: cfg.origin, signingSecret, mode })
   return (did, cids) => purger.purge(did, cids)

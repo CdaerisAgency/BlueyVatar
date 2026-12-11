@@ -29,7 +29,7 @@ describe.skipIf(!url)('operator block and unblock', () => {
   })
 
   it('writes the row, then purges the image', async () => {
-    const purge = vi.fn(async () => { expect(await active()).toBe(1) })
+    const purge = vi.fn(async () => { expect(await active()).toBe(1); return true })
     await blockImage(pool, purge, DID, 'bafyone', 'abuse report', 'ops')
     expect(purge).toHaveBeenCalledWith(DID, ['bafyone'])
     const { rows } = await pool.query('SELECT reason, blocked_by FROM blocked_images WHERE did = $1', [DID])
@@ -42,7 +42,7 @@ describe.skipIf(!url)('operator block and unblock', () => {
   })
 
   it('unblocks and purges, and reports when nothing was blocked', async () => {
-    const purge = vi.fn(async () => {})
+    const purge = vi.fn(async () => true)
     expect(await unblockImage(pool, purge, DID, 'bafyone', 'ops')).toBe(true)
     expect((await pool.query("SELECT 1 FROM admin_actions WHERE action = 'unblock_image' AND actor = 'ops'")).rowCount).toBe(1)
     expect(await active()).toBe(0)
@@ -58,14 +58,24 @@ describe.skipIf(!url)('operator block and unblock', () => {
     for (const [rkey, cid] of [['a', 'bafya'], ['b', 'bafyb']])
       await pool.query(`INSERT INTO images (did, rkey, cid, mime_type, rating, created_at) VALUES ($1, $2, $3, 'image/png', 'g', now())`, [did, rkey, cid])
     const { rows } = await pool.query(`INSERT INTO reports (target_did, source, reason, ip_hash) VALUES ($1, 'profile', 'illegal', 'h') RETURNING id`, [did])
-    const purge = vi.fn(async () => {})
+    const purge = vi.fn(async () => true)
     expect((await blockDid(pool, purge, did, 'policy', 'ops', Number(rows[0].id))).sort()).toEqual(['bafya', 'bafyb'])
-    expect(purge).toHaveBeenCalledTimes(2)
+    expect(purge).toHaveBeenCalledOnce()
+    expect(purge).toHaveBeenCalledWith(did, expect.arrayContaining(['bafya', 'bafyb']))
     const r = await pool.query('SELECT status, actioned_by, action_reason FROM reports WHERE id = $1', [rows[0].id])
     expect(r.rows[0]).toEqual({ status: 'actioned', actioned_by: 'ops', action_reason: 'policy' })
     expect((await pool.query('SELECT 1 FROM blocked_images WHERE did = $1 AND unblocked_at IS NULL', [did])).rowCount).toBe(2)
     expect((await pool.query('SELECT kind FROM blocked_images WHERE did = $1', [did])).rows.every((r) => r.kind === 'takedown')).toBe(true)
     const log = await pool.query('SELECT actor, action, report_id::int AS report_id, reason FROM admin_actions WHERE target_did = $1', [did])
     expect(log.rows).toEqual([{ actor: 'ops', action: 'takedown', report_id: Number(rows[0].id), reason: 'policy' }])
+  })
+
+  it('throws after saving the blocks when Cloudflare does not confirm the purge', async () => {
+    const did = 'did:plc:unpurged'
+    await pool.query(`INSERT INTO images (did, rkey, cid, mime_type, rating, created_at) VALUES ($1, 'a', 'bafya', 'image/png', 'g', now())`, [did])
+    const purge = vi.fn(async () => false)
+    await expect(blockDid(pool, purge, did, 'policy', 'ops')).rejects.toThrow(/did:plc:unpurged.*bafya/)
+    expect(purge).toHaveBeenCalledOnce()
+    expect((await pool.query('SELECT 1 FROM blocked_images WHERE did = $1 AND unblocked_at IS NULL', [did])).rowCount).toBe(1)
   })
 })

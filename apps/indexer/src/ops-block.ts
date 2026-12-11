@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util'
 import pg from 'pg'
 import { purgerFromEnv } from './cloudflare.js'
 
-export type Purge = (did: string, cids: string[]) => Promise<void>
+export type Purge = (did: string, cids: string[]) => Promise<boolean>
 
 /**
  * Writes the block row first, then purges the image's cached variants. Only /img is cached:
@@ -12,7 +12,7 @@ export type Purge = (did: string, cids: string[]) => Promise<void>
 export async function blockImage(pool: pg.Pool, purge: Purge, did: string, cid: string, reason: string, by: string): Promise<void> {
   await writeBlock(pool, did, cid, reason, by, 'block')
   await audit(pool, by, 'block_image', { did, cid, reason })
-  await purge(did, [cid])
+  await purgeOrThrow(purge, did, [cid])
 }
 
 /** Every operator decision is also written to `admin_actions`, the same log the web admin page uses. */
@@ -39,17 +39,16 @@ async function writeBlock(pool: pg.Pool, did: string, cid: string, reason: strin
  */
 export async function blockDid(pool: pg.Pool, purge: Purge, did: string, reason: string, by: string, reportId?: number): Promise<string[]> {
   const { rows } = await pool.query<{ cid: string }>('SELECT DISTINCT cid FROM images WHERE did = $1', [did])
-  for (const { cid } of rows) {
-    await writeBlock(pool, did, cid, reason, by, 'takedown')
-    await purge(did, [cid])
-  }
+  const cids = rows.map((r) => r.cid)
+  for (const cid of cids) await writeBlock(pool, did, cid, reason, by, 'takedown')
   await pool.query(
     `UPDATE reports SET status = 'actioned', actioned_by = $2, action_reason = $3, actioned_at = now()
      WHERE target_did = $1 AND status = 'open' AND ($4::bigint IS NULL OR id = $4)`,
     [did, by, reason, reportId ?? null],
   )
   await audit(pool, by, 'takedown', { did, reportId, reason })
-  return rows.map((r) => r.cid)
+  await purgeOrThrow(purge, did, cids)
+  return cids
 }
 
 /** Lifts a block, then purges so any cached 404 for the image is dropped. Returns false when no active block existed. */
@@ -60,8 +59,14 @@ export async function unblockImage(pool: pg.Pool, purge: Purge, did: string, cid
   )
   if (!rowCount) return false
   await audit(pool, by, 'unblock_image', { did, cid })
-  await purge(did, [cid])
+  await purgeOrThrow(purge, did, [cid])
   return true
+}
+
+/** Cloudflare failures leave the DB change saved, so the error names the CIDs that may still be cached. */
+async function purgeOrThrow(purge: Purge, did: string, cids: string[]): Promise<void> {
+  if (cids.length === 0) return
+  if (!(await purge(did, cids))) throw new Error(`cache purge failed for ${did}: ${cids.join(', ')}. The change is saved, but these images may still be cached.`)
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -93,8 +98,7 @@ async function main(argv: string[]): Promise<number> {
     return 2
   }
   const by = values.by ?? process.env.USER ?? 'operator'
-  // Prefix mode covers every size, format, and quality variant under /img/{did}/{cid}/, including
-  // the signed paths proposed in PR #97.
+  // Prefix mode covers every size, format, and quality variant under /img/{did}/{cid}/.
   const purge = purgerFromEnv({ ...process.env, CF_PURGE_MODE: 'prefix' })
   const pool = new pg.Pool({ connectionString: url, max: 1 })
   try {

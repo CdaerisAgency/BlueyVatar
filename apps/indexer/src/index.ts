@@ -57,13 +57,15 @@ function writes(): IndexWrites {
       errors.captureException(err, { tags: { task: 'postgres_pool' } })
     })
     startJobs(pool, jobs)
+    // The purger reports failed purges to Sentry itself, so the runtime writers only need a void hook.
     const purge = purgerFromEnv()
+    const purgeCache = async (did: string, cids: string[]): Promise<void> => { await purge(did, cids) }
     // Moderation labels (issue #207): one subscription per DID in LABELER_DIDS. Off when the list is empty.
     const labelers = labelerDidsFromEnv()
     if (labelers.length === 0) log.info('LABELER_DIDS is not set; label enforcement is off')
-    const labelStore = new PgLabelStore(pool, { onRemoved: purge })
+    const labelStore = new PgLabelStore(pool, { onRemoved: purgeCache })
     for (const did of labelers) void runLabeler(did, wsLabelSource(did), labelStore)
-    return new PgIndexWrites(pool, { onPurge: purge, onImageUpserted: warm, onWarm: warm })
+    return new PgIndexWrites(pool, { onPurge: purgeCache, onImageUpserted: warm, onWarm: warm })
   }
   if (process.env.INDEXER_LOG_ONLY !== '1') {
     throw new Error('DATABASE_URL is not set. Set INDEXER_LOG_ONLY=1 to log index writes without storing them (local development only).')
