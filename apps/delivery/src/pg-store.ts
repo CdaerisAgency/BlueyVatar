@@ -15,7 +15,8 @@ export function createPool(connectionString: string): pg.Pool {
     // A stalled database fails requests in seconds instead of hanging them, and idle clients are released.
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 30_000,
-    statement_timeout: 10_000,
+    // Client-side, so it works through Neon's pooler (a startup statement_timeout is rejected there).
+    query_timeout: 10_000,
   })
 }
 
