@@ -1,5 +1,5 @@
 import { selfLabelHidesAccount } from './label-block.js'
-import { IdResolver } from '@atproto/identity'
+import { IdResolver, MemoryCache } from '@atproto/identity'
 import {
   BLUESKY_PROFILE_ADAPTER, LabelView, detectAtprotoAppsForRepo, activeAdapters, getPath, isHandle, ratingFromLabels, readBlobRef, selfLabelValues,
   type Candidate, type ProfileAdapter, type Rating,
@@ -50,6 +50,13 @@ export const AVATAR_TOO_LARGE_LOG = 'adapter avatar over size limit'
 export const NO_RECORD_TTL_MS = 10 * 60_000
 export const NO_RECORD_MAX = 10_000
 
+/** The DID document cache is refetched after 1 minute and dropped after 5, so key and PDS changes land quickly. */
+export const DID_CACHE_STALE_MS = 60_000
+export const DID_CACHE_MAX_MS = 5 * 60_000
+/** Handle-to-DID answers are reused for a minute; the library looks handles up over the network on every call. */
+export const HANDLE_CACHE_TTL_MS = 60_000
+export const HANDLE_CACHE_MAX = 10_000
+
 /** The parts of @atproto/identity's IdResolver the resolver uses. Tests pass a fake. */
 export interface IdentityLookup {
   handle: { resolve(handle: string): Promise<string | undefined> }
@@ -80,6 +87,26 @@ export interface AtprotoResolverOptions {
   blobCacheMb?: number
 }
 
+/** Handle-to-DID answers that resolved, kept briefly. Failed lookups are not kept, so a new handle is found at once. */
+class HandleCache {
+  private m = new Map<string, { did: string; exp: number }>()
+  constructor(private ttlMs: number, private max: number) {}
+  get(handle: string): string | undefined {
+    const hit = this.m.get(handle)
+    if (!hit) return undefined
+    if (hit.exp <= Date.now()) {
+      this.m.delete(handle)
+      return undefined
+    }
+    return hit.did
+  }
+  set(handle: string, did: string): void {
+    this.m.delete(handle)
+    if (this.m.size >= this.max) this.m.delete(this.m.keys().next().value as string)
+    this.m.set(handle, { did, exp: Date.now() + this.ttlMs })
+  }
+}
+
 /** Resolves identities with @atproto/identity and reads records from the user's PDS. */
 export class AtprotoResolver implements AvatarResolver {
   private id: IdentityLookup
@@ -93,9 +120,10 @@ export class AtprotoResolver implements AvatarResolver {
   private noRecord: NegativeCache
   private originals: ByteLru
   private appsCache = new Map<string, { at: number; apps: { id: string; name: string; url: string }[] }>()
+  private handles = new HandleCache(HANDLE_CACHE_TTL_MS, HANDLE_CACHE_MAX)
 
   constructor(private opts: AtprotoResolverOptions) {
-    this.id = opts.identity ?? new IdResolver({})
+    this.id = opts.identity ?? new IdResolver({ didCache: new MemoryCache(DID_CACHE_STALE_MS, DID_CACHE_MAX_MS) })
     this.fetch = opts.fetch ?? guardedFetch()
     this.log = opts.log ?? (() => {})
     this.timeoutMs = opts.timeoutMs ?? 5000
@@ -110,7 +138,7 @@ export class AtprotoResolver implements AvatarResolver {
   async resolveIdentity(identifier: { kind: 'did' | 'handle'; value: string }, opts: { verifyHandle?: boolean } = {}): Promise<Identity | null> {
     let did = identifier.value
     if (identifier.kind === 'handle') {
-      const resolved = await this.id.handle.resolve(identifier.value)
+      const resolved = await this.resolveHandle(identifier.value)
       if (!resolved) return null
       did = resolved
     }
@@ -127,11 +155,19 @@ export class AtprotoResolver implements AvatarResolver {
     }
   }
 
+  private async resolveHandle(handle: string): Promise<string | undefined> {
+    const cached = this.handles.get(handle)
+    if (cached !== undefined) return cached
+    const did = await this.id.handle.resolve(handle)
+    if (did !== undefined) this.handles.set(handle, did)
+    return did
+  }
+
   /** The DID document's handle when it is well formed and resolves back to the same DID, else null. */
   private async verifiedHandle(handle: string, did: string): Promise<string | null> {
     if (!isHandle(handle)) return null
     try {
-      return (await this.id.handle.resolve(handle)) === did ? handle : null
+      return (await this.resolveHandle(handle)) === did ? handle : null
     } catch (err) {
       this.log('handle check failed', { did, err: String(err) })
       return null
