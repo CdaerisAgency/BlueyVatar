@@ -55,8 +55,17 @@ function stripNul<T>(v: T): T {
   return v
 }
 
-/** A record's createdAt as an ISO timestamp. Missing or unparseable values fall back to now, since Postgres rejects a bad timestamp. */
-const isoTime = (v: unknown): string => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : new Date().toISOString())
+/** Longest text Postgres can index in a btree column (claims.uri, claims.platform, link url). Longer keys fail with SQLSTATE 54000. */
+export const INDEXED_TEXT_MAX_BYTES = 2000
+/** Longest link title kept, in code points. */
+const LINK_TITLE_MAX = 300
+
+/** A record's createdAt as an ISO timestamp. Missing, unparseable, or out-of-range values fall back to now, since Postgres rejects them. */
+const isoTime = (v: unknown): string => {
+  const ms = typeof v === 'string' ? Date.parse(v) : Number.NaN
+  const iso = Number.isNaN(ms) ? '' : new Date(ms).toISOString()
+  return /^\d{4}-/.test(iso) ? iso : new Date().toISOString()
+}
 
 export async function handleRecord(raw: RecordEvt, db: IndexWrites): Promise<void> {
   const evt = raw.record ? { ...raw, record: stripNul(raw.record) } : raw
@@ -101,12 +110,17 @@ export async function handleRecord(raw: RecordEvt, db: IndexWrites): Promise<voi
         return
       }
       if (typeof evt.record.url !== 'string' || !evt.cid) return
+      // An over-long url is not indexed, so any row this record already had is removed.
+      if (Buffer.byteLength(evt.record.url) > INDEXED_TEXT_MAX_BYTES) {
+        await db.deleteProfileLink(evt.did, evt.rkey)
+        return
+      }
       await db.upsertProfileLink({
         did: evt.did,
         rkey: evt.rkey,
         cid: evt.cid,
         url: evt.record.url,
-        title: typeof evt.record.title === 'string' ? evt.record.title : null,
+        title: typeof evt.record.title === 'string' ? [...evt.record.title].slice(0, LINK_TITLE_MAX).join('') : null,
         createdAt: isoTime(evt.record.createdAt),
       })
       return

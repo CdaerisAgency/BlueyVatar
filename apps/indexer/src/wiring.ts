@@ -35,10 +35,10 @@ export interface TrackerDeps {
   errors: { captureException(err: unknown, context: { tags: Record<string, string> }): void }
 }
 
-/** A Postgres data error (SQLSTATE class 22, such as a value the column cannot hold): retrying the same event cannot succeed. */
+/** A Postgres data error: SQLSTATE class 22 (a value the column cannot hold) or 54000 (a row too large for an index). Retrying the same event cannot succeed. */
 function isPgDataError(err: unknown): boolean {
   const code = (err as { code?: unknown } | null)?.code
-  return typeof code === 'string' && code.startsWith('22')
+  return typeof code === 'string' && (code.startsWith('22') || code === '54000')
 }
 
 /**
@@ -58,6 +58,7 @@ export function createTracker(d: TrackerDeps): { track: TrackEvent; onChannelErr
         d.health.markEvent(id)
         d.metrics.inc('indexer_events_total', { type, result: 'dropped' })
         d.log.warn('event dropped: Postgres rejected its data', { type, eventId: id, err })
+        d.errors.captureException(err, { tags: { task: 'tap_event_dropped', event_type: type } })
         return
       }
       d.health.markFailure()

@@ -1,5 +1,5 @@
 import pg from 'pg'
-import type { IndexWrites } from './handlers.js'
+import { INDEXED_TEXT_MAX_BYTES, type IndexWrites } from './handlers.js'
 import { errors, log } from './obs.js'
 
 interface PgWritesOptions {
@@ -53,8 +53,9 @@ export class PgIndexWrites implements IndexWrites {
   }
 
   async upsertClaim(did: string, rkey: string, record: Record<string, unknown>): Promise<void> {
-    const platform = typeof record.platform === 'string' ? record.platform : null
-    const uri = typeof record.uri === 'string' ? record.uri : null
+    // Values a btree index cannot hold stay in the record only; the indexed column is null.
+    const platform = typeof record.platform === 'string' && Buffer.byteLength(record.platform) <= INDEXED_TEXT_MAX_BYTES ? record.platform : null
+    const uri = typeof record.uri === 'string' && Buffer.byteLength(record.uri) <= INDEXED_TEXT_MAX_BYTES ? record.uri : null
     await this.pool.query(
       `INSERT INTO claims (did, rkey, platform, uri, record) VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (did, rkey) DO UPDATE SET

@@ -133,4 +133,17 @@ describe.skipIf(!url)('postgres index writes', () => {
     await handleRecord({ ...evt, action: 'delete' }, db)
     expect((await pool.query('SELECT 1 FROM profile_links')).rowCount).toBe(0)
   })
+
+  it('stores a claim with a 5,000-character uri in the record, and the indexed uri is null', async () => {
+    const db = new PgIndexWrites(pool)
+    const uri = `at://${DID}/${'a'.repeat(5000)}`
+    await handleRecord({ did: DID, collection: 'com.blueyvatar.claim', rkey: 'long', action: 'create', record: { platform: 'github', uri } }, db)
+    expect((await pool.query("SELECT platform, uri, record->>'uri' AS record_uri FROM claims WHERE rkey = $1", ['long'])).rows).toEqual([{ platform: 'github', uri: null, record_uri: uri }])
+  })
+
+  it('stores a link whose createdAt JS parses but Postgres rejects, such as Feb 30', async () => {
+    const db = new PgIndexWrites(pool)
+    await handleRecord({ did: DID, collection: 'app.bsky.actor.link', rkey: 'feb30', cid: 'bafyfeb', action: 'create', record: { url: 'https://c.test/', createdAt: '2026-02-30T00:00:00Z' } }, db)
+    expect((await pool.query('SELECT 1 FROM profile_links WHERE rkey = $1', ['feb30'])).rowCount).toBe(1)
+  })
 })

@@ -164,6 +164,23 @@ describe('indexer handlers', () => {
     await handleRecord({ did: 'did:plc:a', collection: 'com.blueyvatar.image', rkey: 'odd', action: 'create', record: { image, purpose: 'gallery', caption: 42, sort: '3', createdAt: '2026-11-03T00:00:00Z' } }, db)
     expect(db.upsertImage).toHaveBeenLastCalledWith(expect.objectContaining({ caption: null, sort: null }))
   })
+  it('normalizes a createdAt that JS parses but Postgres rejects, such as Feb 30', async () => {
+    const db = fakeDb()
+    await handleRecord({ did: 'did:plc:a', collection: 'app.bsky.actor.link', rkey: 'feb', cid: 'bafyfeb', action: 'create', record: { url: 'https://a.test/', createdAt: '2026-02-30T00:00:00Z' } }, db)
+    expect(db.upsertProfileLink).toHaveBeenLastCalledWith(expect.objectContaining({ createdAt: '2026-03-02T00:00:00.000Z' }))
+  })
+  it('does not index a link whose url is over the indexed size, and removes its earlier row', async () => {
+    const db = fakeDb()
+    const url = `https://a.test/${'a'.repeat(2000)}`
+    await handleRecord({ did: 'did:plc:a', collection: 'app.bsky.actor.link', rkey: 'long', cid: 'bafylong', action: 'update', record: { url, createdAt: '2026-11-03T00:00:00Z' } }, db)
+    expect(db.upsertProfileLink).not.toHaveBeenCalled()
+    expect(db.deleteProfileLink).toHaveBeenCalledWith('did:plc:a', 'long')
+  })
+  it('caps a link title at 300 characters', async () => {
+    const db = fakeDb()
+    await handleRecord({ did: 'did:plc:a', collection: 'app.bsky.actor.link', rkey: 'title', cid: 'bafytitle', action: 'create', record: { url: 'https://a.test/', title: 'x'.repeat(400), createdAt: '2026-11-03T00:00:00Z' } }, db)
+    expect(db.upsertProfileLink).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'x'.repeat(300) }))
+  })
   it('ignores collections the indexer does not read', async () => {
     const db = fakeDb()
     await handleRecord({ did: 'did:plc:a', collection: 'com.example.other', rkey: 'x', action: 'create', record: { createdAt: '2026-11-03T00:00:00Z' } }, db)

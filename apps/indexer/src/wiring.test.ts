@@ -90,7 +90,17 @@ describe('createTracker', () => {
     expect(d.health.markFailure).not.toHaveBeenCalled()
     expect(d.metrics.inc).toHaveBeenCalledWith('indexer_events_total', { type: 'record', result: 'dropped' })
     expect(d.log.warn).toHaveBeenCalledWith('event dropped: Postgres rejected its data', { type: 'record', eventId: 9, err: bad })
-    expect(d.errors.captureException).not.toHaveBeenCalled()
+    expect(d.errors.captureException).toHaveBeenCalledWith(bad, { tags: { task: 'tap_event_dropped', event_type: 'record' } })
+  })
+
+  it('acks and drops a row too large for an index (SQLSTATE 54000) instead of retrying it forever', async () => {
+    const d = trackerDeps()
+    const { track } = createTracker(d)
+    const tooLarge = pgError('54000')
+    await expect(track('record', 12, async () => { throw tooLarge })).resolves.toBeUndefined()
+    expect(d.health.markEvent).toHaveBeenCalledWith(12)
+    expect(d.metrics.inc).toHaveBeenCalledWith('indexer_events_total', { type: 'record', result: 'dropped' })
+    expect(d.errors.captureException).toHaveBeenCalledWith(tooLarge, { tags: { task: 'tap_event_dropped', event_type: 'record' } })
   })
 
   it('does not drop a Postgres error outside class 22, such as a constraint violation', async () => {
