@@ -29,7 +29,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const did = await requireDid('/account')
   const { error, qr, galleryError, galleryDone } = await searchParams
   const links = await getStore().links.list(did)
-  const emails = describeLinkedEmails(links, readPrimaryAddress(await getStore().links.noticeAddress(did).catch(() => undefined)))
+  const notice = await getStore().links.noticeAddress(did).catch((err) => {
+    reportError('notice address read failed', err)
+    return undefined
+  })
+  const emails = describeLinkedEmails(links, readPrimaryAddress(notice))
 
   // QR code for the user's own profile. The target can be a verified, visible platform.
   let handle: string | null
@@ -71,7 +75,12 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           emailLinked: links.length > 0,
           avatarCount,
           profile,
-          visibilitySaved: await getDashboardStore().rulesSaved(did).catch(() => false),
+          visibilitySaved: await getDashboardStore()
+            .rulesSaved(did)
+            .catch((err) => {
+              reportError('visibility rules read failed', err)
+              return false
+            }),
           viewedPublicProfile: prefs.viewed,
         })
   const primary = links.find((l) => l.primary)

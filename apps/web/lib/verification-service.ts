@@ -31,7 +31,7 @@ export async function attestVerified(did: string, claim: StoredClaim, method: st
       result: 'verified', method, createdAt: new Date(),
     })
   } catch (err) {
-    await writer.remove(ref.uri).catch(() => undefined)
+    await writer.remove(ref.uri).catch((e) => reportError('attestation remove failed', e))
     throw err
   }
   for (const uri of superseded) await writer.remove(uri).catch((e) => reportError('attestation remove failed', e))

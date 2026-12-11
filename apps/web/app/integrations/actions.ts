@@ -53,7 +53,9 @@ export async function savePushChoice(form: FormData): Promise<void> {
   } catch (err) {
     unstable_rethrow(err) // a redirect inside the try block must pass through
     reportError('integrations consent failed', err)
-    await store.clearConsent(did, app.id).catch(() => undefined)
+    await store.clearConsent(did, app.id).catch((err) => {
+      reportError('consent clear failed', err)
+    })
     return backs.integrations('error', err instanceof RepoError ? err.message : `Could not start the permission step for ${app.name}. Try again.`)
   }
 }

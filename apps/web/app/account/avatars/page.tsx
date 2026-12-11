@@ -38,6 +38,7 @@ export default async function AvatarsPage({ searchParams }: { searchParams: Prom
     const session = await repoSession(did)
     // Apps whose permission this session holds. The buttons below push to those, and nothing else changes here.
     for (const app of PUSH_APPS) if (await hasPushPermission(session, app)) pushApps.push({ app, state: await store.get(did, app.id) })
+    // Optional: without the Bluesky avatar, its option is not offered.
     ;[images, pds, bskyCid] = await Promise.all([listImages(session), pdsUrl(session), blueskyAvatarCid(session).catch(() => null)])
   } catch (err) {
     if (!(err instanceof RepoError)) reportError('avatars page load failed', err)
@@ -45,8 +46,15 @@ export default async function AvatarsPage({ searchParams }: { searchParams: Prom
   }
   // The permission screen for an app on the Integrations page returns here: send the user back to finish the last step there.
   if (pushApps.some(({ state }) => !state.enabled && consentOpen(state))) redirect('/integrations')
-  const links = await getStore().links.list(did).catch(() => [])
-  const emails = describeLinkedEmails(links, readPrimaryAddress(await getStore().links.noticeAddress(did).catch(() => undefined)))
+  const links = await getStore().links.list(did).catch((err) => {
+    reportError('linked emails read failed', err)
+    return []
+  })
+  const notice = await getStore().links.noticeAddress(did).catch((err) => {
+    reportError('notice address read failed', err)
+    return undefined
+  })
+  const emails = describeLinkedEmails(links, readPrimaryAddress(notice))
   const canAdd = !loadError && canAddImage(images.length, plan)
 
   return (
