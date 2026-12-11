@@ -22,6 +22,7 @@ export async function saveProfile(_prev: ProfileFormState, form: FormData): Prom
       for (const k of [...PROFILE_FIELDS, ...PROFILE_LIST_FIELDS, 'hiddenSections', 'contact']) delete kept[k as keyof ProfileRecord]
       await putProfile(session, { ...kept, ...fields }, existing?.cid)
       // Drop the cached public page so a hidden or restored section changes right away.
+      // No handle means no public page to refresh.
       const handle = await repoHandle(session).catch(() => null)
       if (handle) revalidatePath(`/p/${handle}`)
     },

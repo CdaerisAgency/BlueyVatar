@@ -7,7 +7,6 @@ import { VisibilityForm } from './VisibilityForm'
 
 export const metadata = { title: 'Visibility' }
 
-
 export default async function VisibilityPage() {
   const did = await requireDid('/account/visibility')
   const rules = await getDashboardStore().getRules(did)

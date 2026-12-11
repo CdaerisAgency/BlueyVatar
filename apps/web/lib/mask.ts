@@ -6,7 +6,7 @@ export function maskDomain(domain: string): string {
   return `${host.slice(0, 1)}***${tld}`
 }
 
-/** Masked form shown once, at link time: j***@e***.com. */
+/** Masked form for display, for example j***@e***.com. */
 export function maskEmail(email: string): string {
   const [local = '', domain = ''] = email.trim().split('@')
   return `${local.slice(0, 1)}***@${maskDomain(domain)}`
@@ -19,8 +19,8 @@ export function looksLikeEmail(value: string): boolean {
 }
 
 /**
- * The domain part of an email address, lowercased, or null when there is none. Only this part is stored on the link
- * row (issue #128); the full address is never kept in the clear.
+ * The domain part of an email address, lowercased, or null when there is none. It is stored on the link row next to
+ * the encrypted address (issue #128); the address itself is never stored in the clear.
  */
 export function emailDomain(email: string): string | null {
   const v = email.trim()

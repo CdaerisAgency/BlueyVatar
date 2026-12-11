@@ -23,6 +23,7 @@ export async function fetchReviewBlob(did: string, cid: string, doFetch: typeof 
     const bytes = await readCapped(res, MAX_BYTES)
     return { bytes, type }
   } catch {
+    // Documented above: any failure reads as no blob.
     return null
   }
 }

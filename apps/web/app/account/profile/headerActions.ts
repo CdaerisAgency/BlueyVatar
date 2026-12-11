@@ -19,6 +19,7 @@ const fail = failureTo('header image action failed', back, 'headerError')
 
 /** Drop the cached public page so the change shows right away. */
 async function refreshPage(did: string): Promise<void> {
+  // No handle means no public page to refresh.
   const handle = await repoHandle(await repoSession(did)).catch(() => null)
   if (handle) revalidatePath(`/p/${handle}`)
 }

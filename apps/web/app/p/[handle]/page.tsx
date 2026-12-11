@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import AvatarRing from '../../../components/AvatarRing'
 import { siteUrl } from '../../../lib/site'
 import { PageMain } from '../../../components/Page'
+import { reportError } from '../../../lib/obs'
 import { PLATFORM_LABELS } from '@blueyvatar/core/verification'
 import { headers } from 'next/headers'
 import { resolvePlan } from '../../../lib/plan'
@@ -33,7 +34,8 @@ const customHostname = cache(async (did: string): Promise<string | null> => {
   try {
     const row = await getDomainStore().get(did)
     return row?.status === 'active' ? row.hostname : null
-  } catch {
+  } catch (err) {
+    reportError('custom hostname read failed', err)
     return null
   }
 })

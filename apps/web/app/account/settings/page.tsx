@@ -10,7 +10,6 @@ import { signOutEverywhere, signOutSession } from './actions'
 
 export const metadata = { title: 'Sign-out options' }
 
-
 const when = (d: Date) => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ error?: string; done?: string }> }) {

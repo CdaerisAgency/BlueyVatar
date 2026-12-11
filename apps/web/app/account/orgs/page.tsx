@@ -6,7 +6,6 @@ import { listOrganizations } from '../../../lib/orgs/store'
 import { getPool } from '../../../lib/pool'
 import { CreateOrgForm } from './CreateOrgForm'
 
-
 export const metadata = { title: 'Organizations' }
 
 export default async function OrgsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {

@@ -15,6 +15,7 @@ const noStore = { 'Cache-Control': 'no-store' }
 
 /** Tells the button whether to show: reports need the GitHub token, and the dialog needs to know if someone is signed in. Never cached, and never says anything about the token. */
 export async function GET() {
+  // An unreadable session counts as signed out.
   const signedIn = (await currentDid().catch(() => null)) !== null
   return NextResponse.json({ available: feedbackConfig() !== null, signedIn }, { headers: noStore })
 }
@@ -25,6 +26,7 @@ export async function POST(req: Request) {
   if (origin !== siteUrl() || !(req.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) {
     return NextResponse.json({ ok: false, error: 'The report was not understood.' }, { status: 400, headers: noStore })
   }
+  // An unreadable session counts as signed out, so the body is not read.
   const did = await currentDid().catch(() => null)
   // The body is read only for a signed-in account, and never past the cap.
   const raw = did ? await readBodyCapped(req, MAX_REQUEST_BYTES) : ''

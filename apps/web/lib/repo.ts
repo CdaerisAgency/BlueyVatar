@@ -3,7 +3,7 @@ import type { OAuthSession } from '@atproto/oauth-client-node'
 import type { CropParams } from '@blueyvatar/core'
 import { oauthClient } from './auth'
 import { COPY } from './copy'
-import { log } from './obs'
+import { log, reportError } from './obs'
 import { OAuthLockUnavailableError } from './oauth-lock'
 import { bskyAvatarBlob, readCapped } from './import'
 import { IMAGE_COLLECTION, PROFILE_COLLECTION, canAddImage, labelValues, limitMessage, validateImageBytes, type ImageMime, type NewImageFields } from './records'
@@ -55,8 +55,12 @@ export type StoredImage = { uri: string; cid: string; rkey: string; value: Image
 export const imageName = (i: StoredImage | undefined): string => (i ? i.value.alt || `Image from ${i.value.createdAt.slice(0, 10)}` : 'Image missing')
 
 export class RepoError extends Error {}
-/** What a page shows when its repository cannot be read. */
-export const readFailureMessage = (err: unknown): string => (err instanceof RepoError ? err.message : 'Could not read your repository.')
+/** The message a page shows when reading the repository failed. A RepoError is expected; anything else is reported. */
+export function readFailureMessage(err: unknown): string {
+  if (err instanceof RepoError) return err.message
+  reportError('repository read failed', err)
+  return 'Could not read your repository.'
+}
 /** The stored link to the person's atproto account cannot be restored. They need to sign in again. */
 export class SessionExpiredError extends RepoError {}
 
@@ -130,6 +134,7 @@ export async function xrpc<T>(session: OAuthSession, method: 'GET' | 'POST', nsi
       throw err
     })
   if (!res.ok) {
+    // A non-JSON error body has no message: the status message below is used.
     const err = (await res.json().catch(() => ({}))) as { error?: string; message?: string }
     throw new RepoError(err.error ?? `Your Bluesky account's home server returned an error (${res.status})`)
   }
@@ -173,6 +178,7 @@ export async function getProfile(session: OAuthSession): Promise<{ cid: string; 
     `/xrpc/com.atproto.repo.getRecord?${new URLSearchParams({ repo: session.did, collection: PROFILE_COLLECTION, rkey: 'self' })}`,
   )
   if (res.ok) return (await res.json()) as { cid: string; value: ProfileRecord }
+  // A non-JSON error body has no code: the status message below is used.
   const err = (await res.json().catch(() => ({}))) as { error?: string }
   if (err.error === 'RecordNotFound') return null
   throw new RepoError(err.error ?? `Your Bluesky account's home server returned an error (${res.status})`)
