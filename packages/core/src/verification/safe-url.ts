@@ -14,6 +14,7 @@ function privateV4(ip: string): boolean {
     (a === 169 && b === 254) ||
     (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+    (a === 192 && b === 88 && c === 99) ||
     (a === 192 && b === 168) ||
     (a === 198 && (b === 18 || b === 19)) ||
     (a === 198 && b === 51 && c === 100) ||
@@ -58,6 +59,7 @@ export function isPrivateIp(ip: string): boolean {
   if ((g0 & 0xffc0) === 0xfe80) return true // link-local
   if ((g0 & 0xff00) === 0xff00) return true // multicast
   if (g0 === 0x2001 && g1 === 0x0db8) return true // documentation
+  if (g0 === 0x2001 && g1 === 0) return true // Teredo
   return false
 }
 
