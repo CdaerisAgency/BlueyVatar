@@ -103,7 +103,7 @@ jobs:
       - name: Unit test
         run: php integrations/wordpress/tests/test-url.php
 
-  # Warns (never fails) when a pull request touches apps/ without a changelog fragment.
+  # Fails a pull request that touches apps/ without a changelog fragment.
   changelog:
     if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -117,7 +117,8 @@ jobs:
         run: |
           changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
           if echo "$changed" | grep -q '^apps/' && ! echo "$changed" | grep -qE '^(CHANGELOG\.md|changelog\.d/.+\.md)$'; then
-            echo "::warning file=changelog.d::This pull request changes apps/ but adds no changelog fragment. If users or API developers will notice the change, add changelog.d/YYYY-MM-DD-short-slug.md (see changelog.d/README.md)."
+            echo "::error file=changelog.d::This pull request changes apps/ but adds no changelog fragment. Add changelog.d/YYYY-MM-DD-short-slug.md (see changelog.d/README.md)."
+            exit 1
           fi
 
   docker:
