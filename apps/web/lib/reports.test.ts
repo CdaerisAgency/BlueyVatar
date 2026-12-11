@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseReport, RATE_LIMIT, RATE_LIMIT_DID, RATE_WINDOW_MS, submitReport } from './reports'
 import { hashSubject } from './rate-limit'
+import { decryptJson } from './token-crypto'
 import { testDbUrl, useSchema } from './testing/pg-schema'
 
 describe('parseReport', () => {
@@ -46,7 +47,8 @@ describe.skipIf(!testDbUrl)('submitReport', () => {
     expect((await submitReport(pool, who(10), 'ip2', now)).ok).toBe(true)
     expect((await submitReport(pool, who(11), 'ip1', new Date(now.getTime() + RATE_WINDOW_MS + 1000))).ok).toBe(true)
     const { rows } = await pool.query('SELECT reporter_contact, status, reporter_did FROM reports WHERE ip_hash = $1 LIMIT 1', ['ip2'])
-    expect(rows[0]).toEqual({ reporter_contact: 'a@b.test', status: 'open', reporter_did: 'did:plc:r10' })
+    expect(rows[0]).toMatchObject({ status: 'open', reporter_did: 'did:plc:r10' })
+    expect(decryptJson<string>(rows[0].reporter_contact)).toBe('a@b.test')
   })
   it('limits one account across different IPs', async () => {
     const now = new Date()
