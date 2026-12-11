@@ -168,6 +168,9 @@ jobs:
           node integrations/generate-sdk-test-vectors.mjs > "$RUNNER_TEMP/sdk-test-vectors.json"
           diff -u integrations/sdk-test-vectors.json "$RUNNER_TEMP/sdk-test-vectors.json"
 
+      - name: Check default-image style lists match DEFAULT_STYLES
+        run: node --test integrations/style-parity.test.mjs
+
   nodebb:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
