@@ -240,7 +240,7 @@ describe.skipIf(!enabled)('indexer against a live Tap', () => {
     await tap.addRepos([did])
 
     const blob = (await xrpc<{ blob: Record<string, unknown> & { ref: { $link: string } } }>('com.atproto.repo.uploadBlob', undefined, { raw: PNG, type: 'image/png' })).blob
-    const imageRecord = { image: blob, isDefault: true, license: 'cc-by', createdAt: now }
+    const imageRecord = { image: blob, isDefault: true, createdAt: now }
     const imageCid1 = await putRecord(COLLECTIONS.image, imageRkey, imageRecord)
     const linkCid1 = await putRecord(COLLECTIONS.bskyLink, linkRkey, { url: 'https://example.com/tap-live', title: 'First', createdAt: now })
     const claimCid1 = await putRecord(COLLECTIONS.claim, claimRkey, { platform: 'github', uri: 'https://github.com/tap-live-test', createdAt: now })
@@ -259,8 +259,8 @@ describe.skipIf(!enabled)('indexer against a live Tap', () => {
       ])
       return i.length && p.length && c.length && l.length
     })
-    const [image] = await q('SELECT cid, mime_type, is_default, license FROM images WHERE did = $1 AND rkey = $2', [did, imageRkey])
-    expect(image).toEqual({ cid: blob.ref.$link, mime_type: 'image/png', is_default: true, license: 'cc-by' })
+    const [image] = await q('SELECT cid, mime_type, is_default FROM images WHERE did = $1 AND rkey = $2', [did, imageRkey])
+    expect(image).toEqual({ cid: blob.ref.$link, mime_type: 'image/png', is_default: true })
     const [claim] = await q('SELECT platform, uri FROM claims WHERE did = $1 AND rkey = $2', [did, claimRkey])
     expect(claim).toEqual({ platform: 'github', uri: 'https://github.com/tap-live-test' })
     expect((await q<{ record: { jobTitle: string } }>('SELECT record FROM profiles WHERE did = $1', [did]))[0]?.record.jobTitle).toBe('Tap live test')

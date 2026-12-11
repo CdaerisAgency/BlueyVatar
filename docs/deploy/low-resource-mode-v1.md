@@ -66,8 +66,8 @@ What still touches Neon (these are the only in-app jobs that do):
 
 | Job | Where | Interval | Notes |
 | --- | --- | --- | --- |
-| Rate window cleanup | delivery (`apps/delivery/src/rate-cleanup.ts`) | daily (was hourly) | Expired rows reset on next use, so cleanup only reclaims space. |
-| Log retention purge | delivery (`apps/delivery/src/log-retention.ts`) | 60 seconds after start, then daily | Runs on every wake of a scaled-to-zero machine. If delivery gets no traffic, it does not run, so rows older than the 90 day retention can stay until the next wake. |
+| Rate window cleanup | indexer (`apps/indexer/src/rate-cleanup.ts`) | daily, last run kept in `job_runs` | Expired rows reset on next use, so cleanup only reclaims space. |
+| Log retention purge | indexer (`apps/indexer/src/log-retention.ts`) | daily, last run kept in `job_runs` | The indexer is always on, so the purge no longer depends on delivery traffic, and a restart does not rerun it early. |
 | Billing retention purge | indexer (`apps/indexer/src/billing-retention.ts`) | at start, then daily | Already daily. |
 | Claim re-verification | indexer (`REVERIFY_INTERVAL_HOURS`) | 24 hours | Already daily. |
 | Index writes | indexer | per Tap event | The indexer writes when Tap delivers an event for a tracked account, so Neon wakes on that traffic. Cannot be deferred without losing the live stream. |
@@ -87,7 +87,7 @@ Staging uses the same configs, so it has the same sizes. Keep it stopped when un
 - More machines or regions: `fly scale count 2`, or add regions; keep Tap at one machine.
 - Bigger Tap volume: extend it (volumes cannot shrink).
 - Neon: raise the autoscaling maximum, disable scale to zero (Launch plan or higher), or raise the minimum CU.
-- Rate window cleanup: pass a shorter interval to `scheduleRateWindowCleanup` in `apps/delivery/src/server.ts`.
+- Rate window cleanup: shorten `intervalMs` in `apps/indexer/src/rate-cleanup.ts`.
 
 ### Cost
 

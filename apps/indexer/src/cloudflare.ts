@@ -1,5 +1,5 @@
 import { purgeCloudflareCache, imageFiles, imagePrefixes, cloudflareConfigFromEnv } from '@blueyvatar/core/cache-purge'
-import { log } from './obs.js'
+import { errors, log } from './obs.js'
 
 /**
  * Purges cached `/img` URLs from Cloudflare (spec sections 9 and 14.1). Sending and batching live in core.
@@ -20,6 +20,8 @@ import { log } from './obs.js'
  */
 interface PurgeLogger { info(msg: string, meta?: unknown): void; error(msg: string, meta?: unknown): void }
 type PurgeMode = 'files' | 'prefix'
+/** Result of a purge hook. 'skipped' means Cloudflare is not configured, so nothing was sent. */
+export type PurgeOutcome = 'purged' | 'skipped' | 'failed'
 
 interface CloudflarePurgerOptions {
   zoneId: string
@@ -38,11 +40,14 @@ interface CloudflarePurgerOptions {
 export class CloudflarePurger {
   constructor(private o: CloudflarePurgerOptions) {}
 
-  /** Purges every cached variant of the given CIDs. Failures are retried, then logged. Never throws. */
-  async purge(did: string, cids: string[]): Promise<void> {
+  /**
+   * Purges every cached variant of the given CIDs. Core retries each request and logs every failed one.
+   * Resolves false when Cloudflare did not confirm the whole purge, and reports that to Sentry.
+   */
+  async purge(did: string, cids: string[]): Promise<boolean> {
     const base = this.o.publicUrl.replace(/\/$/, '')
     const prefix = this.o.mode === 'prefix'
-    await purgeCloudflareCache({
+    const ok = await purgeCloudflareCache({
       zoneId: this.o.zoneId,
       apiToken: this.o.apiToken,
       kind: prefix ? 'prefixes' : 'files',
@@ -55,18 +60,36 @@ export class CloudflarePurger {
       log: this.o.log ?? log,
       context: { did },
     })
+    if (!ok) errors.captureException(new Error('cloudflare purge failed'), { tags: { task: 'cache_purge' }, extra: { did, cids } })
+    return ok
   }
 }
 
-/** Returns a purge hook, or a no-op logger when CF_ZONE_ID, CF_API_TOKEN, or PUBLIC_DELIVERY_URL is unset. */
-export function purgerFromEnv(env = process.env): (did: string, cids: string[]) => Promise<void> {
+/** Purge settings from the environment, or undefined when Cloudflare purging is not configured. */
+function purgeSettings(env: NodeJS.ProcessEnv) {
   const cfg = cloudflareConfigFromEnv(env)
   const mode: PurgeMode = env.CF_PURGE_MODE === 'prefix' ? 'prefix' : 'files'
   const signingSecret = env.IMG_SIGNING_SECRET
-  if (!cfg || (mode === 'files' && !signingSecret)) {
-    log.warn('CF_ZONE_ID, CF_API_TOKEN, PUBLIC_DELIVERY_URL, or IMG_SIGNING_SECRET (files mode) is not set; Cloudflare purges are logged only')
-    return async (did, cids) => log.info('purge (no-op)', { did, cids })
+  if (!cfg || (mode === 'files' && !signingSecret)) return undefined
+  return { cfg, mode, signingSecret }
+}
+
+/** True when `purgerFromEnv` sends requests. The CLI uses it to tell a skipped purge from a completed one. */
+export function purgeConfigured(env = process.env): boolean {
+  return purgeSettings(env) !== undefined
+}
+
+/**
+ * Returns a purge hook. When Cloudflare is not configured the hook resolves 'skipped' without a request,
+ * and the warning is logged here, once. A refused purge resolves 'failed'. CloudflarePurger logs each
+ * failed request and reports the purge to Sentry.
+ */
+export function purgerFromEnv(env = process.env): (did: string, cids: string[]) => Promise<PurgeOutcome> {
+  const s = purgeSettings(env)
+  if (!s) {
+    log.warn('CF_ZONE_ID, CF_API_TOKEN, PUBLIC_DELIVERY_URL, or IMG_SIGNING_SECRET (files mode) is not set; Cloudflare purges are skipped')
+    return async () => 'skipped'
   }
-  const purger = new CloudflarePurger({ zoneId: cfg.zoneId, apiToken: cfg.apiToken, publicUrl: cfg.origin, signingSecret, mode })
-  return (did, cids) => purger.purge(did, cids)
+  const purger = new CloudflarePurger({ zoneId: s.cfg.zoneId, apiToken: s.cfg.apiToken, publicUrl: s.cfg.origin, signingSecret: s.signingSecret, mode: s.mode })
+  return async (did, cids) => ((await purger.purge(did, cids)) ? 'purged' : 'failed')
 }

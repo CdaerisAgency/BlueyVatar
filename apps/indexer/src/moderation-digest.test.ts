@@ -29,7 +29,7 @@ describe.skipIf(!url)('moderation digest', () => {
   })
   beforeEach(async () => {
     send.mockClear()
-    await pool.query('DELETE FROM moderation_digest_runs; DELETE FROM case_signals; DELETE FROM review_cases; DELETE FROM reports; DELETE FROM upload_scan_events; DELETE FROM notice_emails')
+    await pool.query('DELETE FROM moderation_digest_recipients; DELETE FROM moderation_digest_runs; DELETE FROM case_signals; DELETE FROM review_cases; DELETE FROM reports; DELETE FROM upload_scan_events; DELETE FROM notice_emails')
   })
   const report = (did: string, reason: string, at: Date) =>
     pool.query("INSERT INTO reports (target_did, source, reason, ip_hash, reporter_contact, created_at) VALUES ($1, 'avatar', $2, 'h', 'reporter@secret.test', $3)", [did, reason, at])
@@ -85,6 +85,15 @@ describe.skipIf(!url)('moderation digest', () => {
     expect(await runModerationDigest(pool, sender, ENV, NOW)).toBe('sent')
   })
 
+  it('mails each recipient once when a later address fails, and retries only the unsent ones', async () => {
+    await report('did:plc:one', 'spam', ago(1))
+    const env = { ...ENV, MODERATION_DIGEST_TO: 'a@example.test, b@example.test' }
+    send.mockImplementationOnce(async () => {}).mockRejectedValueOnce(new Error('down'))
+    expect(await runModerationDigest(pool, sender, env, NOW)).toBe('failed')
+    expect(await runModerationDigest(pool, sender, env, NOW)).toBe('sent')
+    expect(send.mock.calls.map((c) => c[0].to)).toEqual(['a@example.test', 'b@example.test', 'b@example.test'])
+  })
+
   it('defaults to the first admin account that has an email on file', async () => {
     const key = Buffer.alloc(32, 7)
     process.env.TOKEN_ENCRYPTION_KEY = key.toString('base64')
@@ -104,5 +113,18 @@ describe.skipIf(!url)('moderation digest', () => {
     await report('did:plc:one', 'spam', ago(1))
     expect(await runModerationDigest(pool, sender, {}, NOW)).toBe('no_recipient')
     expect(send).not.toHaveBeenCalled()
+  })
+
+  it('mails an address once when it is listed twice in different case', async () => {
+    await report('did:plc:one', 'spam', ago(1))
+    expect(await runModerationDigest(pool, sender, { ...ENV, MODERATION_DIGEST_TO: 'Owner@example.test, owner@example.test' }, NOW)).toBe('sent')
+    expect(send.mock.calls.map((c) => c[0].to)).toEqual(['Owner@example.test'])
+  })
+
+  it('drops recipient rows older than 30 days when a run starts', async () => {
+    await report('did:plc:one', 'spam', ago(1))
+    await pool.query("INSERT INTO moderation_digest_recipients (run_day, recipient_key) VALUES ('2026-09-30', 'old'), ('2026-10-10', 'recent')")
+    expect(await runModerationDigest(pool, sender, ENV, NOW)).toBe('sent')
+    expect((await pool.query('SELECT run_day::text AS run_day FROM moderation_digest_recipients ORDER BY run_day')).rows).toEqual([{ run_day: '2026-10-10' }, { run_day: '2026-11-07' }])
   })
 })

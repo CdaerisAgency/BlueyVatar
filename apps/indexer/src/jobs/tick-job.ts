@@ -39,6 +39,7 @@ export function tickJob(cfg: TickConfig) {
     const base = publicUrl(env).replace(/\/$/, '')
     const { rows } = await pool.query<{ did: string }>(cfg.sql, [now, cfg.batch])
     out.due = rows.length
+    const refused: number[] = []
     for (const { did } of rows) {
       try {
         const res = await f(`${base}${cfg.path}`, {
@@ -50,12 +51,17 @@ export function tickJob(cfg: TickConfig) {
         if (res.ok) out.called++
         else {
           out.failed++
-          log.warn(cfg.refused, { status: res.status })
+          refused.push(res.status)
         }
       } catch (err) {
         out.failed++
         errors.captureException(err, { tags: { task: cfg.name } })
       }
+    }
+    if (refused.length) {
+      const status = refused[0]
+      log.warn(cfg.refused, { status, refused: refused.length, due: out.due })
+      errors.captureException(new Error(`${cfg.refused} (status ${status})`), { tags: { task: cfg.name } })
     }
     return out
   }

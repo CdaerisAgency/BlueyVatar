@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { handleRecord } from './handlers.js'
@@ -6,8 +6,9 @@ import { PgIndexWrites } from './pg-writes.js'
 
 // Runs against a real Postgres when TEST_DATABASE_URL is set; each run uses a throwaway schema.
 const url = process.env.TEST_DATABASE_URL
-const migration = readFileSync(new URL('../../../db/migrations/0001_init.sql', import.meta.url), 'utf8')
-const migrations = ['0002_web_auth', '0006_email_md5', '0010_email_ownership', '0013_notice_emails', '0014_gallery', '0012_reports', '0019_notification_prefs', '0021_admin', '0028_appeals', '0029_image_crop', '0031_review_portal'].map((n) => readFileSync(new URL(`../../../db/migrations/${n}.sql`, import.meta.url), 'utf8'))
+const migrationsDir = new URL('../../../db/migrations/', import.meta.url)
+// Every migration, in file-name order, so the schema matches production and new migrations are covered automatically.
+const migrations = readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort().map((f) => readFileSync(new URL(f, migrationsDir), 'utf8'))
 const schema = `t_indexer_${process.pid}_${Date.now()}`
 const DID = 'did:plc:alice'
 
@@ -20,9 +21,7 @@ describe.skipIf(!url)('postgres index writes', () => {
     await admin.query(`CREATE SCHEMA ${schema}`)
     await admin.end()
     pool = new pg.Pool({ connectionString: url, options: `-c search_path=${schema}` })
-    await pool.query(migration)
     for (const m of migrations) await pool.query(m)
-    await pool.query(readFileSync(new URL('../../../db/migrations/0009_profile_links.sql', import.meta.url), 'utf8'))
   })
 
   afterAll(async () => {
@@ -37,13 +36,12 @@ describe.skipIf(!url)('postgres index writes', () => {
       image: { $type: 'blob', ref: { $link: 'bafyimg' }, mimeType: 'image/png', size: 10 },
       labels: { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: 'nudity' }] },
       isDefault: true,
-      license: 'cc-by',
       createdAt: '2026-01-01T00:00:00Z',
     }
     await handleRecord({ did: DID, collection: 'com.blueyvatar.image', rkey: 'r1', action: 'create', record }, db)
     await handleRecord({ did: DID, collection: 'com.blueyvatar.image', rkey: 'r1', action: 'update', record: { ...record, isDefault: false } }, db)
-    const { rows } = await pool.query('SELECT cid, mime_type, rating, is_default, license FROM images WHERE did = $1', [DID])
-    expect(rows).toEqual([{ cid: 'bafyimg', mime_type: 'image/png', rating: 'pg', is_default: false, license: 'cc-by' }])
+    const { rows } = await pool.query('SELECT cid, mime_type, rating, is_default FROM images WHERE did = $1', [DID])
+    expect(rows).toEqual([{ cid: 'bafyimg', mime_type: 'image/png', rating: 'pg', is_default: false }])
     await handleRecord({ did: DID, collection: 'com.blueyvatar.image', rkey: 'r1', action: 'delete' }, db)
     expect((await pool.query('SELECT 1 FROM images')).rowCount).toBe(0)
     expect(purged).toEqual([[DID, 'bafyimg']])
@@ -134,5 +132,18 @@ describe.skipIf(!url)('postgres index writes', () => {
     expect((await pool.query('SELECT cid, url, title FROM profile_links')).rows).toEqual([{ cid: 'bafy2', url: 'https://b.test/', title: null }])
     await handleRecord({ ...evt, action: 'delete' }, db)
     expect((await pool.query('SELECT 1 FROM profile_links')).rowCount).toBe(0)
+  })
+
+  it('stores a claim with a 5,000-character uri in the record, and the indexed uri is null', async () => {
+    const db = new PgIndexWrites(pool)
+    const uri = `at://${DID}/${'a'.repeat(5000)}`
+    await handleRecord({ did: DID, collection: 'com.blueyvatar.claim', rkey: 'long', action: 'create', record: { platform: 'github', uri } }, db)
+    expect((await pool.query("SELECT platform, uri, record->>'uri' AS record_uri FROM claims WHERE rkey = $1", ['long'])).rows).toEqual([{ platform: 'github', uri: null, record_uri: uri }])
+  })
+
+  it('stores a link whose createdAt JS parses but Postgres rejects, such as Feb 30', async () => {
+    const db = new PgIndexWrites(pool)
+    await handleRecord({ did: DID, collection: 'app.bsky.actor.link', rkey: 'feb30', cid: 'bafyfeb', action: 'create', record: { url: 'https://c.test/', createdAt: '2026-02-30T00:00:00Z' } }, db)
+    expect((await pool.query('SELECT 1 FROM profile_links WHERE rkey = $1', ['feb30'])).rowCount).toBe(1)
   })
 })

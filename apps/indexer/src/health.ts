@@ -27,6 +27,7 @@ export class IndexerHealth {
   private lastHeartbeatAt: number | null = null
   private lastEventId: number | null = null
   private failingSince: number | null = null
+  private channelStopped = false
   private outbox: number | null = null
   private now: () => number
 
@@ -49,6 +50,11 @@ export class IndexerHealth {
     this.lastHeartbeatAt = this.now()
   }
 
+  /** Called when the Tap channel returns or fails. Nothing consumes events after that, so readiness stays red. */
+  markChannelStopped(): void {
+    this.channelStopped = true
+  }
+
   setOutboxBuffer(n: number | null): void {
     this.outbox = n
   }
@@ -58,7 +64,8 @@ export class IndexerHealth {
     const sinceEvent = t - (this.lastEventAt ?? this.startedAt)
     const sinceBeat = t - (this.lastHeartbeatAt ?? this.startedAt)
     let reason: string | undefined
-    if (Math.min(sinceEvent, sinceBeat) > this.opts.windowMs) reason = 'no Tap event or heartbeat within the window'
+    if (this.channelStopped) reason = 'the Tap channel has stopped'
+    else if (Math.min(sinceEvent, sinceBeat) > this.opts.windowMs) reason = 'no Tap event or heartbeat within the window'
     else if (this.failingSince !== null && t - this.failingSince > this.opts.windowMs) reason = 'event handling has been failing for longer than the window'
     return { ready: !reason, reason, lastEventAgeMs: sinceEvent, lastHeartbeatAgeMs: sinceBeat, lastEventId: this.lastEventId, outboxBuffer: this.outbox }
   }

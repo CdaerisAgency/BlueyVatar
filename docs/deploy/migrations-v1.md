@@ -5,7 +5,7 @@ The runner in `tools/migrate` applies `db/migrations/*.sql` in filename order, o
 - `fly/delivery.toml` sets `release_command = "node tools/migrate/dist/cli.js"`. Fly runs it in a temporary machine before the new version starts, and a failure aborts the deploy so the previous version keeps running. Deploy delivery first when a release adds a migration. The CI workflow does.
 - To run by hand: `DATABASE_URL_DIRECT=... pnpm db:migrate` from a checkout.
 - **Migration 0036 (license tier `plus`).** It replaces the `licenses_tier_check` constraint so `licenses.tier` allows `free`, `plus`, `pro`, `business`, and `enterprise`, then renames existing `pro` licenses to `plus`. It can run twice with no effect, and it changes no key or subscription. Order matters: the migration must run before web code writes `plus`. The deploy script deploys delivery first and delivery's release command runs migrations, so web only starts writing `plus` after the constraint allows it. `pro` stays allowed so web instances that are still on the old code during a rolling deploy can keep writing it. Until a later cleanup migration removes `pro` from the constraint, every SQL filter on a plan accepts both spellings (`tier IN ('plus', 'pro')` in `hasPlus` and `hasPlusSubscription`, which filter `subscriptions.tier`, and `normalizeTier` and `normalizePaidPlan` in code).
-- delivery deletes expired `rate_windows` rows hourly from a timer in the process.
+- The indexer deletes expired `rate_windows` rows once a day (`rate_window_cleanup`, see [scheduled jobs](scheduled-jobs-v1.md)).
 
 
 ### Stored primary email (migration 0013)

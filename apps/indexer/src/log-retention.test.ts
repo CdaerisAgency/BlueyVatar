@@ -36,37 +36,32 @@ describe.skipIf(!url)('log retention purge', () => {
 
   const report = (ip: string, ageDays: number) => pool.query(
     "INSERT INTO reports (target_did, source, reason, ip_hash, created_at) VALUES ('did:plc:x', 'profile', 'spam', $1, now() - ($2 * interval '1 day'))", [ip, ageDays])
-  const event = (id: string, ageDays: number) => pool.query(
-    "INSERT INTO stripe_events (event_id, type, processed_at) VALUES ($1, 't', now() - ($2 * interval '1 day'))", [id, ageDays])
 
-  it('clears IP hashes and event ids past the age limit, keeping the report rows', async () => {
-    await report('old', 91); await report('new', 1); await event('evt_old', 91); await event('evt_new', 1)
+  it('clears IP hashes past the age limit, keeping the report rows', async () => {
+    await report('old', 91); await report('new', 1)
     const res = await enforceLogRetention(pool, { days: 90, maxBytes: 1024 ** 3 })
-    expect(res).toMatchObject({ expiredEvents: 1, expiredIpHashes: 1, trimmedEvents: 0, trimmedIpHashes: 0 })
+    expect(res).toMatchObject({ expiredIpHashes: 1, trimmedIpHashes: 0 })
     expect((await pool.query('SELECT ip_hash FROM reports ORDER BY created_at')).rows).toEqual([{ ip_hash: null }, { ip_hash: 'new' }])
-    expect((await pool.query('SELECT event_id FROM stripe_events')).rows).toEqual([{ event_id: 'evt_new' }])
   })
 
-  it('trims the oldest rows first when the size cap is exceeded, even inside the age window', async () => {
-    await pool.query('DELETE FROM stripe_events; DELETE FROM reports')
-    await event('e1', 30); await event('e2', 20); await report('r-mid', 25); await report('r-new', 2)
+  it('trims IP hashes when the size cap is exceeded, even inside the age window', async () => {
+    await pool.query('DELETE FROM reports')
+    await report('r-mid', 25); await report('r-new', 2)
     const total = await logBytes(pool)
     const res = await enforceLogRetention(pool, { days: 90, maxBytes: Math.floor(total / 2) })
-    expect(res.trimmedEvents + res.trimmedIpHashes).toBeGreaterThan(0)
+    expect(res.trimmedIpHashes).toBeGreaterThan(0)
     expect(await logBytes(pool)).toBeLessThanOrEqual(Math.floor(total / 2))
-    const left = (await pool.query("SELECT event_id FROM stripe_events")).rows.map((r) => r.event_id)
-    expect(left).not.toContain('e1')
   })
 
   it('stops when nothing is left to trim', async () => {
-    await pool.query('DELETE FROM stripe_events; DELETE FROM reports')
-    await event('e3', 1)
+    await pool.query('DELETE FROM reports')
+    await report('r1', 1)
     await enforceLogRetention(pool, { days: 90, maxBytes: 0 })
-    expect((await pool.query('SELECT 1 FROM stripe_events')).rowCount).toBe(0)
+    expect(await logBytes(pool)).toBe(0)
   })
 
   it('purges profile view counters older than the window and trims the oldest days under the size cap', async () => {
-    await pool.query('DELETE FROM stripe_events; DELETE FROM reports; DELETE FROM profile_view_counters')
+    await pool.query('DELETE FROM reports; DELETE FROM profile_view_counters')
     const day = (ageDays: number, did: string) => pool.query(
       "INSERT INTO profile_view_counters (did, day, views) VALUES ($1, (now() AT TIME ZONE 'UTC')::date - $2::int, 1)", [did, ageDays])
     await day(91, 'did:plc:v'); await day(89, 'did:plc:v'); await day(1, 'did:plc:v')

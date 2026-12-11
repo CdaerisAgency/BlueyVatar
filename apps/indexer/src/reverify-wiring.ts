@@ -1,5 +1,5 @@
 import {
-  attestationWriterFromEnv, decryptJson, emailSender, mastodonClaimMatches, parseMastodonUri, profileLinkFor, safeFetch, verifyBluesky, verifyDnsTxt, verifyRelMe,
+  attestationWriterFromEnv, decryptJson, emailSender, mastodonClaimMatches, parseMastodonUri, profileLinkFor, safeFetch, SafeFetchError, verifyBluesky, verifyDnsTxt, verifyRelMe,
   type EmailSender, type Fetcher, type TxtResolver, type VerifyOutcome,
 } from '@blueyvatar/core/verification'
 import type pg from 'pg'
@@ -7,6 +7,7 @@ import { job, type JobFactory } from './jobs/schedule.js'
 import { pgReverifyStore, reverifyDue, type DueClaim, type OnRevoked, type Verifier } from './reverify.js'
 import { errors, log } from './obs.js'
 import { publicUrl as sitePublicUrl } from './public-url.js'
+import { posInt } from './env.js'
 
 const GITHUB_LOGIN = /^https:\/\/github\.com\/([A-Za-z\d-]{1,39})$/
 const OAUTH_METHODS = new Set(['instagram-oauth', 'threads-oauth', 'tiktok-oauth', 'youtube-oauth', 'twitch-oauth'])
@@ -54,7 +55,13 @@ export function makeVerifier(publicUrl: string, f: Fetcher = safeFetch, txt?: Tx
         return r.status === 404 || r.status === 410 ? { ok: false, reason: 'The account no longer exists at that address.' } : transient(`The platform answered with status ${r.status}.`)
       }
       return transient(`Unknown verification method "${c.method}".`)
-    } catch {
+    } catch (err) {
+      // A SafeFetchError is a third-party page that could not be reached or used: expected, and retried on the next pass.
+      // Anything else is a bug or a malformed claim, so it is logged and reported.
+      if (!(err instanceof SafeFetchError)) {
+        log.error('reverify check failed', { method: c.method, err })
+        errors.captureException(err, { tags: { task: 'reverify_check' } })
+      }
       return transient('The account could not be checked.')
     }
   }
@@ -100,20 +107,20 @@ function reverifyFromEnv(pool: Pick<pg.Pool, 'query'>, env: Record<string, strin
     verify: makeVerifier(publicUrl),
     remove: (uri: string) => writer.remove(uri),
     onRevoked: emailNotice(emailSender(env), pgRecipientLookup(pool), publicUrl),
-    afterMs: Number(env.REVERIFY_AFTER_DAYS ?? 30) * 86_400_000,
-    everyMs: Number(env.REVERIFY_INTERVAL_HOURS ?? 24) * 3_600_000,
+    afterMs: posInt(env.REVERIFY_AFTER_DAYS, 30) * 86_400_000,
+    everyMs: posInt(env.REVERIFY_INTERVAL_HOURS, 24) * 3_600_000,
   }
 }
 
 /**
- * Re-checks attested claims older than REVERIFY_AFTER_DAYS every REVERIFY_INTERVAL_HOURS. The first pass waits one
- * interval (startNow is off) so a restart does not trigger a pass.
+ * Re-checks attested claims older than REVERIFY_AFTER_DAYS every REVERIFY_INTERVAL_HOURS. The first pass runs at
+ * startup, then on each interval.
  */
-export const reverifyJob: JobFactory = (pool, env = process.env) => {
-  const rv = reverifyFromEnv(pool, env)
+export const reverifyJob: JobFactory = (pool) => {
+  const rv = reverifyFromEnv(pool, process.env)
   const store = pgReverifyStore(pool)
   return job({
-    name: 'reverify_pass', label: 'reverify pass', everyMs: rv.everyMs, startNow: false,
+    name: 'reverify_pass', label: 'reverify pass', everyMs: rv.everyMs,
     run: () => reverifyDue({ store, verify: rv.verify, remove: rv.remove, onRevoked: rv.onRevoked }, { afterMs: rv.afterMs, minGapMs: rv.everyMs * 0.8 }),
     summarize: (r) => r.checked > 0 && { ...r },
   })

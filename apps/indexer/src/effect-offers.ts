@@ -73,7 +73,7 @@ export async function runEffectOffers(pool: pg.Pool, sender: EmailSender, env: E
 }
 
 /** Checks every 5 minutes. Runs in the indexer because it is always on; the web app scales to zero. */
-export const effectOffersJob: JobFactory = (pool, env = process.env) => {
-  const sender = emailSender(env)
-  return job({ name: 'effect_offers', everyMs: 5 * 60_000, run: () => runEffectOffers(pool, sender, env), summarize: (r) => (r.sent || r.failed) && r })
+export const effectOffersJob: JobFactory = (pool) => {
+  const sender = emailSender(process.env)
+  return job({ name: 'effect_offers', everyMs: 5 * 60_000, run: () => runEffectOffers(pool, sender), summarize: (r) => (r.sent || r.failed) && r })
 }

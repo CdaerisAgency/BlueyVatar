@@ -1,7 +1,7 @@
 import type pg from 'pg'
 import { ENFORCED_LABELS, REMOVE_LABELS, HIDE_LABEL, RATING_LABELS, labelSubjectDid } from '@blueyvatar/core'
 import { isDid } from '@blueyvatar/core/did'
-import { log, metrics } from './obs.js'
+import { errors, log, metrics } from './obs.js'
 
 /**
  * atproto label consumption (issue #207). Spec: https://atproto.com/specs/label
@@ -106,21 +106,28 @@ interface RunOptions {
   maxBackoffMs?: number
 }
 
+/** Consecutive failed connections before the failure is reported to Sentry. */
+const REPEATED_STREAM_FAILURES = 5
+
 /** Consumes one labeler forever: resume from the stored cursor, apply each frame, reconnect with backoff. */
 export async function runLabeler(src: string, source: LabelSource, store: LabelStore, opts: RunOptions = {}): Promise<void> {
   const sleep = opts.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)))
   let backoff = 1000
+  let failures = 0
   while (!opts.stopped?.()) {
     try {
       for await (const frame of source(await store.getCursor(src))) {
         const r = await store.applyFrame(src, frame)
-        metrics.inc('indexer_labels_total', { src_hash: 'all' }, r.stored)
+        metrics.inc('indexer_labels_total', {}, r.stored)
         if (r.queued) metrics.inc('indexer_label_reviews_total', {}, r.queued)
         backoff = 1000
+        failures = 0
         if (opts.stopped?.()) return
       }
     } catch (err) {
-      log.warn('label stream failed; reconnecting', { src, err })
+      failures++
+      log.warn('label stream failed; reconnecting', { src, err, failures })
+      if (failures === REPEATED_STREAM_FAILURES) errors.captureException(new Error(`label stream failed ${failures} times in a row`), { tags: { task: 'label_stream' }, extra: { src } })
     }
     if (opts.stopped?.()) return
     await sleep(backoff)

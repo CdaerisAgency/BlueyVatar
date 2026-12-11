@@ -9,7 +9,7 @@ Issue #219. Page: `/account/avatars/schedule` ("Avatar calendar" under Profile i
 - **One look per profile.** The calendar changes which image is the default. It does not store a look of its own.
 
 ## The switch
-`apps/indexer/src/schedule-switch.ts` runs every minute, finds rows whose `next_change_at` has passed, and POSTs `{ did }` to `/account/avatars/schedule/tick` with `Authorization: Bearer $EFFECTS_TICK_SECRET` (the same secret as the out-of-office job; no new secret). The web app does the step because only it holds the OAuth keys that write to a repository. The step claims the row with a short lease, re-checks that it is due, and:
+The calendar job in `apps/indexer/src/switches.ts` runs every minute, finds rows whose `next_change_at` has passed, and POSTs `{ did }` to `/account/avatars/schedule/tick` with `Authorization: Bearer $EFFECTS_TICK_SECRET` (the same secret as the out-of-office job; no new secret). The web app does the step because only it holds the OAuth keys that write to a repository. The step claims the row with a short lease, re-checks that it is due, and:
 - **An entry applies:** the scheduled image becomes the default (`setDefaultImage`, then the same push as any default change). The default from before the calendar took over is remembered once.
 - **No entry applies** (or Plus has lapsed): the remembered default comes back. If the user chose another default meanwhile, that choice stands.
 - **Out-of-office is on:** the calendar waits and looks again two minutes after it ends.

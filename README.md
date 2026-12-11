@@ -86,7 +86,7 @@ Secrets (database credentials, the Tap admin password, the OAuth client signing 
 - [x] Claims: GitHub and Mastodon OAuth, rel="me" for websites, Instagram and X, attestations (Postgres, plus the service repo when `SERVICE_REPO_DID` and `SERVICE_APP_PASSWORD` are set). Follow-up: scheduled re-verification, TikTok and Threads.
 - [x] Indexer: deploy Tap on Fly.io with the service profile as the signal collection and the seven collections as filters; implement the `onPurge` hook for cache warming (done: see docs/deploy.md, CDN cache warming).
 - [ ] Delivery: count the `transform` meter when a new variant is generated (planned). Usage alerts at 80 and 100 percent of included volume are done (`apps/delivery/src/alerts.ts`).
-- [x] Database: migration runner (`tools/migrate`) and hourly cleanup of expired `rate_windows` rows.
+- [x] Database: migration runner (`tools/migrate`) and daily cleanup of expired `rate_windows` rows (indexer job).
 - [x] Adapters: Tangled profile avatar field confirmed against live repos; `org.tangled.actor.profile` enabled, with `sh.tangled.actor.profile` as a fallback (`docs/research/tangled-collection-v2.md`).
 - [ ] Lexicons: name cleared, validator, permission set, publish script, and the `OAUTH_USE_PERMISSION_SET` flag are in place. Remaining at deploy: run the publish and create the `_lexicon.blueyvatar.com` TXT record (docs/deploy.md).
 - [x] Billing: Stripe Checkout, Customer Portal, and a signed webhook (spec section 12.1). Follow-up: a Plus price, the overage rate, and the Stripe dashboard setup in docs/deploy.md.
