@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_ADAPTERS, pickCandidate } from '@blueyvatar/core'
+import { PDS_JSON_MAX_BYTES } from '@blueyvatar/core/untrusted-fetch'
 import { AVATAR_TOO_LARGE_LOG, AtprotoResolver, NO_RECORD_TTL_MS, type Identity } from './resolver.js'
 import { MemoryIndexStore } from './store.js'
 
@@ -279,5 +280,131 @@ describe('gallery images', () => {
     const broken = resolverFor('error')
     broken.index.images.set(ident.did, [gallery])
     expect(await broken.resolver.galleryItems(ident)).toEqual([])
+  })
+})
+
+/** Fake PDS that records every URL it is asked for and answers with `respond`. */
+function pdsSpy(respond: (url: URL) => Response) {
+  const urls: string[] = []
+  const fetch = (async (url: URL) => {
+    urls.push(String(url))
+    return respond(url)
+  }) as unknown as typeof globalThis.fetch
+  const resolver = new AtprotoResolver({ index: new MemoryIndexStore(), adapters: DEFAULT_ADAPTERS, fetch, maxRetries: 0 })
+  return { resolver, urls }
+}
+
+/** A body that never ends, 64 KiB per read. Reading it whole never finishes. */
+const endless = () => new Response(new ReadableStream<Uint8Array>({ pull(c) { c.enqueue(new Uint8Array(64 * 1024).fill(0x20)) } }))
+const redirect = () => new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/latest/meta-data/' } })
+
+describe('PDS endpoint safety (F-100)', () => {
+  const unsafe = ['http://169.254.169.254', 'http://localhost:3001', 'https://127.0.0.1', 'https://[::1]', 'https://10.0.0.5',
+    'http://delivery.internal', 'https://my-app.internal', 'https://pds.test:8443', 'https://user:pw@pds.test']
+
+  it.each(unsafe)('getRecord refuses %s without a request', async (pds) => {
+    const { resolver, urls } = pdsSpy(() => Response.json({ value: { avatar } }))
+    await expect(resolver.getRecord({ ...ident, pds }, 'app.bsky.actor.profile', 'self')).rejects.toThrow()
+    expect(urls).toEqual([])
+  })
+
+  it.each(unsafe)('repoApps refuses %s without a request', async (pds) => {
+    const { resolver, urls } = pdsSpy(() => Response.json({ collections: ['app.bsky.feed.post'] }))
+    expect(await resolver.repoApps({ ...ident, pds })).toEqual([])
+    expect(urls).toEqual([])
+  })
+
+  it('reads records from a scheme-less public endpoint over https', async () => {
+    const { resolver, urls } = pdsSpy(() => Response.json({ value: { avatar } }))
+    expect(await resolver.getRecord({ ...ident, pds: 'pds.test' }, 'app.bsky.actor.profile', 'self')).toEqual({ avatar })
+    expect(urls[0]).toMatch(/^https:\/\/pds\.test\/xrpc\/com\.atproto\.repo\.getRecord\?/)
+  })
+
+  it('treats a redirect from getRecord as an error and never follows it', async () => {
+    const { resolver, urls } = pdsSpy(redirect)
+    await expect(resolver.getRecord(ident, 'app.bsky.actor.profile', 'self')).rejects.toThrow()
+    expect(urls).toHaveLength(1)
+  })
+
+  it('treats a redirect from describeRepo as no apps and never follows it', async () => {
+    const { resolver, urls } = pdsSpy(redirect)
+    expect(await resolver.repoApps(ident)).toEqual([])
+    expect(urls).toHaveLength(1)
+  })
+})
+
+describe('PDS response size caps (F-101)', () => {
+  it('stops reading a record body that never ends', async () => {
+    const { resolver } = pdsSpy(endless)
+    await expect(resolver.getRecord(ident, 'app.bsky.actor.profile', 'self')).rejects.toThrow()
+  })
+
+  it('refuses a record whose declared length is over the cap', async () => {
+    const { resolver } = pdsSpy(() => new Response('{"value":{}}', { headers: { 'content-length': String(PDS_JSON_MAX_BYTES + 1) } }))
+    await expect(resolver.getRecord(ident, 'app.bsky.actor.profile', 'self')).rejects.toThrow()
+  })
+
+  it('hides the account when the profile record is oversized', async () => {
+    const { resolver } = pdsSpy(endless)
+    expect(await resolver.candidates(ident)).toEqual([])
+  })
+
+  it('stops reading a describeRepo body that never ends', async () => {
+    const { resolver } = pdsSpy(endless)
+    expect(await resolver.repoApps(ident)).toEqual([])
+  })
+})
+
+describe('handle check when resolving by DID (F-102)', () => {
+  const DID = 'did:plc:attacker1234567890abcdef'
+  function withIdentity(claimed: string, handles: Record<string, string | Error>) {
+    const lookups: string[] = []
+    const identity = {
+      did: { resolveAtprotoData: async (did: string) => ({ did, handle: claimed, pds: 'https://pds.test' }) },
+      handle: {
+        resolve: async (h: string) => {
+          lookups.push(h)
+          const r = handles[h]
+          if (r instanceof Error) throw r
+          return r
+        },
+      },
+    }
+    const resolver = new AtprotoResolver({ index: new MemoryIndexStore(), adapters: DEFAULT_ADAPTERS, identity, fetch: (async () => new Response(null, { status: 404 })) as unknown as typeof globalThis.fetch })
+    return { resolver, lookups }
+  }
+
+  it('drops a claimed handle that resolves to another DID', async () => {
+    const { resolver } = withIdentity('alice.bsky.social', { 'alice.bsky.social': 'did:plc:victim' })
+    expect(await resolver.resolveIdentity({ kind: 'did', value: DID })).toEqual({ did: DID, handle: null, pds: 'https://pds.test' })
+  })
+
+  it('drops a claimed handle that does not resolve', async () => {
+    const { resolver } = withIdentity('nobody.example.com', {})
+    expect((await resolver.resolveIdentity({ kind: 'did', value: DID }))?.handle).toBeNull()
+  })
+
+  it('drops the handle when handle resolution fails', async () => {
+    const { resolver } = withIdentity('alice.example.com', { 'alice.example.com': new Error('dns down') })
+    expect((await resolver.resolveIdentity({ kind: 'did', value: DID }))?.handle).toBeNull()
+  })
+
+  it('keeps a handle that resolves back to the same DID', async () => {
+    const { resolver } = withIdentity('alice.example.com', { 'alice.example.com': DID })
+    expect((await resolver.resolveIdentity({ kind: 'did', value: DID }))?.handle).toBe('alice.example.com')
+  })
+
+  it.each(['alice.example.com/../../admin', 'a b.example.com', 'alice.example.com?x=1', 'nodot', '-bad.example.com', ''])(
+    'drops the malformed handle %j without resolving it', async (claimed) => {
+      const { resolver, lookups } = withIdentity(claimed, { [claimed]: DID })
+      expect((await resolver.resolveIdentity({ kind: 'did', value: DID }))?.handle).toBeNull()
+      expect(lookups).toEqual([])
+    })
+
+  it('still checks the DID document against a requested handle', async () => {
+    const ok = withIdentity('alice.example.com', { 'alice.example.com': DID })
+    expect((await ok.resolver.resolveIdentity({ kind: 'handle', value: 'alice.example.com' }))?.handle).toBe('alice.example.com')
+    const other = withIdentity('mallory.example.com', { 'alice.example.com': DID })
+    expect((await other.resolver.resolveIdentity({ kind: 'handle', value: 'alice.example.com' }))?.handle).toBeNull()
   })
 })

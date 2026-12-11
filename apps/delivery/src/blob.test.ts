@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { CID } from 'multiformats/cid'
 import * as raw from 'multiformats/codecs/raw'
 import { create as mhCreate } from 'multiformats/hashes/digest'
+import { PDS_BLOB_MAX_BYTES } from '@blueyvatar/core/untrusted-fetch'
 import { BlobError, ByteLru, NegativeCache, normalizePdsEndpoint, parseMb } from './blob.js'
 import { AtprotoResolver, type Identity } from './resolver.js'
 import { MemoryIndexStore } from './store.js'
@@ -150,5 +151,42 @@ describe('caches', () => {
     expect(parseMb('-1', 32)).toBe(32)
     expect(parseMb('8', 32)).toBe(8)
     expect(parseMb('0', 32)).toBe(0)
+  })
+})
+
+describe('getBlob safety (F-100, F-101)', () => {
+  const endless = () => new Response(new ReadableStream<Uint8Array>({ pull(c) { c.enqueue(new Uint8Array(64 * 1024)) } }))
+
+  it('treats a redirect as an upstream error, without retry or following it', async () => {
+    const { resolver, urls, logs } = setup([new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/' } })])
+    await expect(resolver.getBlob(ident('https://pds.test'), cid)).rejects.toMatchObject({ kind: 'upstream', status: 302 })
+    expect(urls).toHaveLength(1)
+    expect(logs.at(-1)!.outcome).toBe('client_error')
+  })
+
+  it('stops reading a blob body that never ends', async () => {
+    const { resolver, urls, logs } = setup([endless()])
+    await expect(resolver.getBlob(ident('https://pds.test'), cid)).rejects.toMatchObject({ kind: 'upstream' })
+    expect(urls).toHaveLength(1)
+    expect(logs.at(-1)!.outcome).toBe('too_large')
+  })
+
+  it('refuses a blob one byte over the cap and does not cache it', async () => {
+    const { resolver, urls } = setup([new Response(new Uint8Array(PDS_BLOB_MAX_BYTES + 1))])
+    await expect(resolver.getBlob(ident('https://pds.test'), cid)).rejects.toMatchObject({ kind: 'upstream' })
+    await expect(resolver.getBlob(ident('https://pds.test'), cid)).rejects.toMatchObject({ kind: 'upstream' })
+    expect(urls).toHaveLength(2)
+  })
+
+  it('refuses a declared length over the cap', async () => {
+    const { resolver } = setup([new Response(bytes, { headers: { 'content-length': String(PDS_BLOB_MAX_BYTES + 1) } })])
+    await expect(resolver.getBlob(ident('https://pds.test'), cid)).rejects.toMatchObject({ kind: 'upstream' })
+  })
+
+  it('accepts a blob of exactly the cap', async () => {
+    const big = new Uint8Array(PDS_BLOB_MAX_BYTES).fill(7)
+    const bigCid = CID.createV1(raw.code, mhCreate(0x12, createHash('sha256').update(big).digest())).toString()
+    const { resolver } = setup([new Response(big)])
+    expect((await resolver.getBlob(ident('https://pds.test'), bigCid)).byteLength).toBe(PDS_BLOB_MAX_BYTES)
   })
 })
