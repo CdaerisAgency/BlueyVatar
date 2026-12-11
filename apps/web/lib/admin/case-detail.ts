@@ -1,6 +1,7 @@
 import type pg from 'pg'
 import type { SignalKind } from '@blueyvatar/core/moderation'
-import { getCase, type CaseRow, type Q } from './review-queue'
+import { getCase, type CaseRow } from './review-queue'
+import type { Q } from './moderation'
 
 export type SignalRow = { id: number; kind: SignalKind; category: string; source: string | null; report_id: number | null; created_at: Date }
 export type ReportNote = { id: number; reason: string; source: string; details: string | null; reporter_did: string | null; created_at: Date }

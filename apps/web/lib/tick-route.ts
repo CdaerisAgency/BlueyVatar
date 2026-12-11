@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto'
+import { safeEqual } from './constant-time'
 import { NextResponse } from 'next/server'
 import { isDid } from '@blueyvatar/core/did'
 import { reportError } from './obs'
@@ -6,8 +6,7 @@ import { reportError } from './obs'
 function authorized(header: string | null): boolean {
   const secret = process.env.EFFECTS_TICK_SECRET
   if (!secret || !header?.startsWith('Bearer ')) return false
-  const a = Buffer.from(header.slice(7)), b = Buffer.from(secret)
-  return a.length === b.length && timingSafeEqual(a, b)
+  return safeEqual(Buffer.from(header.slice(7)), Buffer.from(secret))
 }
 
 /**

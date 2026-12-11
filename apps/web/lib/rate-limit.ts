@@ -1,4 +1,5 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash } from 'node:crypto'
+import { safeEqual } from './constant-time'
 import type pg from 'pg'
 import { saltSecret } from '@blueyvatar/core/hash'
 
@@ -123,11 +124,7 @@ export function hashSubject(value: string, secret: string): string {
 
 export const ORIGIN_AUTH_HEADER = 'x-origin-auth'
 
-const equalSecrets = (a: string, b: string): boolean => {
-  const x = Buffer.from(a)
-  const y = Buffer.from(b)
-  return x.length === y.length && timingSafeEqual(x, y)
-}
+const equalSecrets = (a: string, b: string): boolean => safeEqual(Buffer.from(a), Buffer.from(b))
 
 /**
  * The client IP. `CF-Connecting-IP` is believed only on requests that carry the origin-auth header with the

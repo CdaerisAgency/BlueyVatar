@@ -1,14 +1,6 @@
 import type { LinkRow } from './store'
 import { decryptJson } from './token-crypto'
 
-/** The domain of an address masked the way `maskEmail` masks it: blueyvatar.com becomes b***.com. */
-export function maskDomain(domain: string): string {
-  const dot = domain.indexOf('.')
-  const host = dot === -1 ? domain : domain.slice(0, dot)
-  const tld = dot === -1 ? '' : domain.slice(dot)
-  return `${host.slice(0, 1)}***${tld}`
-}
-
 export type LinkedEmailView = {
   /** The full address (for the signed-in owner) or a masked form such as `***@cdaeris.com`. */
   text: string

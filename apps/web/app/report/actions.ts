@@ -3,9 +3,9 @@
 import { headers } from 'next/headers'
 import { currentDid } from '../../lib/auth'
 import { getPool } from '../../lib/store'
-import { clientIp } from '../../lib/rate-limit'
+import { clientIp, hashSubject } from '../../lib/rate-limit'
 import { saltSecret } from '@blueyvatar/core/hash'
-import { hashIp, submitReport } from '../../lib/reports'
+import { submitReport } from '../../lib/reports'
 import { runReport, type ReportState } from '../../lib/report-form'
 import { reportError } from '../../lib/obs'
 
@@ -17,7 +17,7 @@ export async function submitReportAction(_prev: ReportState, form: FormData): Pr
     reporterDid: await currentDid(),
     available: pool !== null,
     submit: async (input) => {
-      const res = await submitReport(pool!, input, hashIp(ip, saltSecret()))
+      const res = await submitReport(pool!, input, hashSubject(ip, saltSecret()))
       return res.ok ? 'sent' : 'limited'
     },
     report: (err) => reportError('report submit failed', err),

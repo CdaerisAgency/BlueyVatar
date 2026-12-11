@@ -2,14 +2,14 @@ import { currentDid } from './auth'
 import { repoHandle } from './claims-repo'
 import { getPool } from './pool'
 import { repoSession } from './repo'
-import { makeTtlCache } from './viewer-core'
+import { TtlCache } from './host-cache'
 
 export type Viewer = { did: string; handle: string | null }
 
 const HANDLE_TTL_MS = 5 * 60_000
 const FAIL_TTL_MS = 30_000
-const cache = makeTtlCache<string | null>(HANDLE_TTL_MS)
-const failed = makeTtlCache<true>(FAIL_TTL_MS)
+const cache = new TtlCache<string | null>(HANDLE_TTL_MS, 500)
+const failed = new TtlCache<true>(FAIL_TTL_MS, 500)
 
 /** The handle the indexer stored for a DID, or null when there is none, it is `handle.invalid`, or there is no database. */
 export async function indexedHandle(did: string): Promise<string | null> {
@@ -23,7 +23,7 @@ export async function indexedHandle(did: string): Promise<string | null> {
 /** The handle for a DID, read from the account's own repo. Falls back to the indexed handle in `repos`. Null when neither can be resolved right now. */
 export async function resolveHandle(did: string): Promise<string | null> {
   const hit = cache.get(did)
-  if (hit !== undefined) return hit
+  if (hit) return hit.value
   if (failed.get(did)) return null
   let handle: string | null = null
   try {

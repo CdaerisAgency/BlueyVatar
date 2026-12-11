@@ -12,26 +12,6 @@ export function avatarInitial(v: { did: string; handle: string | null }): string
   return m ? m[0].toUpperCase() : '?'
 }
 
-/** A small in-memory cache so a handle lookup does not run on every page view. */
-export function makeTtlCache<V>(ttlMs: number, max = 500, now: () => number = Date.now) {
-  const m = new Map<string, { v: V; exp: number }>()
-  return {
-    get(k: string): V | undefined {
-      const e = m.get(k)
-      if (!e) return undefined
-      if (e.exp <= now()) {
-        m.delete(k)
-        return undefined
-      }
-      return e.v
-    },
-    set(k: string, v: V): void {
-      if (m.size >= max) m.delete(m.keys().next().value as string)
-      m.set(k, { v, exp: now() + ttlMs })
-    },
-  }
-}
-
 /** The header avatar for a person: the delivery service's image for their DID, at menu size. `d=404` makes it answer 404 when they have no avatar, so the menu keeps the letter. Null without a delivery base. */
 export function avatarSrcFor(did: string, deliveryBase: string | null | undefined): string | null {
   return deliveryBase ? `${trimSlash(deliveryBase)}/u/${encodeURIComponent(did)}?s=88&d=404` : null

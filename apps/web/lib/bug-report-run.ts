@@ -1,6 +1,7 @@
 import { cleanScreenshot, decodeScreenshot } from './bug-report-screenshot'
 import { limitedMessage } from './rate-limit'
 import { isHoneypotFilled, issueBody, issueTitle, ISSUE_LABELS, MAX_REQUEST_BYTES, parseBugReport, SCREENSHOT_MAX_INPUT_BYTES, UNAVAILABLE_MESSAGE, type FeedbackConfig } from './bug-report'
+import { trimSlash } from './trim-slash'
 
 /** Server side of the bug report button. Every outside effect is passed in so tests can mock GitHub and the limiter. */
 export type RunDeps = {
@@ -52,7 +53,7 @@ export async function runBugReport(rawText: string, deps: RunDeps): Promise<RunR
       return fail(502, 'The report could not be filed. Try again later.')
     }
   }
-  const screenshotUrl = shotId && deps.screenshots ? `${deps.screenshots.baseUrl.replace(/\/$/, '')}/admin/bug-reports/${shotId}/screenshot` : null
+  const screenshotUrl = shotId && deps.screenshots ? `${trimSlash(deps.screenshots.baseUrl)}/admin/bug-reports/${shotId}/screenshot` : null
   const drop = async () => {
     if (shotId) await deps.screenshots?.discard(shotId).catch(() => {})
   }

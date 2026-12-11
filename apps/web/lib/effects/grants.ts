@@ -1,5 +1,6 @@
 import type pg from 'pg'
-import { DID_RE, inTx, recordAction } from '../admin/moderation'
+import { DID_RE, recordAction } from '../admin/moderation'
+import { inTx } from '../tx'
 import type { Plan } from '../records'
 import { EFFECT_ACCESS, type Check, type EffectId } from './catalog'
 

@@ -1,7 +1,7 @@
 import { MAX_BLUR_PX, WELLNESS_DEFAULTS } from '@blueyvatar/core/moderation'
 import type pg from 'pg'
-import { recordAction } from './moderation'
-import { getCase, type Q } from './review-queue'
+import { recordAction, type Q } from './moderation'
+import { getCase } from './review-queue'
 
 export type Wellness = { blurPx: number; grayscale: boolean }
 export async function getWellness(q: Q, did: string): Promise<Wellness> {

@@ -1,6 +1,5 @@
 import type pg from 'pg'
-import { maskEmail } from './mask'
-import { maskDomain } from './linked-emails'
+import { maskDomain, maskEmail } from './mask'
 import { decryptJson } from './token-crypto'
 import { releaseAllPg } from './store'
 import { DELETE_STEPS, EXPORT_SOURCES, type SourceKey } from './account-data/sources'

@@ -1,4 +1,5 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac } from 'node:crypto'
+import { safeEqual } from './constant-time'
 
 /** Signed session cookie that holds the DID only. Format: did.expiresAtMs.hmac */
 export const COOKIE_NAME = 'bv_session'
@@ -29,7 +30,7 @@ export function parseSession(value: string | undefined, secret: string, now: num
   const body = value.slice(0, i)
   const given = Buffer.from(value.slice(i + 1))
   const want = Buffer.from(mac(secret, body))
-  if (given.length !== want.length || !timingSafeEqual(given, want)) return null
+  if (!safeEqual(given, want)) return null
   const j = body.lastIndexOf('.')
   if (j < 0) return null
   let did = body.slice(0, j)

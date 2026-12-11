@@ -10,11 +10,12 @@ import { PUBLIC_URL } from '../../../lib/oauth'
 import { canManageBilling } from '../../../lib/orgs/roles'
 import { memberRole, orgLicense } from '../../../lib/orgs/store'
 import { getPool } from '../../../lib/store'
+import { trimSlash } from '../../../lib/trim-slash'
 
 async function ctx() {
   const did = await currentDid()
   if (!did) return redirect('/login')
-  return { did, c: { store: getBillingStore(), client: stripeClient(), baseUrl: PUBLIC_URL.replace(/\/$/, '') } }
+  return { did, c: { store: getBillingStore(), client: stripeClient(), baseUrl: trimSlash(PUBLIC_URL) } }
 }
 
 const backTo = (org: string | null) => (org ? `/account/billing?org=${encodeURIComponent(org)}&` : '/account/billing?')

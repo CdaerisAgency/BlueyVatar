@@ -7,7 +7,7 @@ export type AdminAction =
 export { DID_RE } from '@blueyvatar/core/did'
 export const MAX_REASON = 500
 
-type Q = Pick<pg.Pool, 'query'>
+export type Q = Pick<pg.Pool, 'query'>
 
 /** Extra audit fields from the review portal (migration 0031): the case, the policy cited, values behind the action, and a notice record. */
 export type AuditMeta = { caseId?: number | null; policy?: string | null; detail?: Record<string, unknown> | null; noticeTemplate?: string | null; noticeResult?: string | null }
@@ -30,21 +30,6 @@ export type Result<T = object> = ({ ok: true; purged: boolean } & T) | { ok: fal
 export function cleanReason(raw: unknown): string | null {
   const s = String(raw ?? '').trim()
   return s && s.length <= MAX_REASON ? s : null
-}
-
-export async function inTx<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
-  const c = await pool.connect()
-  try {
-    await c.query('BEGIN')
-    const out = await fn(c)
-    await c.query('COMMIT')
-    return out
-  } catch (err) {
-    await c.query('ROLLBACK').catch(() => {})
-    throw err
-  } finally {
-    c.release()
-  }
 }
 
 /** Blocks every indexed image of the DID with the given kind. A takedown is never downgraded by a later suspension. */

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import type pg from 'pg'
 import { DID_RE } from '@blueyvatar/core/did'
 
@@ -38,10 +37,6 @@ export function parseReport(raw: { did?: unknown; reporterDid?: unknown; source?
   if (contact.length > MAX_CONTACT) return { ok: false, error: 'Email is too long.', field: 'contact' }
   if (!EMAIL_RE.test(contact)) return { ok: false, error: 'Enter a valid email address.', field: 'contact' }
   return { ok: true, value: { did, reporterDid, source, reason, details, contact } }
-}
-
-export function hashIp(ip: string, secret: string): string {
-  return createHash('sha256').update(`${secret}\n${ip}`).digest('hex')
 }
 
 export type SubmitResult = { ok: true; id: number } | { ok: false; error: 'rate_limited' }

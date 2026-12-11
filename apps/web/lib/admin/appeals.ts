@@ -1,5 +1,6 @@
 import type pg from 'pg'
-import { inTx, MAX_REASON, recordAction, type AuditMeta, type Result } from './moderation'
+import { MAX_REASON, recordAction, type AuditMeta, type Result } from './moderation'
+import { inTx } from '../tx'
 import type { Purge } from './purge'
 
 /**
