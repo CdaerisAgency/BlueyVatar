@@ -1,5 +1,5 @@
 import {
-  attestationWriterFromEnv, decryptJson, emailSender, mastodonClaimMatches, parseMastodonUri, profileLinkFor, safeFetch, verifyBluesky, verifyDnsTxt, verifyRelMe,
+  attestationWriterFromEnv, decryptJson, emailSender, mastodonClaimMatches, parseMastodonUri, profileLinkFor, safeFetch, SafeFetchError, verifyBluesky, verifyDnsTxt, verifyRelMe,
   type EmailSender, type Fetcher, type TxtResolver, type VerifyOutcome,
 } from '@blueyvatar/core/verification'
 import type pg from 'pg'
@@ -54,7 +54,13 @@ export function makeVerifier(publicUrl: string, f: Fetcher = safeFetch, txt?: Tx
         return r.status === 404 || r.status === 410 ? { ok: false, reason: 'The account no longer exists at that address.' } : transient(`The platform answered with status ${r.status}.`)
       }
       return transient(`Unknown verification method "${c.method}".`)
-    } catch {
+    } catch (err) {
+      // A SafeFetchError is a third-party page that could not be reached or used: expected, and retried on the next pass.
+      // Anything else is a bug or a malformed claim, so it is logged and reported.
+      if (!(err instanceof SafeFetchError)) {
+        log.error('reverify check failed', { method: c.method, err })
+        errors.captureException(err, { tags: { task: 'reverify_check' } })
+      }
       return transient('The account could not be checked.')
     }
   }
