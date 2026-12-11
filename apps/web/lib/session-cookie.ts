@@ -46,7 +46,3 @@ export function parseSession(value: string | undefined, secret: string, now: num
   if (!did || !Number.isFinite(expiresAt) || expiresAt <= now) return null
   return { did, sid, issuedAt: expiresAt - SESSION_TTL_MS }
 }
-
-export function readSession(value: string | undefined, secret: string, now: number): string | null {
-  return parseSession(value, secret, now)?.did ?? null
-}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OBSERVANCES, OBSERVANCE_PREFIX, isObservanceId, observanceById, observanceOccurrences, observanceYears } from './observances.js'
+import { OBSERVANCES, OBSERVANCE_PREFIX, isObservanceId, observanceById, observanceOccurrences } from './observances.js'
 import { resolveHoliday } from './holidays.js'
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -25,7 +25,6 @@ describe('observance tables', () => {
     expect(isObservanceId('diwali')).toBe(false)
     expect(observanceById('obs-eid-al-adha')?.name).toBe('Eid al-Adha')
     expect(observanceOccurrences('obs-nope', 2027)).toEqual([])
-    expect(observanceYears('obs-nope')).toBeNull()
   })
 })
 
@@ -39,7 +38,6 @@ const bounds: [string, number, string, number, string][] = [
 
 describe.each(bounds)('%s table boundaries', (id, first, firstDate, last, lastDate) => {
   it('covers its first and last year', () => {
-    expect(observanceYears(id)).toEqual({ first, last })
     expect(observanceOccurrences(id, first)[0]).toEqual({ start: firstDate, days: 1 })
     expect(observanceOccurrences(id, last).at(-1)).toEqual({ start: lastDate, days: 1 })
   })

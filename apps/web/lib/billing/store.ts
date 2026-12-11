@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { ENTITLEMENTS, normalizePaidPlan, normalizeTier, plusEntitled, storedLicenseTier, type PaidPlan, type SubscriptionStatus, type Tier } from '@blueyvatar/core'
+import { ENTITLEMENTS, normalizePaidPlan, normalizeTier, plusEntitled, type PaidPlan, type SubscriptionStatus, type Tier } from '@blueyvatar/core'
 import type pg from 'pg'
 import { singleton } from '../pool'
 import { inTx } from '../tx'
@@ -212,7 +212,7 @@ function pgTx(c: pg.PoolClient): BillingTx {
         `UPDATE licenses SET tier = $2, status = $3, grace_ends_at = $4, term = 'monthly',
            entitlements = $5
          WHERE license_id = $1 AND tier <> 'enterprise'`,
-        [licenseId, storedLicenseTier(s.tier), s.status, s.graceEndsAt, JSON.stringify(ENTITLEMENTS[s.tier])],
+        [licenseId, s.tier, s.status, s.graceEndsAt, JSON.stringify(ENTITLEMENTS[s.tier])],
       )
     },
   }

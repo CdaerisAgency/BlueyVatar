@@ -1,7 +1,6 @@
 import { SettingsCache } from '@blueyvatar/core/settings-cache'
 import type { SiteSettings } from '@blueyvatar/core/settings'
 import { listSettingRows } from './setting-rows'
-import { formatVolume } from './format-volume'
 import { log } from './obs'
 import { getPool } from './pool'
 
@@ -31,5 +30,3 @@ export async function getSiteSettings(): Promise<SiteSettings> {
   await g.__bvSettings.started
   return g.__bvSettings.cache.current()
 }
-
-export { formatVolume }

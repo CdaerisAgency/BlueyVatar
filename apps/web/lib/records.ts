@@ -434,9 +434,3 @@ function checkRows(input: ProfileInput, out: ProfileFields, errors: ProfileError
   }
 }
 
-/** First problem only, for callers that show a single message. */
-export function validateProfile(input: ProfileInput): Check<ProfileFields> {
-  const r = validateProfileAll(input)
-  if (r.ok) return ok(r.value)
-  return fail(Object.values(r.errors)[0] as string)
-}

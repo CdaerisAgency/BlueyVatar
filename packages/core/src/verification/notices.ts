@@ -172,28 +172,6 @@ export function reportOutcomeNotice(i: { reportId: number; outcome: 'actioned' |
   return { subject: `Update on your BlueyVatar report #${i.reportId}`, text }
 }
 
-const appealLink = (publicUrl: string, actionId: number) => `${base(publicUrl)}/account/appeal?action=${actionId}`
-
-/**
- * Tells an account owner their images were removed from delivery (issue #172). Names the one-appeal-per-action rule and links
- * the appeal form for this action. The admin's internal reason is never included.
- */
-export function takedownNotice(i: { did: string; actionId: number; publicUrl: string }): Notice {
-  const body =
-    `We removed the images of your account from BlueyVatar delivery after a review under our content policy: ${base(i.publicUrl)}/policy\n\n` +
-    `Your repository is not changed. If you think this was a mistake, you can appeal once for this action, ` +
-    `and a different reviewer will look at it: ${appealLink(i.publicUrl, i.actionId)}`
-  return { subject: 'Your BlueyVatar images were removed', text: frame(i.did, i.publicUrl, body, 'security') }
-}
-
-export function suspensionNotice(i: { did: string; actionId: number; publicUrl: string }): Notice {
-  const body =
-    `Your BlueyVatar account was suspended after a review under our content policy: ${base(i.publicUrl)}/policy\n\n` +
-    `While it is suspended, your images are not served. Your repository is not changed. If you think this was a mistake, you can appeal once for this action, ` +
-    `and a different reviewer will look at it: ${appealLink(i.publicUrl, i.actionId)}`
-  return { subject: 'Your BlueyVatar account was suspended', text: frame(i.did, i.publicUrl, body, 'security') }
-}
-
 /** Outcome of an appeal. Like the reporter notice, it never includes the admin's internal note. */
 export function appealOutcomeNotice(i: { did: string; appealId: number; outcome: 'overturned' | 'upheld'; publicUrl: string }): Notice {
   const line =

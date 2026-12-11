@@ -34,8 +34,6 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 /** Shown last on the settings page, styled as destructive. */
 export const DANGER_ZONE: SettingsLink = { href: '/account/settings/danger', label: 'Danger zone', description: 'Download a copy of what we store, or delete it.' }
 
-export const SETTINGS_LINKS: SettingsLink[] = [...SETTINGS_GROUPS.flatMap((g) => g.links), DANGER_ZONE]
-
 /** The nav entry for a pathname: an exact match, else the longest entry the path sits under. /account itself only matches exactly. */
 export function currentHref(pathname: string, hrefs: readonly string[]): string | null {
   const path = trimSlash(pathname) || '/'

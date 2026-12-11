@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '@blueyvatar/core/settings'
-import { formatVolume, getSiteSettings } from './site-settings'
+import { formatVolume } from './format-volume'
+import { getSiteSettings } from './site-settings'
 
 describe('formatVolume', () => {
   it('formats counts', () => {

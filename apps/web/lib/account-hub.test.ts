@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { deviceHint } from './device'
 import { avatarUrl, imgSnippet, markdownSnippet } from './avatar-snippets'
 import { DEFAULT_NEXT, loginPath, safeNext } from './next-path'
-import { DANGER_ZONE, SETTINGS_GROUPS, SETTINGS_LINKS, currentHref } from './settings-hub'
+import { DANGER_ZONE, SETTINGS_GROUPS, currentHref } from './settings-hub'
 import { memoryStore } from './store'
 import { SESSION_TOUCH_MS } from './web-sessions'
-import { SESSION_TTL_MS, parseSession, readSession, signSession } from './session-cookie'
+import { SESSION_TTL_MS, parseSession, signSession } from './session-cookie'
 
 const DID = 'did:web:alice.example.com'
 const SID = 's' + 'A'.repeat(22)
@@ -35,7 +35,6 @@ describe('session cookie with session ids', () => {
   it('round-trips a DID that contains dots', () => {
     const c = signSession(DID, 'k', 1000, SID)
     expect(parseSession(c, 'k', 2000)).toEqual({ did: DID, sid: SID, issuedAt: 1000 })
-    expect(readSession(c, 'k', 2000)).toBe(DID)
   })
   it('still reads cookies issued without a session id', () => {
     const c = signSession(DID, 'k', 1000)
@@ -112,10 +111,10 @@ describe('deviceHint', () => {
 describe('settings hub', () => {
   it('lists each route once in the four groups plus the danger zone', () => {
     expect(SETTINGS_GROUPS.map((g) => g.title)).toEqual(['Profile', 'Privacy', 'Developer', 'Billing'])
-    expect(SETTINGS_LINKS).toContain(DANGER_ZONE)
-    const hrefs = SETTINGS_LINKS.map((l) => l.href)
+    const links = [...SETTINGS_GROUPS.flatMap((g) => g.links), DANGER_ZONE]
+    const hrefs = links.map((l) => l.href)
     expect(new Set(hrefs).size).toBe(hrefs.length)
-    for (const l of SETTINGS_LINKS) expect(l.description.length).toBeGreaterThan(10)
+    for (const l of links) expect(l.description.length).toBeGreaterThan(10)
   })
   it('highlights the longest matching route, and /account only exactly', () => {
     const hrefs = ['/account', '/account/avatars', '/account/settings']

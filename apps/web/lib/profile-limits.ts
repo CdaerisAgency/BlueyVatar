@@ -33,9 +33,6 @@ export const CONTACT_TEXT_FIELDS = ['phone', 'email', 'contactFormUrl', 'calenda
 export type ContactTextField = (typeof CONTACT_TEXT_FIELDS)[number]
 /** The four values and their own "shown publicly" switches. Every switch starts off. */
 export type ContactValues = Record<ContactTextField, string> & Record<`${'phone' | 'email' | 'contactForm' | 'calendar'}Shown`, boolean>
-export const EMPTY_CONTACT: ContactValues = {
-  phone: '', phoneShown: false, email: '', emailShown: false, contactFormUrl: '', contactFormShown: false, calendarUrl: '', calendarShown: false,
-}
 /** Shown-switch key for each value. */
 export const CONTACT_SHOWN: Record<ContactTextField, keyof ContactValues> = {
   phone: 'phoneShown', email: 'emailShown', contactFormUrl: 'contactFormShown', calendarUrl: 'calendarShown',

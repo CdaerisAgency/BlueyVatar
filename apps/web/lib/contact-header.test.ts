@@ -11,7 +11,7 @@ import { loadPrivateContact } from './public-contact'
 
 const base: ProfileInput = { jobTitle: '', company: '', location: '', pronouns: '', pronunciation: '', timezone: '', interests: '' }
 const pub = { did: 'did:plc:a', handle: 'a.test', displayName: null, description: null, avatar: null, jobTitle: null, company: null, location: null, pronouns: null } as PublicProfile
-const contact = (o: Partial<limits.ContactValues>): limits.ContactValues => ({ ...limits.EMPTY_CONTACT, ...o })
+const contact = (o: Partial<limits.ContactValues>): limits.ContactValues => ({ phone: '', phoneShown: false, email: '', emailShown: false, contactFormUrl: '', contactFormShown: false, calendarUrl: '', calendarShown: false, ...o })
 
 describe('limits and lexicon stay in step', () => {
   it('matches core and the lexicon', () => {

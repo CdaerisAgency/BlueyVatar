@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { encryptJson } from './token-crypto.js'
 import {
-  appealOutcomeNotice, statementOfReasonsNotice, unfilledPlaceholders, keyRevokedNotice, keyExpiringNotice, KEY_TYPE_LABELS, suspensionNotice, takedownNotice, Notifier, reportOutcomeNotice, noticeAllowed, paymentFailedNotice, effectOfferNotice, pgNoticeDirectory, usageNotice, withAccount,
+  appealOutcomeNotice, statementOfReasonsNotice, unfilledPlaceholders, keyRevokedNotice, keyExpiringNotice, KEY_TYPE_LABELS, Notifier, reportOutcomeNotice, noticeAllowed, paymentFailedNotice, effectOfferNotice, pgNoticeDirectory, usageNotice, withAccount,
   type NoticeDirectory, type NoticePrefs,
 } from './notices.js'
 
@@ -156,13 +156,6 @@ describe('reportOutcomeNotice', () => {
 })
 
 describe('appeal notices', () => {
-  it('takedown and suspension notices link the appeal form for the action and are security notices', () => {
-    for (const n of [takedownNotice({ did: DID, actionId: 42, publicUrl: URL + '/' }), suspensionNotice({ did: DID, actionId: 42, publicUrl: URL })]) {
-      expect(n.text).toContain('https://blueyvatar.com/account/appeal?action=42')
-      expect(n.text).toContain('always sent')
-      expect(n.text + n.subject).not.toContain(String.fromCharCode(0x2014))
-    }
-  })
   it('the outcome says reversed or kept and names no internal reason', () => {
     const o = appealOutcomeNotice({ did: DID, appealId: 3, outcome: 'overturned', publicUrl: URL })
     const u = appealOutcomeNotice({ did: DID, appealId: 4, outcome: 'upheld', publicUrl: URL })
