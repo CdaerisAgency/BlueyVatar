@@ -24,7 +24,7 @@ const SCANNER_HIGH = new Set(['illegal', 'explicit', 'sexual', 'violence', 'gore
 const LABEL_HIGH = new Set(['porn', 'sexual', 'nudity', 'graphic-media', 'gore', 'self-harm', 'illegal', '!takedown', '!suspend', '!hide'])
 
 /**
- * Severity of one signal from its kind and category (documented in docs/moderation-v1.md).
+ * Severity of one signal from its kind and category (documented in docs/moderation-v2.md).
  * Child safety is Critical. A case takes the most severe of its signals.
  */
 export function deriveSeverity(kind: SignalKind, category: string): Severity {

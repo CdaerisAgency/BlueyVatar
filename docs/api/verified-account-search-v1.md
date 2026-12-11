@@ -65,4 +65,4 @@ Each key may search 30 times in 60 seconds. Every call counts, including calls t
 | `400 invalid_platform` | `service` is not in the services list. |
 | `429 rate_limited` | The search window or the plan limit is used up. |
 
-Other codes are in [errors-v3.md](errors-v3.md).
+Other codes are in [errors-v4.md](errors-v4.md).

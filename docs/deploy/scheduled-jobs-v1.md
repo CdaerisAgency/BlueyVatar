@@ -6,7 +6,7 @@ The indexer runs the daily database cleanup jobs. Delivery no longer runs them, 
 
 | Job | Runs | Work |
 | --- | --- | --- |
-| `log_retention` | daily | Clears report IP hashes and daily profile view counts older than `LOG_RETENTION_DAYS`. Then, while the live log size is above `LOG_RETENTION_MAX_GB`, it clears the oldest rows. Details in [Log retention](log-retention-v1.md). |
+| `log_retention` | daily | Clears report IP hashes and daily profile view counts older than `LOG_RETENTION_DAYS`. Then, while the live log size is above `LOG_RETENTION_MAX_GB`, it clears the oldest rows. Details in [Log retention](log-retention-v2.md). |
 | `rate_window_cleanup` | daily | Deletes expired rows from `rate_windows`. Expired rows reset on next use, so this only reclaims space. |
 
 Other indexer jobs keep their own schedules.

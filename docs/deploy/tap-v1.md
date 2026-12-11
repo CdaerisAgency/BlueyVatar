@@ -11,7 +11,7 @@ Tap is a separate app that the indexer connects to (`TAP_URL`).
 
 ### Live Tap test
 
-`apps/indexer/src/tap-live.test.ts` runs the indexer path against a real Tap (issue #42). The full description, the self-contained local run (`pnpm tap:live:local`, local PDS and PLC plus the pinned Tap image, no real accounts), the manual GitHub Actions workflow, and what has and has not been verified are in `docs/testing-live-tap-v1.md`. It skips in CI because neither `LIVE_TAP_TEST` nor `TAP_LIVE_URL` is set.
+`apps/indexer/src/tap-live.test.ts` runs the indexer path against a real Tap (issue #42). The full description, the self-contained local run (`pnpm tap:live:local`, local PDS and PLC plus the pinned Tap image, no real accounts), the manual GitHub Actions workflow, and what has and has not been verified are in `docs/testing-live-tap-v2.md`. It skips in CI because neither `LIVE_TAP_TEST` nor `TAP_LIVE_URL` is set.
 
 The rest of this section is external mode, against a staging Tap and a test account you own.
 

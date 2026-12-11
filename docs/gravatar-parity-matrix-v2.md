@@ -2,7 +2,7 @@
 
 Research for issue #242. Gravatar and Libravatar rows come from published pages fetched November 8, 2026. BlueyVatar rows come from the repository at commit `07ae608` (origin/main). "Unknown" means no published page or repo file I read confirms the answer. Nothing here is a build decision; scope decisions are step 2 of the issue.
 
-Related earlier notes: `docs/research/gravatar-gaps-v1.md` (issue #62), `docs/research/qr-code-design-v1.md`, `docs/research/dns-delegation-v2.md`, `docs/api/gravatar-differences-v2.md`.
+Related earlier notes: `docs/research/gravatar-gaps-v1.md` (issue #62), `docs/research/qr-code-design-v2.md`, `docs/research/dns-delegation-v2.md`, `docs/api/gravatar-differences-v2.md`.
 
 ## 1. Avatar URL options
 
@@ -89,14 +89,14 @@ Note: the OpenAPI spec defines no export endpoints ([OpenAPI](https://api.gravat
 | Write API | `PATCH /me/profile`, avatar upload endpoints, OAuth ([OpenAPI](https://api.gravatar.com/v3/openapi)) | Unknown | Writes go to the person's atproto repo through atproto scopes (spec section 10.1); no write REST API |
 | Search by verified account | `/profiles/search/by-verified-account` ([OpenAPI](https://api.gravatar.com/v3/openapi)) | None published | `/profiles/search/by-verified-account` with `username`, `service`, and `page`, key required on every plan, 30 searches per minute per key, exact match on attested and non-hidden claims (`docs/api/verified-account-search-v1.md`) |
 | Rate limits | 1,000 requests per hour per API key for Profiles; avatars not limited ([REST docs](https://docs.gravatar.com/rest/api-data/)) | Unknown | Anonymous 100 per day per IP; Free keyed 1,000 per day; paid monthly caps (`packages/core/src/tiers.ts`) |
-| Error format | `error` and `code` fields | Unknown | `errorBody` with code and message (`docs/api/errors-v3.md`) |
+| Error format | `error` and `code` fields | Unknown | `errorBody` with code and message (`docs/api/errors-v4.md`) |
 
 ## 7. Federation and lookup
 
 | Feature | Gravatar | Libravatar | BlueyVatar today |
 | --- | --- | --- | --- |
 | DNS SRV discovery | None published | `_avatars._tcp` and `_avatars-sec._tcp`; fallback to `seccdn.libravatar.org` ([API](https://wiki.libravatar.org/api/)) | Design memo only; no code (`docs/research/dns-delegation-v2.md`) |
-| Self-hostable | Unknown | Yes, ivatar under AGPLv3 ([home](https://libravatar.org/)) | Yes, `docs/self-hosting-v1.md` |
+| Self-hostable | Unknown | Yes, ivatar under AGPLv3 ([home](https://libravatar.org/)) | Yes, `docs/self-hosting-v2.md` |
 | OpenID identifiers | None published | Yes ([API](https://wiki.libravatar.org/api/)) | Not carried over; DID and handle instead (spec section 3 row 5) |
 | Identity key | Email hash, primary email only for profiles ([REST docs](https://docs.gravatar.com/rest/api-data/)) | Email or OpenID hash | Email hash, handle, or DID |
 | Import from other services | Unknown | Unknown | Import from Bluesky, Gravatar, Libravatar (`apps/web/lib/import.ts`) |
@@ -110,7 +110,7 @@ Note: the OpenAPI spec defines no export endpoints ([OpenAPI](https://api.gravat
 | Hide verified accounts | `is_hidden`, `hidden_verified_accounts` | None published | `hidden` flag per account |
 | Wallet and contact consent | Wallet and contact info appear only when the user adds and makes them public ([OpenAPI](https://api.gravatar.com/v3/openapi)) | None published | Not applicable yet; no such fields |
 | Ownership proof for social links | Verified accounts via connected services ([support](https://support.gravatar.com/your-profile/)); proof for plain links Unknown | None published | Verified accounts use attestation; plain atproto links are self-declared (`packages/core/src/links.ts`) |
-| Abuse reporting | Report abuse form ([REST docs footer](https://docs.gravatar.com/rest/api-data/)) | Unknown | Report form (`apps/web/app/report`) and moderation (`docs/moderation-v1.md`) |
+| Abuse reporting | Report abuse form ([REST docs footer](https://docs.gravatar.com/rest/api-data/)) | Unknown | Report form (`apps/web/app/report`) and moderation (`docs/moderation-v2.md`) |
 | Profile view tracking | Unknown | Unknown | Aggregate daily counter, no IP or cookie (`apps/web/app/p/[handle]/page.tsx`) |
 
 ## 9. Pricing
