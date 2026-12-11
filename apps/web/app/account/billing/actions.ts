@@ -1,6 +1,6 @@
 'use server'
 
-import { PAID_PLANS, type PaidPlan } from '@blueyvatar/core'
+import { PAID_TIERS, type PaidPlan } from '@blueyvatar/core'
 import { redirect } from 'next/navigation'
 import { currentDid } from '../../../lib/auth'
 import { cancelScheduledChange, changePlan, createCheckoutUrl, createPortalUrl, setCancelAtPeriodEnd, stripeClient, type ActionResult, type UrlResult } from '../../../lib/billing/stripe'
@@ -36,7 +36,7 @@ async function orgBilling(did: string, orgId: string): Promise<{ ok: true; licen
 export async function startCheckout(form: FormData): Promise<void> {
   const tier = String(form.get('tier') ?? '')
   const org = String(form.get('org') ?? '') || null
-  if (!(PAID_PLANS as readonly string[]).includes(tier)) return back({ ok: false, error: 'Choose Plus or Business.' }, org)
+  if (!(PAID_TIERS as readonly string[]).includes(tier)) return back({ ok: false, error: 'Choose Plus or Business.' }, org)
   const { did, c } = await ctx()
   if (org) {
     if (tier !== 'business') return back({ ok: false, error: 'Organizations subscribe to Business.' }, org)
@@ -73,7 +73,7 @@ const done = (r: ActionResult): never => redirect(`/account/billing?${r.ok ? `do
 /** Switches the signed-in person's own subscription to Plus or Business. Personal billing only. */
 export async function switchPlan(form: FormData): Promise<void> {
   const tier = String(form.get('tier') ?? '')
-  if (!(PAID_PLANS as readonly string[]).includes(tier)) return back({ ok: false, error: 'Choose Plus or Business.' })
+  if (!(PAID_TIERS as readonly string[]).includes(tier)) return back({ ok: false, error: 'Choose Plus or Business.' })
   const { did, c } = await ctx()
   const license = await getDashboardStore().ensureLicense(did)
   if (license.tier === 'enterprise') return back({ ok: false, error: 'Enterprise licenses are managed by contract. Contact us to change it.' })

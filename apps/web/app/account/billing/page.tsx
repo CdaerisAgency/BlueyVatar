@@ -1,4 +1,4 @@
-import { PAID_PLANS, PAST_DUE_GRACE_DAYS, effectiveTier, type PaidPlan } from '@blueyvatar/core'
+import { PAID_TIERS, PAST_DUE_GRACE_DAYS, effectiveTier, type PaidPlan } from '@blueyvatar/core'
 import { PageHeader, PageMain, Section } from '../../../components/Page'
 import { Button } from '../../../components/Button'
 import { requireDid } from '../../../lib/auth'
@@ -37,7 +37,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const enterprise = license.tier === 'enterprise'
   // The tier names a person currently holds, for the "(current)" marker. Enterprise is a contract and has no row on the list.
   const held = new Set<string>(subs.map((x) => x.tier))
-  const target = q.change && (PAID_PLANS as readonly string[]).includes(q.change) ? (q.change as PaidPlan) : null
+  const target = q.change && (PAID_TIERS as readonly string[]).includes(q.change) ? (q.change as PaidPlan) : null
   const canSwitchTo = (id: PaidPlan) => planEnabled(id) && !enterprise
 
   return (
