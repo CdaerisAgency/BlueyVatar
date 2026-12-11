@@ -9,17 +9,12 @@ import { resolvePlan } from '../../../lib/plan'
 import { limited } from '../../../lib/rate-guard'
 import { runAddDomain } from '../../../lib/domain-form'
 import type { DomainState } from '../../../lib/domain-limits'
+import { siteUrl } from '../../../lib/site'
 
 const back = (error?: string): never => redirect(error ? `/account/domain?error=${encodeURIComponent(error)}` : '/account/domain')
 
 function reservedHosts(): string[] {
-  const out = [fallbackOrigin() ?? '']
-  try {
-    out.push(new URL(process.env.PUBLIC_URL ?? '').hostname)
-  } catch {
-    // PUBLIC_URL unset or invalid
-  }
-  return out
+  return [fallbackOrigin() ?? '', new URL(siteUrl()).hostname]
 }
 
 /** Failures return to the form so the typed hostname stays. */

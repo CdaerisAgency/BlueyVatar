@@ -2,9 +2,9 @@ import { Button } from '../../components/Button'
 import { Section } from '../../components/Page'
 import { COPY } from '../../lib/copy'
 import { EXPORT_LINKS, QR_CENTERS, exportUrl, qrImageUrl } from '../../lib/profile-share'
+import { publicDeliveryBase } from '../../lib/delivery-base'
 
-const DELIVERY_URL = process.env.DELIVERY_URL ?? 'http://localhost:3001'
-const PUBLIC_DELIVERY_URL = process.env.PUBLIC_DELIVERY_URL || DELIVERY_URL
+const PUBLIC_DELIVERY_URL = publicDeliveryBase()
 
 /** The one place for sharing: the QR code with its target picker, and the profile file and QR downloads. */
 export function ShareSection({ handle, qrUrl, svg, target, platforms }: { handle: string | null; qrUrl: string | null; svg: string | null; target: string; platforms: Map<string, string> }) {

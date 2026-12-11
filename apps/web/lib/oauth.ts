@@ -4,8 +4,9 @@
  * stored in Infisical and loaded at runtime; it is never committed.
  */
 import { PUSH_APPS } from './push-apps'
+import { siteUrl } from './site'
 
-export const PUBLIC_URL = process.env.PUBLIC_URL ?? 'https://blueyvatar.com'
+export const PUBLIC_URL = siteUrl()
 
 /** NSID of the permission set published by tools/lexicon (docs/deploy.md, "Publish the lexicons"). */
 export const PERMISSION_SET_NSID = 'com.blueyvatar.authFull'

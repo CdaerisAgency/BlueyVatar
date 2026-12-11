@@ -4,17 +4,17 @@ import { formatPrice, PRICING } from './pricing'
 export const DEFAULT_SITE_URL = 'https://blueyvatar.com'
 
 /**
- * Public origin of the site, no trailing slash. PUBLIC_URL overrides it; a value that is not an http(s) URL falls back to the default.
+ * Public origin of the site, no trailing slash. `raw` (PUBLIC_URL by default) overrides it; a value that is not an http(s) URL uses `fallback`.
  * Every canonical link, Open Graph URL, sitemap, and robots.txt URL is built from this. Prerendered pages call it during
  * `next build`, so the build needs the same PUBLIC_URL as the running app (the Dockerfile's PUBLIC_URL build arg, issue #419).
  */
-export function siteUrl(raw: string | undefined = process.env.PUBLIC_URL): string {
+export function siteUrl(raw: string | undefined = process.env.PUBLIC_URL, fallback = DEFAULT_SITE_URL): string {
   try {
-    const u = new URL(raw || DEFAULT_SITE_URL)
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return DEFAULT_SITE_URL
+    const u = new URL(raw || fallback)
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return fallback
     return u.origin
   } catch {
-    return DEFAULT_SITE_URL
+    return fallback
   }
 }
 
