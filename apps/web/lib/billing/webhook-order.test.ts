@@ -42,7 +42,7 @@ describe('same-second Stripe events', () => {
     await send(store, 'customer.subscription.updated', sub({ status: 'active' }))
     await send(store, 'customer.subscription.updated', sub({ status: 'canceled' }))
     await send(store, 'customer.subscription.updated', sub({ status: 'active' }))
-    expect((await store.subscriptionFor(DID))?.status).not.toBe('active')
+    expect(await store.subscriptionFor(DID)).toBeNull()
   })
 })
 

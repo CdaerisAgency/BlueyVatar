@@ -253,7 +253,7 @@ function describeLinksContract(name: string, makeStore: () => Store) {
       expect(await s.noticeAddress(d)).toBeUndefined()
     })
 
-    it('refuses a sixth-plus link once the account holds the cap, but not a re-verification', async () => {
+    it('refuses an eleventh link once the account holds the cap of 10, but not a re-verification', async () => {
       const s = makeStore().links
       const d = did()
       const hashes = Array.from({ length: 10 }, () => hashFor())
