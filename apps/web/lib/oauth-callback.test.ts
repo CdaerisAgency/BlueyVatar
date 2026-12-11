@@ -47,7 +47,7 @@ describe('GET /oauth/callback', () => {
     process.env.OAUTH_PRIVATE_JWK = '{}'
   })
 
-  it('keeps the main sign-in session when an email link finishes (it used to be replaced, then deleted)', async () => {
+  it('keeps the main sign-in session when an email link finishes', async () => {
     await callback('login', 'k1')
     await mem.oauthSession.set(DID, main)
     const res = await callback('link', 'k2')

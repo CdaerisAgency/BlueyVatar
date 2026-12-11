@@ -17,7 +17,7 @@ async function whoFor(did?: string | null): Promise<Who> {
 /**
  * For server actions and pages: counts one hit per bucket for this request's IP and, when given, DID.
  * Returns an error message to show, or null to go ahead. A limiter failure is logged and lets the request through,
- * so a database blip cannot lock everyone out.
+ * so a database blip cannot lock everyone out. Lockout buckets are checked by `lockedOut` instead, which fails closed.
  */
 export async function limited(buckets: readonly BucketName[], did?: string | null): Promise<string | null> {
   try {
@@ -39,14 +39,17 @@ export async function limitedResult(buckets: readonly BucketName[], did?: string
   }
 }
 
-/** Message while a failure bucket is full, else null. Does not count. */
+/** Shown when a lockout bucket cannot be read. Lockouts fail closed: the attempt is refused until the store answers. */
+export const LOCKOUT_CHECK_FAILED = 'We could not check recent attempts. Try again in a few minutes.'
+
+/** Message while a failure bucket is full, else null. Does not count. A store error refuses the attempt. */
 export async function lockedOut(bucket: BucketName, did?: string | null): Promise<string | null> {
   try {
     const r = await isLockedOut(getRateStore(), bucket, await whoFor(did))
     return r.ok ? null : limitedMessage(r.retryAfterSec)
   } catch (err) {
     reportError('lockout check failed', err)
-    return null
+    return LOCKOUT_CHECK_FAILED
   }
 }
 

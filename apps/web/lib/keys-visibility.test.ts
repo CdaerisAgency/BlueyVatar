@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS } from '@blueyvatar/core/settings'
 import { describe, expect, it } from 'vitest'
-import { alertState, checkKeyLimit, displayPrefix, generateKey, hashKey, historyPeriods, parseDomainList, validateDomain } from './keys'
+import { alertState, checkKeyLimit, displayPrefix, generateKey, hashKey, parseDomainList, validateDomain } from './keys'
+import { historyPeriods } from '@blueyvatar/core'
 import { parseVisibilityForm } from './visibility'
 
 describe('keys', () => {

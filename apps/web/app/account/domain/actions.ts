@@ -1,7 +1,7 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { currentDid } from '../../../lib/auth'
+import { currentDid, signedInDid } from '../../../lib/auth'
 import { cfSaasConfig, createHostname, deleteHostname, fallbackOrigin, CfError } from '../../../lib/cf-saas'
 import { getDomainStore } from '../../../lib/domain-store'
 import { validateCustomHostname } from '../../../lib/domains'
@@ -9,17 +9,12 @@ import { resolvePlan } from '../../../lib/plan'
 import { limited } from '../../../lib/rate-guard'
 import { runAddDomain } from '../../../lib/domain-form'
 import type { DomainState } from '../../../lib/domain-limits'
+import { siteUrl } from '../../../lib/site'
 
 const back = (error?: string): never => redirect(error ? `/account/domain?error=${encodeURIComponent(error)}` : '/account/domain')
 
 function reservedHosts(): string[] {
-  const out = [fallbackOrigin() ?? '']
-  try {
-    out.push(new URL(process.env.PUBLIC_URL ?? '').hostname)
-  } catch {
-    // PUBLIC_URL unset or invalid
-  }
-  return out
+  return [fallbackOrigin() ?? '', new URL(siteUrl()).hostname]
 }
 
 /** Failures return to the form so the typed hostname stays. */
@@ -51,8 +46,7 @@ export async function addDomain(_prev: DomainState, form: FormData): Promise<Dom
 }
 
 export async function removeDomain(): Promise<void> {
-  const did = await currentDid()
-  if (!did) return redirect('/login')
+  const did = await signedInDid()
   const wait = await limited(['domain.did', 'domain.ip'], did)
   if (wait) return back(wait)
   const store = getDomainStore()

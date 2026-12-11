@@ -45,8 +45,10 @@ export function startDelivery(port) {
   return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)))
 }
 
-/** Starts `next start` (the app must already be built) and waits until it answers. */
+/** Starts `next start` (the app must already be built, and TEST_DATABASE_URL must point at a migrated database) and waits until it answers. */
 export async function startWeb(port, deliveryPort) {
+  // The web app refuses to start in production mode without a database (F-110).
+  if (!process.env.TEST_DATABASE_URL) throw new Error('TEST_DATABASE_URL is not set: the accessibility checks need a migrated Postgres database')
   const child = spawn('pnpm', ['exec', 'next', 'start', '-p', String(port)], {
     cwd: webRoot,
     env: {
@@ -54,7 +56,7 @@ export async function startWeb(port, deliveryPort) {
       SESSION_SECRET: SECRET,
       PUBLIC_URL: `http://localhost:${port}`,
       DELIVERY_URL: `http://127.0.0.1:${deliveryPort}`,
-      DATABASE_URL: '',
+      DATABASE_URL: process.env.TEST_DATABASE_URL,
       TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
       NEXT_TELEMETRY_DISABLED: '1',
     },

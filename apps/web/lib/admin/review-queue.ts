@@ -1,6 +1,6 @@
 import type pg from 'pg'
 import { attachSignal, SEVERITIES, type QueueName, type Severity } from '@blueyvatar/core/moderation'
-import type { Q } from './moderation'
+import type { Q } from '../audit-log'
 
 const SEV_ORDER = `array_position(ARRAY[${SEVERITIES.map((s) => `'${s}'`).join(', ')}], c.severity)`
 
@@ -34,11 +34,10 @@ export async function listCases(q: Q, queue: QueueName, limit = 100): Promise<Ca
 }
 
 export async function queueCounts(q: Q): Promise<Record<QueueName, number>> {
-  const out = {} as Record<QueueName, number>
-  for (const name of Object.keys(QUEUE_WHERE) as QueueName[]) {
-    out[name] = (await q.query<{ n: number }>(`SELECT count(*)::int AS n FROM review_cases c WHERE ${QUEUE_WHERE[name]}`)).rows[0]?.n ?? 0
-  }
-  return out
+  const names = Object.keys(QUEUE_WHERE) as QueueName[]
+  const cols = names.map((name) => `count(*) FILTER (WHERE ${QUEUE_WHERE[name]})::int AS ${name}`)
+  const { rows } = await q.query<Record<QueueName, number>>(`SELECT ${cols.join(', ')} FROM review_cases c`)
+  return rows[0]!
 }
 
 export async function getCase(q: Q, id: number): Promise<CaseRow | null> {

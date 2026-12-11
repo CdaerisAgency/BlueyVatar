@@ -3,7 +3,7 @@ import { EmptyState, Note, Notices, PageHeader, PageMain, Section } from '../../
 import { Button } from '../../../../components/Button'
 import { Field } from '../../../../components/Field'
 import { requireDid } from '../../../../lib/auth'
-import { RepoError, blobUrl, getProfile, listImages, pdsUrl, repoSession, type StoredImage } from '../../../../lib/repo'
+import { blobUrl, getProfile, listImages, pdsUrl, repoSession, type StoredImage, readFailureMessage, imageName } from '../../../../lib/repo'
 import { resolvePlan } from '../../../../lib/plan'
 import { getEffectsStore } from '../../../../lib/effects/store'
 import { getScheduleStore } from '../../../../lib/schedule/store'
@@ -23,8 +23,6 @@ const WEEKDAYS = [
   { n: 5, label: 'Friday' }, { n: 6, label: 'Saturday' }, { n: 0, label: 'Sunday' },
 ] as const
 
-const imageName = (i: StoredImage | undefined) => (i ? i.value.alt || `Image from ${i.value.createdAt.slice(0, 10)}` : 'Image missing')
-
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ error?: string; done?: string }> }) {
   const did = await requireDid('/account/avatars/schedule')
   const { error, done } = await searchParams
@@ -40,7 +38,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
     const tz = (await getProfile(session).catch(() => null))?.value.timezone
     if (typeof tz === 'string' && tz) profileZone = tz
   } catch (err) {
-    loadError = err instanceof RepoError ? err.message : 'Could not read your repository.'
+    loadError = readFailureMessage(err)
   }
   const renders = new Set([effects.frameImageRkey, effects.awayImageRkey])
   const originals = images.filter((i) => !renders.has(i.rkey))

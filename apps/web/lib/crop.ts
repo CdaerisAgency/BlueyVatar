@@ -49,12 +49,6 @@ export function moveCrop(rect: CropRect, dx: number, dy: number, w: number, h: n
   return clampCrop({ ...rect, x: rect.x + dx, y: rect.y + dy }, w, h)
 }
 
-/** True when the rect is the whole image, so no crop is needed. */
-export const coversImage = (rect: CropRect, w: number, h: number) => rect.x === 0 && rect.y === 0 && rect.size === w && rect.size === h
-
-/** True when the cropped result meets the minimum side. */
-export const meetsMinimum = (rect: CropRect, minSide = MIN_CROP_SIDE) => rect.size >= minSide
-
 /** Converts a pointer drag in preview pixels into a source-pixel move. Dragging right pulls the image right, so the region moves left. */
 export function dragDelta(dxPreview: number, dyPreview: number, previewSide: number, rect: CropRect): { dx: number; dy: number } {
   const scale = rect.size / previewSide

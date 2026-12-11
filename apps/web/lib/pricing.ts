@@ -1,7 +1,7 @@
 /**
- * Marketing and billing prices, the only place plan prices are defined. Plus is $9 per month and Business is $49 per month
- * (owner decision; Plus combines the former Plus and Pro plans, and Pro is no longer sold). Change a price here only and
- * keep the Stripe prices in step (docs/deploy.md). Plan limits and features live in packages/core/src/tiers.ts.
+ * Marketing and billing prices, the only place plan prices are defined. Plus is $9 per month and Business is $49 per month.
+ * Change a price here only and keep the Stripe prices in step (docs/deploy/stripe-v1.md). Plan limits and features live in
+ * packages/core/src/tiers.ts.
  * This file has no imports so client components can use it.
  */
 export interface PriceTier {

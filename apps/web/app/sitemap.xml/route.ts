@@ -1,6 +1,5 @@
 import { siteUrl } from '../../lib/site'
-import { rootSitemap } from '../../lib/sitemap'
-import { pgSitemapSource } from '../../lib/sitemap-source'
+import { pgSitemapSource, rootSitemap } from '../../lib/sitemap'
 
 // Built per request from the database. Responses are cached by the CDN for an hour.
 export const dynamic = 'force-dynamic'

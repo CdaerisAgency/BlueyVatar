@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import robots from '../app/robots'
 import { applyHiddenSections } from '@blueyvatar/core/profile-sections'
 import { pageMetadata, pricingDescription, ROBOTS_ALLOW, ROBOTS_DISALLOW, siteUrl, STATIC_PAGES } from './site'
@@ -6,7 +6,7 @@ import { PRICING } from './pricing'
 import { jsonLdString, personJsonLd, profileCanonical, sitemapIndexXml, urlsetXml } from './seo'
 import { profileMetadata, type PublicProfile } from './profile-page'
 import { profilesSitemap, rootSitemap, type SitemapSource } from './sitemap'
-import { countEligibleProfiles, eligibleProfiles, filterByLabel, type SitemapProfile } from './sitemap-store'
+import { bskyLabelCheck, countEligibleProfiles, eligibleProfiles, filterByLabel, type SitemapProfile } from './sitemap-store'
 import { testDbUrl, useSchema } from './testing/pg-schema'
 
 const base = 'https://blueyvatar.com'
@@ -117,6 +117,13 @@ describe('sitemap documents', () => {
     expect(xml).toContain('u1.test')
     expect(xml).not.toContain('u2.test')
     expect(await filterByLabel([profile(1), profile(2), profile(3)], async (d) => d !== 'did:plc:2', 2)).toHaveLength(2)
+    expect(await filterByLabel([profile(1)], async () => true, 8, 0)).toEqual([])
+  })
+  it('shares one label lookup among concurrent checks of the same account', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ labels: [] }))
+    const check = bskyLabelCheck(fetchImpl)
+    expect(await Promise.all([check('did:plc:shared-lookup'), check('did:plc:shared-lookup')])).toEqual([true, true])
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
   it('switches to a sitemap index past the URL limit and pages the profiles', async () => {
     const rows = Array.from({ length: 7 }, (_, i) => profile(i))

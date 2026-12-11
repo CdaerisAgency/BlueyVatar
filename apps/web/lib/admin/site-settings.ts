@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type pg from 'pg'
 import sharp from 'sharp'
 import { SETTING_DEFS, validateSetting, type SettingKey, type SettingRow } from '@blueyvatar/core/settings'
-import { recordAction, type Q } from './moderation'
+import { recordAction, type Q } from '../audit-log'
 import { inTx } from '../tx'
 import { isMissingTable, listSettingRows } from '../setting-rows'
 

@@ -7,9 +7,10 @@ import { describeLinkedEmails, readPrimaryAddress } from '../../lib/linked-email
 import { getDashboardStore } from '../../lib/dashboard-store'
 import { CHECKLIST_COOKIE, checklist, parsePrefs } from '../../lib/onboarding'
 import { getClaimStore } from '../../lib/claim-store'
-import { PLATFORM_LABELS } from '../../lib/claims'
+import { PLATFORM_LABELS } from '@blueyvatar/core/verification'
 import { listClaims, repoHandle } from '../../lib/claims-repo'
 import { PUBLIC_URL } from '../../lib/oauth'
+import { publicDeliveryBase } from '../../lib/delivery-base'
 import { getProfile, listImages, repoSession, type ProfileRecord } from '../../lib/repo'
 import { getStore } from '../../lib/store'
 import { SignedInAs } from '../../components/SignedInAs'
@@ -59,7 +60,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     handle = null
   }
   const target = qr && platforms.has(qr) ? qr : ''
-  const qrUrl = handle ? (target ? `${PUBLIC_URL}/go/${encodeURIComponent(handle)}/${target}` : `${PUBLIC_URL}/p/${handle}`) : null
+  const qrUrl = handle ? (target ? `${publicDeliveryBase()}/go/${encodeURIComponent(handle)}/${target}` : `${PUBLIC_URL}/p/${handle}`) : null
   const svg = qrUrl ? qrSvg(qrUrl, 256) : null
   const prefs = parsePrefs((await cookies()).get(CHECKLIST_COOKIE)?.value)
   const list =

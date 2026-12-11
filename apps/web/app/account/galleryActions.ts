@@ -1,29 +1,20 @@
 'use server'
 
-import { redirect } from 'next/navigation'
-import { currentDid } from '../../lib/auth'
-import { RepoError, repoSession } from '../../lib/repo'
+import { signedInDid } from '../../lib/auth'
+import { repoSession } from '../../lib/repo'
 import { limited } from '../../lib/rate-guard'
 import { prepareUpload } from '../../lib/server-resize'
 import { checkUploadForm } from '../../lib/upload-caps'
 import { screenUpload } from '../../lib/upload-screen'
 import { GALLERY_PLUS_MESSAGE, addGalleryImage, deleteGalleryImage, isPlus, moveGalleryImage, validateGalleryFields } from '../../lib/gallery'
-import { reportError } from '../../lib/obs'
+import { failureTo, makeBack } from '../../lib/action-run'
 
-const back = (key: 'galleryError' | 'galleryDone', value: string): never => redirect(`/account?${key}=${encodeURIComponent(value)}#gallery`)
+const back = makeBack<'galleryError' | 'galleryDone'>('/account', '#gallery')
 
-async function signedIn(): Promise<string> {
-  const did = await currentDid()
-  return did ?? redirect('/login')
-}
-
-function fail(err: unknown): never {
-  reportError('gallery action failed', err)
-  return back('galleryError', err instanceof RepoError ? err.message : 'Something went wrong. Try again.')
-}
+const fail = failureTo('gallery action failed', back, 'galleryError')
 
 export async function uploadGalleryImage(form: FormData): Promise<void> {
-  const did = await signedIn()
+  const did = await signedInDid()
   if (!(await isPlus(did))) return back('galleryError', GALLERY_PLUS_MESSAGE)
   const wait = await limited(['upload.did', 'upload.ip'], did)
   if (wait) return back('galleryError', wait)
@@ -55,7 +46,7 @@ export async function uploadGalleryImage(form: FormData): Promise<void> {
 }
 
 export async function removeGalleryImage(form: FormData): Promise<void> {
-  const did = await signedIn()
+  const did = await signedInDid()
   try {
     await deleteGalleryImage(await repoSession(did), String(form.get('rkey') ?? ''))
   } catch (err) {
@@ -65,7 +56,7 @@ export async function removeGalleryImage(form: FormData): Promise<void> {
 }
 
 export async function moveGallery(form: FormData): Promise<void> {
-  const did = await signedIn()
+  const did = await signedInDid()
   const direction = form.get('direction') === 'up' ? 'up' : 'down'
   try {
     await moveGalleryImage(await repoSession(did), String(form.get('rkey') ?? ''), direction)

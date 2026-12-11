@@ -5,7 +5,7 @@
  * https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/
  */
 import { parse } from 'tldts'
-import { fail, ok, type Check } from './records'
+import { fail, ok, type Check } from './check'
 
 export const APEX_MESSAGE =
   'That is a root domain. Custom profile domains work for subdomains such as me.example.com. ' +
@@ -37,16 +37,9 @@ export function validateCustomHostname(raw: string, reserved: readonly string[] 
   const info = parse(host, { allowPrivateDomains: true })
   if (info.isIp) return fail('Enter a hostname, not an IP address.')
   if (!info.domain || !info.publicSuffix || (!info.isIcann && !info.isPrivate)) return fail('That does not look like a public domain name.')
-  if (info.hostname === info.publicSuffix) return fail('That is a public suffix, not a domain you can own.')
   if (host === info.domain) return fail(APEX_MESSAGE)
   for (const r of reserved.map(normalizeHostname).filter(Boolean)) {
     if (host === r || host.endsWith(`.${r}`)) return fail('That hostname belongs to BlueyVatar and cannot be used.')
   }
   return ok(host)
-}
-
-/** True when the hostname is the registrable domain itself (an apex), per the public suffix list. */
-export function isApexDomain(raw: string): boolean {
-  const info = parse(normalizeHostname(raw), { allowPrivateDomains: true })
-  return !!info.domain && info.hostname === info.domain
 }

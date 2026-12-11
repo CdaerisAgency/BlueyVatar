@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { MAX_BLOB_BYTES, MAX_LONG_EDGE } from './upload-limits'
 import {
-  MAX_BLOB_BYTES,
-  MAX_LONG_EDGE,
   canAddImage,
   parseCropFields,
   imageLimit,

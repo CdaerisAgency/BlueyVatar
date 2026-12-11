@@ -31,7 +31,7 @@ export interface AuditRow {
   createdAt: Date
 }
 
-export type OrgResult<T = object> = ({ ok: true } & T) | { ok: false; error: string }
+export type OrgResult<T = object> = ({ ok: true } & T) | { ok: false; error: string; code?: 'already_member' }
 
 export const MAX_ORGS_PER_OWNER = 10
 export const MAX_MEMBERS = 50
@@ -112,7 +112,7 @@ export async function addMember(pool: pg.Pool, orgId: string, actor: string, did
     const count = (await c.query('SELECT count(*)::int AS n FROM organization_members WHERE org_id = $1', [orgId])).rows[0].n as number
     if (count >= MAX_MEMBERS) return { ok: false as const, error: `An organization can have up to ${MAX_MEMBERS} members.` }
     const ins = await c.query('INSERT INTO organization_members (org_id, did, role, added_by) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING', [orgId, target, role, actor])
-    if ((ins.rowCount ?? 0) === 0) return { ok: false as const, error: 'That account is already a member.' }
+    if ((ins.rowCount ?? 0) === 0) return { ok: false as const, error: 'That account is already a member.', code: 'already_member' as const }
     await recordOrgAudit(c, orgId, actor, 'member_added', target, role)
     return { ok: true as const }
   })

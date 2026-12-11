@@ -1,12 +1,23 @@
 /** Builds the sitemap documents from injected sources, so the exclusion rules are testable without Next or Postgres. */
 import { absoluteUrl, STATIC_PAGES } from './site'
 import { profileCanonical, SITEMAP_MAX_URLS, sitemapIndexXml, urlsetXml, type SitemapEntry } from './seo'
-import { filterByLabel, type LabelCheck, type SitemapProfile } from './sitemap-store'
+import { bskyLabelCheck, countEligibleProfiles, eligibleProfiles, filterByLabel, type LabelCheck, type SitemapProfile } from './sitemap-store'
+import { getPool } from './pool'
 
 export interface SitemapSource {
   count(): Promise<number>
   page(limit: number, offset: number): Promise<SitemapProfile[]>
   check: LabelCheck
+}
+
+/** The Postgres-backed source. Without DATABASE_URL (local dev) the sitemap lists static pages only. */
+export function pgSitemapSource(): SitemapSource {
+  const pool = getPool()
+  return {
+    count: async () => (pool ? countEligibleProfiles(pool) : 0),
+    page: async (limit, offset) => (pool ? eligibleProfiles(pool, limit, offset) : []),
+    check: bskyLabelCheck(),
+  }
 }
 
 export const staticEntries = (base: string): SitemapEntry[] => STATIC_PAGES.map((p) => ({ url: absoluteUrl(p, base) }))

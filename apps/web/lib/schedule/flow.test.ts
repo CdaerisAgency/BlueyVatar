@@ -93,6 +93,16 @@ describe('editing', () => {
     expect((await s.store.get(DID))!.schedule.weekly).toEqual([{ weekday: 0, image: 'b' }, { weekday: 1, image: 'a' }])
     expect((await setWeekly(s.deps, DID, { 3: 'zzz' })).ok).toBe(false)
   })
+  it('two day entries saved at once both stay', async () => {
+    const s = setup()
+    expect((await saveTimezone(s.deps, DID, 'UTC')).ok).toBe(true)
+    const results = await Promise.all([
+      setDateEntry(s.deps, DID, { date: '2026-12-25', image: 'a' }),
+      setDateEntry(s.deps, DID, { date: '2026-12-31', image: 'b' }),
+    ])
+    expect(results.map((r) => r.ok)).toEqual([true, true])
+    expect((await s.store.get(DID))!.schedule.dates.map((d) => d.date).sort()).toEqual(['2026-12-25', '2026-12-31'])
+  })
 })
 
 describe('tick', () => {

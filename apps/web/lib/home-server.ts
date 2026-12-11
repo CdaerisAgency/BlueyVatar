@@ -9,9 +9,6 @@ export function homeServerPhrase(host: string | null): string {
   return host ? `${HOME_SERVER_TERM} (${host})` : HOME_SERVER_TERM
 }
 
-/** The server name for button text: the real host, or a plain stand-in when it cannot be resolved. */
-export const serverLabel = (host: string | null): string => host ?? 'my home server'
-
 /** Host name of the signed-in user's own server, or null if it cannot be resolved. */
 export async function homeServerHost(did: string): Promise<string | null> {
   try {
@@ -19,8 +16,4 @@ export async function homeServerHost(did: string): Promise<string | null> {
   } catch {
     return null
   }
-}
-
-export async function homeServerFor(did: string): Promise<string> {
-  return homeServerPhrase(await homeServerHost(did))
 }

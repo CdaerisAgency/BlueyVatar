@@ -1,5 +1,6 @@
 import { PageMain } from '../../../components/Page'
 import { cleanId } from '@blueyvatar/hovercards'
+import { publicDeliveryBase } from '../../../lib/delivery-base'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Hovercard demo' }
@@ -8,7 +9,7 @@ export const metadata = { title: 'Hovercard demo' }
 export default async function HovercardDemo({ searchParams }: { searchParams: Promise<{ token?: string; id?: string }> }) {
   const { token = '', id = '' } = await searchParams
   const handle = cleanId(id) ?? 'example.bsky.social'
-  const api = process.env.PUBLIC_DELIVERY_URL || process.env.DELIVERY_URL || ''
+  const api = publicDeliveryBase()
   return (
     <PageMain>
       <h1>Hovercard demo</h1>

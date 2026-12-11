@@ -5,7 +5,7 @@ import { SignedInAs } from '../../../../components/SignedInAs'
 import { currentDid, requireDid } from '../../../../lib/auth'
 import { canManageMembership } from '../../../../lib/orgs/roles'
 import { getOrganization, listAudit, listMembers, memberRole, orgLicense } from '../../../../lib/orgs/store'
-import { getPool } from '../../../../lib/store'
+import { getPool } from '../../../../lib/pool'
 import { changeOrgRole, removeOrgMember } from '../actions'
 import { AddMemberForm } from './AddMemberForm'
 

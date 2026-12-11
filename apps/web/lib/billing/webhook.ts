@@ -5,8 +5,9 @@ import Stripe from 'stripe'
 import { missingForWebhook, tierForPrice, webhookSecret, type Env } from './config'
 import type { BillingStore, BillingTx, SubscriptionRow } from './store'
 import { log, metrics, reportError } from '../obs'
+import { siteUrl } from '../site'
 
-/** Events the endpoint acts on. Subscribe the Stripe webhook endpoint to exactly these (docs/deploy.md). */
+/** Events the endpoint acts on. Subscribe the Stripe webhook endpoint to exactly these (docs/deploy/stripe-v1.md). */
 export const HANDLED_EVENTS = [
   'checkout.session.completed',
   'customer.subscription.created',
@@ -18,9 +19,6 @@ export const HANDLED_EVENTS = [
   'subscription_schedule.updated',
   'subscription_schedule.completed',
 ] as const
-
-/** Thrown when an event cannot be applied yet (for example its customer is not linked). The endpoint answers 500 so Stripe retries. */
-export class RetryableBillingError extends Error {}
 
 /** A message queued while an event is applied. It is sent only after the event's transaction commits. */
 export interface PendingNotice {
@@ -37,7 +35,6 @@ export interface WebhookDeps {
   publicUrl?: string
 }
 
-const DEFAULT_PUBLIC_URL = 'https://blueyvatar.com'
 const PLAN_NAME: Record<string, string> = { business: 'Business', plus: 'Plus' }
 
 export interface WebhookResult {
@@ -113,7 +110,8 @@ async function onSubscription(tx: BillingTx, type: string, sub: SubscriptionObje
   const customer = idOf(sub.customer)
   if (!customer) return 'ignored: no customer'
   const did = isDid(sub.metadata?.did) ? sub.metadata!.did! : await tx.didForCustomer(customer)
-  if (!did) throw new RetryableBillingError(`customer ${customer} is not linked to a DID yet`)
+  // Not linked yet. The endpoint answers 500 so Stripe retries.
+  if (!did) throw new Error(`customer ${customer} is not linked to a DID yet`)
 
   if (await tx.isDeleted(did)) return 'ignored: the account owner deleted their data'
   const existing = await tx.getSubscription(sub.id)
@@ -212,7 +210,7 @@ async function onPaymentFailed(tx: BillingTx, inv: InvoiceObject, at: Date, now:
 }
 
 /** Applies one verified event. Returns a short description for logs. */
-export async function applyEvent(tx: BillingTx, event: Stripe.Event, now: Date, env: Env, out: PendingNotice[] = [], publicUrl = DEFAULT_PUBLIC_URL): Promise<string> {
+export async function applyEvent(tx: BillingTx, event: Stripe.Event, now: Date, env: Env, out: PendingNotice[] = [], publicUrl = siteUrl(env.PUBLIC_URL)): Promise<string> {
   const at = new Date(event.created * 1000)
   switch (event.type) {
     case 'checkout.session.completed':
@@ -255,7 +253,7 @@ export async function handleStripeWebhook(rawBody: string, signature: string | n
   try {
     let result = 'duplicate'
     const pending: PendingNotice[] = []
-    const publicUrl = deps.publicUrl ?? env.PUBLIC_URL ?? DEFAULT_PUBLIC_URL
+    const publicUrl = deps.publicUrl ?? siteUrl(env.PUBLIC_URL)
     const outcome = await deps.store.process(event.id, event.type, async (tx) => {
       pending.length = 0 // a transaction that is retried must not queue its messages twice
       result = await applyEvent(tx, event, now, env, pending, publicUrl)

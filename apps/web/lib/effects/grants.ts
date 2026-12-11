@@ -1,8 +1,10 @@
 import type pg from 'pg'
-import { DID_RE, recordAction } from '../admin/moderation'
+import { DID_RE } from '@blueyvatar/core/did'
+import { recordAction } from '../audit-log'
 import { inTx } from '../tx'
 import type { Plan } from '../records'
-import { EFFECT_ACCESS, type Check, type EffectId } from './catalog'
+import { EFFECT_ACCESS, type EffectId } from './catalog'
+import type { Check } from '../check'
 
 /**
  * Admin-issued free effect offers (issue #308). An offer feeds the `grants` argument of `canUse` and nothing else:
@@ -137,10 +139,6 @@ export async function listOffers(q: Q): Promise<Offer[]> {
     `SELECT ${COLS}, (SELECT array_agg(did ORDER BY did) FROM effect_offer_users u WHERE u.offer_id = o.id AND u.listed) AS dids FROM effect_offers o ORDER BY starts_at DESC, id DESC LIMIT 200`,
   )
   return rows.map((r) => toOffer(r, r.dids ?? []))
-}
-
-export async function getOffer(q: Q, id: number): Promise<Offer | null> {
-  return (await listOffers(q)).find((o) => o.id === id) ?? null
 }
 
 /** An offer is live when started, not over, and not ended early. */

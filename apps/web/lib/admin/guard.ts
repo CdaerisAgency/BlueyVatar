@@ -1,8 +1,8 @@
 import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
-import { currentDid } from '../auth'
+import { signedInDid } from '../auth'
 import { PUBLIC_URL } from '../oauth'
-import { getPool } from '../store'
+import { getPool } from '../pool'
 import { ADMIN_COOKIE, ADMIN_SESSION_TTL_MS, adminEnabled, isAdminDid } from './config'
 import { readAdminSession } from './session'
 
@@ -12,8 +12,7 @@ import { readAdminSession } from './session'
  */
 export async function requireAdminDid() {
   if (!adminEnabled()) return notFound()
-  const did = await currentDid()
-  if (!did) return redirect('/login')
+  const did = await signedInDid()
   if (!isAdminDid(did)) return notFound()
   const pool = getPool()
   if (!pool) return notFound()

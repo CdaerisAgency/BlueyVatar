@@ -1,32 +1,24 @@
 'use server'
 
-import { redirect, unstable_rethrow } from 'next/navigation'
-import { currentDid } from '../../../lib/auth'
-import { RepoError, deleteImage, listImages, repoSession, saveNewImage, setDefaultImage } from '../../../lib/repo'
+import { unstable_rethrow } from 'next/navigation'
+import { signedInDid } from '../../../lib/auth'
+import { deleteImage, listImages, repoSession, saveNewImage, setDefaultImage } from '../../../lib/repo'
 import { limited } from '../../../lib/rate-guard'
 import { validateNewImage } from '../../../lib/records'
 import { prepareUpload } from '../../../lib/server-resize'
-import { reportError } from '../../../lib/obs'
+import { failureTo, makeBack } from '../../../lib/action-run'
 import { checkUploadForm } from '../../../lib/upload-caps'
 import { screenUpload } from '../../../lib/upload-screen'
 import { pushAfterDefaultChange } from '../../../lib/push-server'
 import { stripImage } from '../../../lib/schedule/flow'
 import { getScheduleStore } from '../../../lib/schedule/store'
 
-const back = (key: 'error' | 'done', value: string): never => redirect(`/account/avatars?${key}=${encodeURIComponent(value)}`)
+const back = makeBack<'error' | 'done'>('/account/avatars')
 
-async function signedIn(): Promise<string> {
-  const did = await currentDid()
-  return did ?? redirect('/login')
-}
-
-function fail(err: unknown): never {
-  reportError('avatar action failed', err)
-  return back('error', err instanceof RepoError ? err.message : 'Something went wrong. Try again.')
-}
+const fail = failureTo('avatar action failed', back, 'error')
 
 export async function uploadImage(form: FormData): Promise<void> {
-  const did = await signedIn()
+  const did = await signedInDid()
   const wait = await limited(['upload.did', 'upload.ip'], did)
   if (wait) return back('error', wait)
   // Count and size are checked here whatever the browser resized; prepareUpload checks the type and dimensions and downscales.
@@ -60,7 +52,7 @@ export async function uploadImage(form: FormData): Promise<void> {
 }
 
 export async function makeDefault(form: FormData): Promise<void> {
-  const did = await signedIn()
+  const did = await signedInDid()
   try {
     const session = await repoSession(did)
     const target = (await listImages(session)).find((i) => i.rkey === String(form.get('rkey') ?? ''))
@@ -75,7 +67,7 @@ export async function makeDefault(form: FormData): Promise<void> {
 }
 
 export async function removeImage(form: FormData): Promise<void> {
-  const did = await signedIn()
+  const did = await signedInDid()
   const rkey = String(form.get('rkey') ?? '')
   if (!/^[A-Za-z0-9._~:-]{1,512}$/.test(rkey)) return back('error', 'Invalid image.')
   try {

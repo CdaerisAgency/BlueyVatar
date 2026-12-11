@@ -3,9 +3,10 @@ import { Button, ButtonLink } from '../../../components/Button'
 import { ratingFromLabels } from '@blueyvatar/core'
 import { redirect } from 'next/navigation'
 import { requireDid } from '../../../lib/auth'
-import { RepoError, blobUrl, blueskyAvatarCid, imageLabels, listImages, pdsUrl, repoSession, type StoredImage } from '../../../lib/repo'
+import { blobUrl, blueskyAvatarCid, imageLabels, listImages, pdsUrl, repoSession, type StoredImage, readFailureMessage } from '../../../lib/repo'
 import { canAddImage, imageLimit, limitMessage, uploadNotice } from '../../../lib/records'
 import { resolvePlan } from '../../../lib/plan'
+import { IMAGE_ALT_MAX, MAX_BLOB_MB, MAX_LONG_EDGE } from '../../../lib/upload-limits'
 import { getStore } from '../../../lib/store'
 import { describeLinkedEmails, readPrimaryAddress } from '../../../lib/linked-emails'
 import ImageFileInput from './ImageFileInput'
@@ -39,7 +40,7 @@ export default async function AvatarsPage({ searchParams }: { searchParams: Prom
     for (const app of PUSH_APPS) if (await hasPushPermission(session, app)) pushApps.push({ app, state: await store.get(did, app.id) })
     ;[images, pds, bskyCid] = await Promise.all([listImages(session), pdsUrl(session), blueskyAvatarCid(session).catch(() => null)])
   } catch (err) {
-    loadError = err instanceof RepoError ? err.message : 'Could not read your repository.'
+    loadError = readFailureMessage(err)
   }
   // The permission screen for an app on the Integrations page returns here: send the user back to finish the last step there.
   if (pushApps.some(({ state }) => !state.enabled && consentOpen(state))) redirect('/integrations')
@@ -131,7 +132,7 @@ export default async function AvatarsPage({ searchParams }: { searchParams: Prom
       <Section title="Import an image">
       {canAdd ? (
         <>
-          <p>Copy an avatar you already use into your repository. The image must be PNG or JPEG and at most 5 MB. Images above 4096 pixels on the long side are shrunk to fit.</p>
+          <p>Copy an avatar you already use into your repository. The image must be PNG or JPEG and at most {MAX_BLOB_MB} MB. Images above {MAX_LONG_EDGE} pixels on the long side are shrunk to fit.</p>
           <ul>
             <li>
               <a href="/account/avatars/import?source=bluesky">Import my profile avatar</a>
@@ -155,7 +156,7 @@ export default async function AvatarsPage({ searchParams }: { searchParams: Prom
         <form action={uploadImage} encType="multipart/form-data">
           <ImageFileInput />
           <label>
-            Alt text (up to 300 characters) <textarea name="alt" maxLength={3000} rows={2} />
+            Alt text (up to {IMAGE_ALT_MAX} characters) <textarea name="alt" maxLength={IMAGE_ALT_MAX} rows={2} />
           </label>
           <RatingFields />
           <label>

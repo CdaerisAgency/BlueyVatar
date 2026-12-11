@@ -10,7 +10,7 @@ import { checkKeyLimit } from '../../../lib/keys'
 import { isExpired } from '../../../lib/key-expiry'
 import { isScope, resolveScope } from '../../../lib/orgs/scope'
 import { getOrganization } from '../../../lib/orgs/store'
-import { getPool } from '../../../lib/store'
+import { getPool } from '../../../lib/pool'
 import { CreateKeyForm, KeyActions } from './KeyControls'
 
 export const metadata = { title: 'API keys' }

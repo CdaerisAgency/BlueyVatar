@@ -51,3 +51,5 @@ export const billingEnabled = (env: Env = process.env): boolean => missingForChe
 
 /** True when one plan can be bought: Checkout works and that plan's price is set. */
 export const planEnabled = (plan: PaidPlan, env: Env = process.env): boolean => missingForCheckout(env, plan).length === 0 && !!webhookSecret(env)
+/** A paid plan can be bought from this page: it is configured, and the account is not on an enterprise license. */
+export const canSwitchTo = (plan: PaidPlan, enterprise: boolean): boolean => planEnabled(plan) && !enterprise

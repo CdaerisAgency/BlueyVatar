@@ -1,12 +1,12 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { testDbUrl, useSchema } from '../testing/pg-schema'
 import { ADMIN_SESSION_TTL_MS, adminDids, adminEnabled, isAdminDid } from './config'
-import { accountSummary, blockAll, cleanReason, listActions, recordAction } from './moderation'
+import { accountSummary, blockAll, cleanReason, listActions } from './moderation'
+import { recordAction } from '../audit-log'
 import { decideAppeal } from './appeals'
 import { appealableActions, submitAppeal } from '../appeals'
 import { notifyReporters } from './followup'
-import { encryptJson } from '../token-crypto'
+import { encryptJson } from '@blueyvatar/core/verification'
 import { inTx } from '../tx'
 import { consumeTotp, createAdminSession, readAdminSession, revokeAdminSession } from './session'
 import { base32Decode, codeFor, matchStep, stepAt } from './totp'
@@ -53,29 +53,16 @@ describe('cleanReason', () => {
   })
 })
 
-const url = process.env.TEST_DATABASE_URL
-const schema = `t_admin_${process.pid}_${Date.now()}`
-const sql = (f: string) => readFileSync(new URL(`../../../../db/migrations/${f}`, import.meta.url), 'utf8')
-
-describe.skipIf(!url)('admin database operations', () => {
-  let pool: pg.Pool
+describe.skipIf(!testDbUrl)('admin database operations', () => {
   const purge = vi.fn(async () => true)
   const A = 'did:plc:admin1'
   const T = 'did:plc:target'
-  beforeAll(async () => {
-    const admin = new pg.Client({ connectionString: url })
-    await admin.connect()
-    await admin.query(`CREATE SCHEMA ${schema}`)
-    await admin.end()
-    pool = new pg.Pool({ connectionString: url, options: `-c search_path=${schema}` })
-    const dir = new URL('../../../../db/migrations/', import.meta.url)
-    for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) await pool.query(sql(f))
-    for (const [rkey, cid] of [['a', 'bafyaaaaaaaaaa'], ['b', 'bafybbbbbbbbbb']])
-      await pool.query(`INSERT INTO images (did, rkey, cid, mime_type, rating, created_at) VALUES ($1, $2, $3, 'image/png', 'g', now())`, [T, rkey, cid])
-  })
-  afterAll(async () => {
-    await pool?.query(`DROP SCHEMA ${schema} CASCADE`)
-    await pool?.end()
+  const pool = useSchema('admin', {
+    migrations: 'all',
+    setup: async (p) => {
+      for (const [rkey, cid] of [['a', 'bafyaaaaaaaaaa'], ['b', 'bafybbbbbbbbbb']])
+        await p.query(`INSERT INTO images (did, rkey, cid, mime_type, rating, created_at) VALUES ($1, $2, $3, 'image/png', 'g', now())`, [T, rkey, cid])
+    },
   })
   const report = async (did = T) =>
     Number((await pool.query(`INSERT INTO reports (target_did, source, reason, ip_hash, reporter_contact) VALUES ($1, 'profile', 'spam', 'h', 'r@x.test') RETURNING id`, [did])).rows[0].id)

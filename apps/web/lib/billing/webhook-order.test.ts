@@ -36,6 +36,14 @@ describe('same-second Stripe events', () => {
     await send(store, 'customer.subscription.deleted', sub({ status: 'canceled' }))
     expect(await store.subscriptionFor(DID)).toBeNull()
   })
+
+  it('an ended subscription in the same second is not reactivated', async () => {
+    const store = memoryBillingStore()
+    await send(store, 'customer.subscription.updated', sub({ status: 'active' }))
+    await send(store, 'customer.subscription.updated', sub({ status: 'canceled' }))
+    await send(store, 'customer.subscription.updated', sub({ status: 'active' }))
+    expect(await store.subscriptionFor(DID)).toBeNull()
+  })
 })
 
 describe('license_id stamped on a subscription', () => {

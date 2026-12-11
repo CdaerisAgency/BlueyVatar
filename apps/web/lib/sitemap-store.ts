@@ -42,37 +42,51 @@ export type LabelCheck = (did: string) => Promise<boolean>
 
 const APPVIEW = () => trimSlash(process.env.BSKY_APPVIEW_URL || 'https://public.api.bsky.app')
 const labelCache = new TtlCache<boolean>(6 * 60 * 60 * 1000, 100_000)
+/** Checks in progress, so concurrent sitemap requests for one account share one lookup. */
+const pendingLabels = new Map<string, Promise<boolean>>()
 
 /**
  * True when the Bluesky profile can be read without a login and has no `!no-unauthenticated` self-label.
  * It fails closed: a failed or non-200 read counts as hidden, so a labeled account is never listed by accident.
  */
 export function bskyLabelCheck(fetchImpl: typeof fetch = fetch): LabelCheck {
-  return async (did) => {
+  return (did) => {
     const hit = labelCache.get(did)
-    if (hit) return hit.value
-    let ok = false
-    try {
-      const res = await fetchImpl(`${APPVIEW()}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`, { signal: AbortSignal.timeout(5000) })
-      if (res.ok) {
-        const body = (await res.json()) as { labels?: { val?: unknown }[] }
-        ok = !selfLabelValues({ values: (body.labels ?? []).map((l) => ({ val: l.val })) }).includes('!no-unauthenticated')
-      }
-    } catch {
-      ok = false
-    }
-    labelCache.set(did, ok, ok ? undefined : 10 * 60 * 1000)
-    return ok
+    if (hit) return Promise.resolve(hit.value)
+    const running = pendingLabels.get(did)
+    if (running) return running
+    const check = readLabel(did, fetchImpl).finally(() => pendingLabels.delete(did))
+    pendingLabels.set(did, check)
+    return check
   }
 }
 
-/** Keeps the profiles whose account passes the label check, with a small fixed concurrency. */
-export async function filterByLabel(profiles: SitemapProfile[], check: LabelCheck, concurrency = 8): Promise<SitemapProfile[]> {
+async function readLabel(did: string, fetchImpl: typeof fetch): Promise<boolean> {
+  let ok = false
+  try {
+    const res = await fetchImpl(`${APPVIEW()}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`, { signal: AbortSignal.timeout(5000) })
+    if (res.ok) {
+      const body = (await res.json()) as { labels?: { val?: unknown }[] }
+      ok = !selfLabelValues({ values: (body.labels ?? []).map((l) => ({ val: l.val })) }).includes('!no-unauthenticated')
+    }
+  } catch {
+    ok = false
+  }
+  labelCache.set(did, ok, ok ? undefined : 10 * 60 * 1000)
+  return ok
+}
+
+/**
+ * Keeps the profiles whose account passes the label check, with a small fixed concurrency. Checks stop at the deadline:
+ * an account not checked in time is left out, like one that fails the check, so a slow label service cannot stall the sitemap.
+ */
+export async function filterByLabel(profiles: SitemapProfile[], check: LabelCheck, concurrency = 8, deadlineMs = 20_000): Promise<SitemapProfile[]> {
   const keep = new Array<boolean>(profiles.length).fill(false)
+  const until = Date.now() + deadlineMs
   let next = 0
   await Promise.all(
     Array.from({ length: Math.min(concurrency, profiles.length) }, async () => {
-      while (next < profiles.length) {
+      while (next < profiles.length && Date.now() < until) {
         const i = next++
         keep[i] = await check(profiles[i]!.did)
       }

@@ -14,11 +14,11 @@ export type ChecklistFacts = {
 
 export type ChecklistStep = { id: 'email' | 'avatar' | 'profile' | 'visibility' | 'view'; title: string; hint: string; href: string; done: boolean }
 
-export const PROFILE_FIELDS = ['jobTitle', 'company', 'location', 'pronouns', 'pronunciation', 'timezone'] as const
+const CHECKLIST_PROFILE_FIELDS = ['jobTitle', 'company', 'location', 'pronouns', 'pronunciation', 'timezone'] as const
 
 export function profileFilled(p: ChecklistFacts['profile']): boolean {
   if (!p) return false
-  return PROFILE_FIELDS.some((k) => typeof p[k] === 'string' && p[k]!.trim() !== '') || (p.interests ?? []).some((i) => i.trim() !== '')
+  return CHECKLIST_PROFILE_FIELDS.some((k) => typeof p[k] === 'string' && p[k]!.trim() !== '') || (p.interests ?? []).some((i) => i.trim() !== '')
 }
 
 export function checklist(f: ChecklistFacts): { steps: ChecklistStep[]; done: number; total: number; complete: boolean; next: ChecklistStep | null } {

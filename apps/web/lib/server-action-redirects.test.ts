@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { addClaim, verifyClaim } from '../app/account/claims/actions'
 import { makeDefault } from '../app/account/avatars/actions'
 import { pushImage } from '../app/integrations/actions'
-import { PLATFORM_LABELS, normalizeClaim } from './claims'
+import { PLATFORM_LABELS, normalizeClaim } from '@blueyvatar/core/verification'
 
 // next/navigation's redirect() throws a RedirectError; the real unstable_rethrow must let it pass through.
 const h = vi.hoisted(() => {
@@ -44,7 +44,16 @@ vi.mock('next/navigation', async (orig) => ({
     throw new h.Nav(url)
   },
 }))
-vi.mock('./auth', () => ({ currentDid: h.currentDid, oauthClient: vi.fn(), rememberNext: vi.fn() }))
+vi.mock('./auth', () => ({
+  currentDid: h.currentDid,
+  signedInDid: async () => {
+    const did = await h.currentDid()
+    if (!did) throw new h.Nav('/login')
+    return did
+  },
+  oauthClient: vi.fn(),
+  rememberNext: vi.fn(),
+}))
 vi.mock('./rate-guard', () => ({ limited: h.limited }))
 vi.mock('./obs', () => ({ reportError: h.reportError, log: { warn: vi.fn(), info: vi.fn() } }))
 vi.mock('./oauth', () => ({ PUBLIC_URL: 'https://bv.test', consentScope: vi.fn(), pushAppsEnabled: vi.fn(() => true) }))
@@ -52,9 +61,7 @@ vi.mock('./claim-store', () => ({ getClaimStore: () => ({ countClaims: h.countCl
 vi.mock('./claim-providers', () => ({ methodFor: h.methodFor, platformAvailable: h.platformAvailable }))
 vi.mock('./claims-repo', () => ({ createClaim: vi.fn(), getClaim: h.getClaim, listClaims: h.listClaims, putClaim: vi.fn(), repoHandle: h.repoHandle }))
 vi.mock('./github-oauth', () => ({ githubAuthorizeUrl: vi.fn(), githubConfig: vi.fn() }))
-vi.mock('./mastodon-oauth', () => ({ authorizeUrl: vi.fn(), registerApp: vi.fn() }))
-vi.mock('./safe-fetch', () => ({ safeFetch: vi.fn() }))
-vi.mock('./verify', () => ({ verifyRelMe: h.verifyRelMe }))
+vi.mock('@blueyvatar/core/verification', async (orig) => ({ ...(await orig<typeof import('@blueyvatar/core/verification')>()), authorizeUrl: vi.fn(), registerApp: vi.fn(), safeFetch: vi.fn(), verifyRelMe: h.verifyRelMe }))
 vi.mock('./verification-service', () => ({ attestVerified: h.attestVerified, coolingDown: h.coolingDown, removeClaim: vi.fn() }))
 vi.mock('./repo', () => ({ RepoError: h.RepoError, repoSession: h.repoSession, listImages: h.listImages, deleteImage: vi.fn(), saveNewImage: vi.fn(), setDefaultImage: vi.fn() }))
 vi.mock('./server-resize', () => ({ prepareUpload: vi.fn() }))

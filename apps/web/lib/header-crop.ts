@@ -20,11 +20,6 @@ export type HeaderRect = { x: number; y: number; width: number }
 /** Crop as sent in the form: integers in 1/10000 of the image. */
 export type HeaderCrop = { x: number; y: number; width: number }
 
-/** The old top, middle, or bottom choice from the first header editor (PR #400). Still accepted. */
-export const HEADER_FOCUS = ['top', 'center', 'bottom'] as const
-export type HeaderFocus = (typeof HEADER_FOCUS)[number]
-export const isHeaderFocus = (v: unknown): v is HeaderFocus => (HEADER_FOCUS as readonly unknown[]).includes(v)
-
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
 
 export const rectHeight = (r: HeaderRect) => r.width / HEADER_ASPECT
@@ -50,16 +45,12 @@ export function clampHeaderRect(r: HeaderRect, w: number, h: number): HeaderRect
   }
 }
 
-/** The region the old top, middle, or bottom choice kept: the full 3:1 width, centered across, at the chosen edge. */
-export function focusHeaderRect(focus: HeaderFocus, w: number, h: number): HeaderRect {
+/** The default region: full 3:1 width, centered across and down. */
+export function centerHeaderRect(w: number, h: number): HeaderRect {
   const width = Math.floor(fullHeaderWidth(w, h))
   const spare = h - width / HEADER_ASPECT
-  const y = focus === 'top' ? 0 : focus === 'bottom' ? spare : spare / 2
-  return clampHeaderRect({ width, x: (w - width) / 2, y }, w, h)
+  return clampHeaderRect({ width, x: (w - width) / 2, y: spare / 2 }, w, h)
 }
-
-/** The default region: full 3:1 width, centered. The same one the old "middle" choice kept. */
-export const centerHeaderRect = (w: number, h: number) => focusHeaderRect('center', w, h)
 
 export const headerZoomOf = (r: HeaderRect, w: number, h: number) => fullHeaderWidth(w, h) / r.width
 
@@ -125,7 +116,7 @@ export function headerCropFromRect(r: HeaderRect, w: number, h: number): HeaderC
   }
 }
 
-/** Reads the three form fields. Null (so the old focus or the center applies) unless all three are integers in range. */
+/** Reads the three form fields. Null (so the center applies) unless all three are integers in range. */
 export function parseHeaderCrop(x: unknown, y: unknown, width: unknown): HeaderCrop | null {
   const num = (v: unknown, min: number): number | null => {
     if (typeof v !== 'string' || !/^\d{1,5}$/.test(v)) return null
@@ -145,11 +136,8 @@ export function headerRectFromCrop(c: HeaderCrop, w: number, h: number): HeaderR
 
 /**
  * The crop for an upload form: the cropper's three fields (cropX, cropY, cropWidth) when all are valid,
- * else the old `focus` field (top, center, or bottom) from the first header editor, else the center.
+ * else the centered default.
  */
-export function headerCropChoice(form: { get(name: string): unknown }): HeaderCrop | HeaderFocus {
-  const crop = parseHeaderCrop(form.get('cropX'), form.get('cropY'), form.get('cropWidth'))
-  if (crop) return crop
-  const focus = form.get('focus')
-  return isHeaderFocus(focus) ? focus : 'center'
+export function headerCropChoice(form: { get(name: string): unknown }): HeaderCrop | 'center' {
+  return parseHeaderCrop(form.get('cropX'), form.get('cropY'), form.get('cropWidth')) ?? 'center'
 }

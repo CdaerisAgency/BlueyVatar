@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SCAN_REJECT_MESSAGE, type ContentScanner, type ScanResult } from '@blueyvatar/core'
-import { screenWith } from './upload-screen'
+import { screeningWarning, screenWith } from './upload-screen'
 
 const bytes = new Uint8Array([9, 9, 9])
 function setup(result: ScanResult, env: { SCAN_FAIL_CLOSED?: string } = {}) {
@@ -30,5 +30,15 @@ describe('screenWith', () => {
     const closed = setup(outage, { SCAN_FAIL_CLOSED: 'true' })
     expect((await closed.run()).ok).toBe(false)
     expect(closed.events).toMatchObject([{ outcome: 'outage_blocked' }])
+  })
+})
+
+describe('screeningWarning', () => {
+  it('warns while PhotoDNA is not fully configured', () => {
+    expect(screeningWarning({})).not.toBeNull()
+    expect(screeningWarning({ PHOTODNA_ENDPOINT: 'https://x' })).not.toBeNull()
+  })
+  it('is silent once both PhotoDNA settings are present', () => {
+    expect(screeningWarning({ PHOTODNA_ENDPOINT: 'https://x', PHOTODNA_KEY: 'k' })).toBeNull()
   })
 })

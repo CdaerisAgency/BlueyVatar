@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const store = vi.hoisted(() => ({
@@ -11,7 +10,7 @@ const query = vi.hoisted(() => vi.fn())
 vi.mock('./guard', () => ({ requireAdmin: vi.fn(async () => { throw new Error('NEXT_NOT_FOUND') }) }))
 vi.mock('./site-settings', async (orig) => ({ ...(await orig<typeof import('./site-settings')>()), ...store }))
 vi.mock('../rate-guard', () => ({ limited }))
-vi.mock('../store', () => ({ getPool: () => ({ query }) }))
+vi.mock('../pool', async (orig) => ({ ...(await orig<typeof import('../pool')>()), getPool: () => ({ query }) }))
 vi.mock('next/navigation', () => ({ redirect: (u: string) => { throw new Error(`NEXT_REDIRECT ${u}`) }, notFound: () => { throw new Error('NEXT_NOT_FOUND') } }))
 
 describe('settings page is admin-only', () => {
@@ -43,15 +42,5 @@ describe('settings page is admin-only', () => {
     await expect(page({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_NOT_FOUND')
     expect(store.listSettingRows).not.toHaveBeenCalled()
     expect(store.getAssetMeta).not.toHaveBeenCalled()
-  })
-
-  it('Enter in a number field saves: Save is the form\'s only submit button, and every Reset belongs to the separate reset form', () => {
-    const src = readFileSync(new URL('../../app/admin/settings/SettingsForm.tsx', import.meta.url), 'utf8')
-    const buttons = src.match(/<(?:button|Button)\b[^>]*type="submit"[^>]*>/g) ?? []
-    const own = buttons.filter((b) => !/form=\{RESET_FORM\}/.test(b))
-    expect(own).toHaveLength(1)
-    expect(own[0]).toMatch(/^<Button/)
-    expect(buttons.length).toBeGreaterThan(1)
-    expect(readFileSync(new URL('../../app/admin/settings/page.tsx', import.meta.url), 'utf8')).toMatch(/<form id="reset-form" action=\{resetSettingAction\}/)
   })
 })

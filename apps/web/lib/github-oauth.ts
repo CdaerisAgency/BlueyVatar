@@ -13,7 +13,7 @@ export function githubAuthorizeUrl(c: GithubConfig, redirectUri: string, state: 
   return `${AUTHORIZE}?${new URLSearchParams({ client_id: c.clientId, redirect_uri: redirectUri, scope: 'read:user', state, allow_signup: 'false' })}`
 }
 
-/** Exchanges the code and returns the account login, or null on any failure. The token is not kept. */
+/** Exchanges the code and returns the account login, or null when GitHub rejects the code or returns no login. Network errors throw. The token is not kept. */
 export async function githubLogin(c: GithubConfig, code: string, redirectUri: string, f: typeof fetch = fetch): Promise<string | null> {
   const t = await f(TOKEN, {
     method: 'POST',

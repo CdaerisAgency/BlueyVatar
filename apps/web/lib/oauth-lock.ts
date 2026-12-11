@@ -34,7 +34,7 @@ export class OAuthLockUnavailableError extends Error {
   }
 }
 
-/** In-process fallback for local dev with no DATABASE_URL: one promise chain per name. */
+/** In-process fallback when DATABASE_URL is unset (tests; local dev needs DATABASE_URL): one promise chain per name. */
 function inProcess<T>(name: string, fn: () => T | PromiseLike<T>): Promise<T> {
   const chains = (g.__bvOauthLocks ??= new Map())
   const prev = chains.get(name) ?? Promise.resolve()

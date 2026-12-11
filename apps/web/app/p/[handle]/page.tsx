@@ -4,11 +4,11 @@ import type { Metadata } from 'next'
 import AvatarRing from '../../../components/AvatarRing'
 import { siteUrl } from '../../../lib/site'
 import { PageMain } from '../../../components/Page'
-import { PLATFORM_LABELS } from '../../../lib/claims'
+import { PLATFORM_LABELS } from '@blueyvatar/core/verification'
 import { headers } from 'next/headers'
 import { resolvePlan } from '../../../lib/plan'
 import { recordProfileView } from '../../../lib/profile-views'
-import { getPool } from '../../../lib/store'
+import { getPool } from '../../../lib/pool'
 import { getDomainStore } from '../../../lib/domain-store'
 import { oembedDiscoveryUrl } from '../../../lib/oembed'
 import { jsonLdString, personJsonLd, profileCanonical } from '../../../lib/seo'
@@ -16,10 +16,11 @@ import { loadPrivateContact } from '../../../lib/public-contact'
 import { AVATAR_SIZES, avatarWebpSrcSet, pageAtprotoApps, pageColors, pageAllLinks, pageContactLinks, pageGallery, pageHeader, pageInterests, pageLanguages, pageWallets, profileMetadata, type PublicProfile } from '../../../lib/profile-page'
 import { ReportForm } from '../../report/ReportForm'
 import { ProfileShare } from '../../../components/ProfileShare'
+import { deliveryBase, publicDeliveryBase } from '../../../lib/delivery-base'
 
-const DELIVERY_URL = process.env.DELIVERY_URL ?? 'http://localhost:3001'
+const DELIVERY_URL = deliveryBase()
 // Link previews are fetched by outside crawlers, so the image needs the public delivery origin.
-const PUBLIC_DELIVERY_URL = process.env.PUBLIC_DELIVERY_URL || DELIVERY_URL
+const PUBLIC_DELIVERY_URL = publicDeliveryBase()
 
 const load = cache(async (handle: string): Promise<PublicProfile | null> => {
   const res = await fetch(`${DELIVERY_URL}/profile/${encodeURIComponent(handle)}`, { next: { revalidate: 300 } })
@@ -63,7 +64,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
   const apps = pageAtprotoApps(p)
   const interests = pageInterests(p)
   const colors = pageColors(p)
-  const webpSrcSet = avatarWebpSrcSet(p, DELIVERY_URL)
+  const webpSrcSet = avatarWebpSrcSet(p, PUBLIC_DELIVERY_URL)
   const plus = (await resolvePlan(p.did)) === 'plus'
   const gallery = pageGallery(p, plus)
   const header = pageHeader(p, plus)
@@ -85,11 +86,11 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
           <div className="relative mb-5 aspect-[3/1] w-full overflow-hidden rounded-bv-card bg-bv-white">
             {/* Signed delivery path, never a raw PDS URL. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`${DELIVERY_URL}${header.url}`} alt={header.alt} className="size-full object-cover" referrerPolicy="no-referrer" />
+            <img src={`${PUBLIC_DELIVERY_URL}${header.url}`} alt={header.alt} className="size-full object-cover" referrerPolicy="no-referrer" />
             {header.textColor && <h1 className="absolute inset-x-0 bottom-0 m-0 px-4 py-3 text-left" style={{ color: header.textColor }}>{name}</h1>}
           </div>
         )}
-        {p.avatar && <AvatarRing src={`${DELIVERY_URL}${p.avatar.url}`} alt="" size={380} referrerPolicy="no-referrer" priority {...(webpSrcSet ? { webpSrcSet, sizes: AVATAR_SIZES } : {})} />}
+        {p.avatar && <AvatarRing src={`${PUBLIC_DELIVERY_URL}${p.avatar.url}`} alt="" size={380} referrerPolicy="no-referrer" priority {...(webpSrcSet ? { webpSrcSet, sizes: AVATAR_SIZES } : {})} />}
         {!(header && header.textColor) && <h1 className="mt-5 mb-2">{name}</h1>}
         {p.pronouns && <p>{p.pronouns}</p>}
         {(p.jobTitle || p.company) && <p>{[p.jobTitle, p.company].filter(Boolean).join(', ')}</p>}
@@ -163,7 +164,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
               <figure className="m-0">
                 {/* Signed delivery paths, never raw PDS URLs. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`${DELIVERY_URL}${g.url}`} alt={g.caption ?? ''} loading="lazy" referrerPolicy="no-referrer" className="aspect-square w-full rounded-bv-card border border-solid border-bv-line bg-bv-white object-cover" />
+                <img src={`${PUBLIC_DELIVERY_URL}${g.url}`} alt={g.caption ?? ''} loading="lazy" referrerPolicy="no-referrer" className="aspect-square w-full rounded-bv-card border border-solid border-bv-line bg-bv-white object-cover" />
                 {g.caption && <figcaption className="mt-1 text-sm text-bv-ink-2">{g.caption}</figcaption>}
               </figure>
             </li>

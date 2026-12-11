@@ -3,10 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { emailHash, emailMd5 } from '@blueyvatar/core'
 import { newPending } from './codes'
 import { HOLD_MS, MAX_LINKED_EMAILS, decideLink } from './email-policy'
-import type { EmailSender } from './email'
+import type { EmailSender } from '@blueyvatar/core/verification'
 import { confirmLink, sendCode } from './link'
 import { emailDomain } from './mask'
-import { decryptJson, encryptJson } from './token-crypto'
+import { decryptJson, encryptJson } from '@blueyvatar/core/verification'
 import { memoryStore, pgStore, type Store } from './store'
 import { createSchemaPool, testDbUrl, useSchema } from './testing/pg-schema'
 
@@ -283,7 +283,7 @@ function suite(name: string, make: () => Promise<{ store: Store; age?: (ms: numb
       const H = 'did:plc:deleted'
       await store.links.link(h(401), H, 'code')
       await store.links.link(h(402), H, 'code')
-      await store.codes.put(newPending(H, h(403), 'm', '123456', Date.now()))
+      await store.codes.put(newPending(H, h(403), 'm', '123456', Date.now(), 'b'.repeat(32), 'v1:test', 'example.com'))
       expect(await store.links.releaseAll(H)).toBe(2)
       expect(await store.links.list(H)).toHaveLength(0)
       expect(await store.codes.get(H)).toBeUndefined()
@@ -329,7 +329,7 @@ if (testDbUrl) {
       await expect(pool.query(`INSERT INTO email_links (email_hash, did, method, email_domain) VALUES ($1, 'did:plc:d16', 'code', 'has space.com')`, [h(604)])).rejects.toThrow()
     })
 
-    it('0007 backfills one primary per DID and enforces cap and single primary in the database', async () => {
+    it('0010 backfills one primary per DID and enforces cap and single primary in the database', async () => {
       await pool.query(`INSERT INTO email_links (email_hash, did, method, verified_at) VALUES ($1, 'did:plc:old', 'code', now() - interval '2 days'), ($2, 'did:plc:old', 'code', now() - interval '1 day')`, [h(1), h(2)])
       await pool.query(m('0010_email_ownership'))
       await pool.query(m('0013_notice_emails'))

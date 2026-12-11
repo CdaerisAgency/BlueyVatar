@@ -1,6 +1,6 @@
 import type pg from 'pg'
 import { LOCK_MINUTES, SKIP_HOURS, canViewChildSafety, type QueueName } from '@blueyvatar/core/moderation'
-import type { Q } from './moderation'
+import type { Q } from '../audit-log'
 import { ORDER_BY, QUEUE_WHERE } from './review-queue'
 import { inTx } from '../tx'
 

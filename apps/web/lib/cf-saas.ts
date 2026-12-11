@@ -17,7 +17,7 @@
  * A hostname is ready when result.status and result.ssl.status are both "active" and the
  * customer's CNAME points at our target (same getting-started page).
  */
-export type CfConfig = { zoneId: string; token: string; fetchImpl?: typeof fetch }
+export type CfConfig = { zoneId: string; token: string }
 
 export function cfSaasConfig(env: Record<string, string | undefined> = process.env): CfConfig | null {
   const zoneId = env.CF_SAAS_ZONE_ID?.trim()
@@ -84,7 +84,7 @@ export class CfError extends Error {
 }
 
 async function call(cfg: CfConfig, method: string, path: string, body?: unknown): Promise<CfHostname | null> {
-  const res = await (cfg.fetchImpl ?? fetch)(`https://api.cloudflare.com/client/v4/zones/${encodeURIComponent(cfg.zoneId)}/custom_hostnames${path}`, {
+  const res = await fetch(`https://api.cloudflare.com/client/v4/zones/${encodeURIComponent(cfg.zoneId)}/custom_hostnames${path}`, {
     method,
     headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),

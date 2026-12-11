@@ -1,5 +1,6 @@
 import type { LinkRow } from './store'
-import { decryptJson } from './token-crypto'
+import { decryptJson } from '@blueyvatar/core/verification'
+import { reportError } from './obs'
 
 export type LinkedEmailView = {
   /** The full address (for the signed-in owner) or a masked form such as `***@cdaeris.com`. */
@@ -32,7 +33,8 @@ export function readPrimaryAddress(enc: string | undefined, decrypt: (e: string)
   if (!enc) return null
   try {
     return decrypt(enc)
-  } catch {
+  } catch (err) {
+    reportError('primary address could not be read', err)
     return null
   }
 }

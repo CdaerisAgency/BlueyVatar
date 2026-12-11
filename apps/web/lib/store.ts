@@ -7,11 +7,6 @@ import { memoryOauthStores, pgOauthStores } from './oauth-stores'
 import { singleton } from './pool'
 import { memorySessions, pgSessions, type WebSessions } from './web-sessions'
 
-// Kept so older importers keep working after the split.
-export { getPool } from './pool'
-export { releaseAllPg } from './email-links-pg'
-export { SESSION_TOUCH_MS, type WebSession } from './web-sessions'
-
 export type LinkMethod = 'trusted_pds' | 'code'
 /** `emailDomain` is the domain of the linked address, or null for links made before migration 0016. `emailEnc` is the address encrypted (`v1:` envelope), or null for links made before migration 0037. */
 export type LinkRow = { emailHash: string; method: LinkMethod; verifiedAt: Date; primary: boolean; emailDomain: string | null; emailEnc: string | null }
@@ -199,7 +194,7 @@ export function pgStore(pool: pg.Pool): Store {
   }
 }
 
-/** Postgres when DATABASE_URL is set, otherwise in-memory (dev only, lost on restart). */
+/** Postgres, from DATABASE_URL. Outside tests, singleton() throws without it, so local dev needs DATABASE_URL too. */
 export function getStore(): Store {
   return singleton('__bvStore', pgStore, memoryStore)
 }

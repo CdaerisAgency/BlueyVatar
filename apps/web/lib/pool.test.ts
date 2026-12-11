@@ -16,7 +16,7 @@ vi.mock('pg', () => {
 })
 vi.mock('./obs', () => ({ log: { warn: vi.fn() } }))
 
-import { getLockPool } from './pool'
+import { getLockPool, singleton } from './pool'
 
 describe('getLockPool', () => {
   afterEach(() => {
@@ -34,5 +34,27 @@ describe('getLockPool', () => {
     for (let i = 0; i < 50; i++) getLockPool()
     expect(created).toHaveLength(1)
     expect(created[0]!.listeners.error).toHaveLength(1)
+  })
+})
+
+describe('singleton', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    delete process.env.DATABASE_URL
+    delete (globalThis as Record<string, unknown>).__bvTestSingleton
+  })
+
+  it('refuses the in-memory store outside tests when DATABASE_URL is unset', () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    expect(() => singleton('__bvTestSingleton', () => 'pg', () => 'mem')).toThrow('DATABASE_URL')
+  })
+
+  it('uses the in-memory store under NODE_ENV=test', () => {
+    expect(singleton('__bvTestSingleton', () => 'pg', () => 'mem')).toBe('mem')
+  })
+
+  it('uses Postgres when DATABASE_URL is set', () => {
+    process.env.DATABASE_URL = 'postgres://localhost/test'
+    expect(singleton('__bvTestSingleton', () => 'pg', () => 'mem')).toBe('pg')
   })
 })

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { currentViewer } from '../../../lib/viewer'
-import { publicDeliveryBase } from '../../../lib/avatar-preview'
+import { publicDeliveryBase } from '../../../lib/delivery-base'
 import { reportError } from '../../../lib/obs'
 import { viewerPayload } from '../../../lib/viewer-core'
 

@@ -1,6 +1,7 @@
 import { handleFromProfileUrl, oembedBody } from '../../lib/oembed'
 import { loadCardProfile } from '../../lib/profile-card'
 import { siteUrl } from '../../lib/site'
+import { deliveryBase } from '../../lib/delivery-base'
 
 const json = (body: unknown, status: number, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
@@ -21,7 +22,7 @@ export async function GET(req: Request): Promise<Response> {
   const site = siteUrl()
   const handle = handleFromProfileUrl(target, site)
   if (!handle) return json({ error: 'Not found' }, 404)
-  const load = await loadCardProfile(handle, { deliveryUrl: process.env.DELIVERY_URL ?? 'http://localhost:3001' })
+  const load = await loadCardProfile(handle, { deliveryUrl: deliveryBase() })
   if (load.kind === 'busy') return json({ error: 'Try again soon' }, 503, { 'retry-after': '30' })
   if (load.kind === 'error') return json({ error: 'The profile could not be loaded' }, 502)
   if (load.kind !== 'ok') return json({ error: 'Not found' }, 404)

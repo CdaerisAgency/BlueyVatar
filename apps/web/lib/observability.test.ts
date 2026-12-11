@@ -13,15 +13,18 @@ describe('web observability', () => {
     expect(b.headers.get('x-request-id')).toBe('trace-abcdef12')
   })
 
-  it('/api/health answers ok without a database and echoes the id', async () => {
-    const saved = process.env.DATABASE_URL
+  it('/api/health answers 503 without a database outside tests and echoes the id', async () => {
+    const savedUrl = process.env.DATABASE_URL
     delete process.env.DATABASE_URL
+    vi.stubEnv('NODE_ENV', 'production')
     try {
       const r = await health(new Request('http://localhost/api/health', { headers: { 'x-request-id': 'trace-abcdef12' } }))
-      expect(r.status).toBe(200)
+      expect(r.status).toBe(503)
+      expect(await r.json()).toEqual({ database: 'not configured' })
       expect(r.headers.get('x-request-id')).toBe('trace-abcdef12')
     } finally {
-      if (saved !== undefined) process.env.DATABASE_URL = saved
+      if (savedUrl !== undefined) process.env.DATABASE_URL = savedUrl
+      vi.unstubAllEnvs()
     }
   })
 

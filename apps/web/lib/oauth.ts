@@ -4,8 +4,9 @@
  * stored in Infisical and loaded at runtime; it is never committed.
  */
 import { PUSH_APPS } from './push-apps'
+import { siteUrl } from './site'
 
-export const PUBLIC_URL = process.env.PUBLIC_URL ?? 'https://blueyvatar.com'
+export const PUBLIC_URL = siteUrl()
 
 /** NSID of the permission set published by tools/lexicon (docs/deploy.md, "Publish the lexicons"). */
 export const PERMISSION_SET_NSID = 'com.blueyvatar.authFull'
@@ -19,9 +20,6 @@ export function usePermissionSet(env: Record<string, string | undefined> = proce
   const v = env.OAUTH_USE_PERMISSION_SET?.trim().toLowerCase()
   return v === 'true' || v === '1'
 }
-
-/** The Bluesky profile collection. Its settings live in the app registry (`push-apps.ts`). */
-export const BSKY_PROFILE_COLLECTION = 'app.bsky.actor.profile'
 
 /**
  * The scope that lets blueyvatar write one app's profile record: create and update, limited to that collection.
