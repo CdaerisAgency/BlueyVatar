@@ -13,7 +13,7 @@ Every app writes one JSON object per line to stdout (warn and error go to stderr
 
 `LOG_LEVEL` (`debug`, `info`, `warn`, `error`; default `info`) sets the minimum level. Delivery logs one `request` line per request with the route pattern (for example `/avatar/:hash`), status, and duration. It never logs the path parameters, query string, or client IP, so no handle, hash, or key reaches the log (spec section 9). Successful `getBlob` lines are `debug`; failures are `warn`. Fly keeps recent logs for `fly logs` only, and any longer retention needs a log shipper (**unconfirmed**, not researched here). The spec requires a short, published retention period for request logs (section 9). Which period to publish is open.
 
-The CLI tools (`pnpm ops:block`) and the browser hovercards script still print plain text on purpose, and the development email sender prints the code to the console when `RESEND_API_KEY` is unset.
+The CLI tools (`pnpm ops:block`) and the browser hovercards script still print plain text on purpose. The development email sender logs the message body to the console when `RESEND_API_KEY` is unset. Production needs `RESEND_API_KEY` to send mail, and sends fail without it; production never logs the body.
 
 ### Request ids
 
