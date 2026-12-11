@@ -16,7 +16,6 @@ import { SignedInAs } from '../../../components/SignedInAs'
 
 export const metadata = { title: 'Linked accounts' }
 
-
 const HELP: Record<string, string> = {
   github: 'GitHub asks you to sign in once. BlueyVatar reads only your username.',
   mastodon: 'Your Mastodon instance asks you to sign in once. BlueyVatar reads only your account address.',

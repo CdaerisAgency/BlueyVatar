@@ -13,7 +13,6 @@ import { SignedInAs } from '../../../components/SignedInAs'
 
 export const metadata = { title: 'Effects' }
 
-
 const STATE_TEXT = {
   off: 'Out-of-office is off.',
   scheduled: 'Scheduled. It turns on by itself at the start of the first day.',

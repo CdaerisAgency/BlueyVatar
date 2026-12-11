@@ -25,7 +25,6 @@ import { ShareSection } from './ShareSection'
 
 export const metadata = { title: 'Overview' }
 
-
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ error?: string; qr?: string; galleryError?: string; galleryDone?: string }> }) {
   const did = await requireDid('/account')
   const { error, qr, galleryError, galleryDone } = await searchParams

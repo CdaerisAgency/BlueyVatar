@@ -19,7 +19,6 @@ import { cancelPlanChange, cancelSubscription, openPortal, resumeSubscription, s
 
 export const metadata = { title: 'Plan and billing' }
 
-
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; error?: string; done?: string; change?: string; org?: string }> }) {
   const did = await requireDid('/account/billing')
   const q = await searchParams
