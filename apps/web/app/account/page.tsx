@@ -13,6 +13,7 @@ import { PUBLIC_URL } from '../../lib/oauth'
 import { publicDeliveryBase } from '../../lib/delivery-base'
 import { getProfile, listImages, repoSession, type ProfileRecord } from '../../lib/repo'
 import { getStore } from '../../lib/store'
+import { reportError } from '../../lib/obs'
 import { SignedInAs } from '../../components/SignedInAs'
 import { AvatarUrlSection } from './AvatarUrlSection'
 import { ChecklistSection } from './ChecklistSection'
@@ -56,7 +57,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         platforms.set(c.value.platform.toLowerCase(), PLATFORM_LABELS[c.value.platform] ?? c.value.platform)
       }
     }
-  } catch {
+  } catch (err) {
+    reportError('account page lookup failed', err)
     handle = null
   }
   const target = qr && platforms.has(qr) ? qr : ''

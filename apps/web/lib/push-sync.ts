@@ -2,7 +2,7 @@ import { ratingFromLabels } from '@blueyvatar/core'
 import { currentAvatar, pushMessages, restoreProfileAvatar, setProfileAvatar, type HomeServer, type PushFailed, type PushResult } from './push-profile'
 import { PUSH_APPS, type PushApp } from './push-apps'
 import type { PushStore } from './push-store'
-import { HOME_SERVER_TERM } from './home-server'
+import { HOME_SERVER_TERM, isExpectedHomeServerError } from './home-server'
 import { readCapped } from './import'
 import { grantsProfileWrite } from './oauth'
 import { imageLabels, type StoredImage } from './repo'
@@ -26,6 +26,7 @@ export type SyncOutcome = { ok: boolean; changed: boolean; message: string }
 
 export const RATING_BLOCKED_MESSAGE = 'Images rated R or X cannot be sent to your profile. Choose a G or PG image.'
 export const ALREADY_MATCHES_MESSAGE = 'Your profile picture already shows this image.'
+export const UNEXPECTED_MESSAGE = 'Something went wrong. We were notified.'
 export const firstAutoNotice = (app: PushApp): string => `We changed your ${app.name} profile picture to match your default image. You can undo it below, or turn this off on the Integrations page.`
 
 /** Null when the image may be pushed, else the reason it may not. Only G and PG images may. */
@@ -42,6 +43,7 @@ export async function hasPushPermission(session: SyncSession, app: PushApp): Pro
   try {
     return grantsProfileWrite(app.collection, (await session.getTokenInfo(false)).scope)
   } catch (err) {
+    if (!isExpectedHomeServerError(err)) throw err
     reportError('push permission check failed', err)
     return false
   }
@@ -51,13 +53,18 @@ async function loadSource(session: HomeServer, image: StoredImage): Promise<Uint
   try {
     const res = await session.fetchHandler(`/xrpc/com.atproto.sync.getBlob?${new URLSearchParams({ did: session.did, cid: image.value.image.ref.$link })}`, { signal: AbortSignal.timeout(8000) })
     return res.ok ? await readCapped(res, MAX_BLOB_BYTES) : null
-  } catch {
+  } catch (err) {
+    // An unreachable or slow home server is expected, and the caller tells the user. Anything else goes on to the caller's report.
+    if (!isExpectedHomeServerError(err)) throw err
     return null
   }
 }
 
 const failure = (message: string): SyncOutcome => ({ ok: false, changed: false, message })
 const fromResult = (r: PushFailed): SyncOutcome => failure(r.message)
+
+/** The message that ends a push: the home-server message for an expected failure, the generic one for anything else. */
+const messageFor = (err: unknown, expected: string): string => (isExpectedHomeServerError(err) ? expected : UNEXPECTED_MESSAGE)
 
 /**
  * Sends one stored image to one app. `auto` marks a change made by the switch rather than the button.
@@ -94,7 +101,7 @@ export async function pushToApp(session: SyncSession, app: PushApp, image: Store
     return { ok: true, changed: true, message: first ? firstAutoNotice(app) : `Your ${app.name} profile picture was updated.` }
   } catch (err) {
     reportError('push to app failed', err)
-    return failure(messages.home_server)
+    return failure(messageFor(err, messages.home_server))
   }
 }
 
@@ -116,7 +123,7 @@ export async function syncAfterDefaultChange(session: SyncSession, defaultImage:
     return notes.length ? notes.join(' ') : null
   } catch (err) {
     reportError('default image push failed', err)
-    return null
+    return isExpectedHomeServerError(err) ? null : UNEXPECTED_MESSAGE
   }
 }
 
@@ -139,7 +146,7 @@ export async function restorePrevious(session: SyncSession, app: PushApp, deps: 
     return { ok: true, changed: true, message: `Your previous ${app.name} picture is back.` }
   } catch (err) {
     reportError('push restore failed', err)
-    return failure(messages.home_server)
+    return failure(messageFor(err, messages.home_server))
   }
 }
 
@@ -170,7 +177,7 @@ export async function enableApp(session: SyncSession, app: PushApp, defaultImage
     return { kind: 'enabled', message: `Pushing to ${app.name} is on, but your picture was not sent yet. ${out.message}` }
   } catch (err) {
     reportError('push enable failed', err)
-    return { kind: 'error', message: messages.home_server }
+    return { kind: 'error', message: messageFor(err, messages.home_server) }
   }
 }
 

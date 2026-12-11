@@ -3,11 +3,12 @@ import { Button, ButtonLink } from '../../../components/Button'
 import { ratingFromLabels } from '@blueyvatar/core'
 import { redirect } from 'next/navigation'
 import { requireDid } from '../../../lib/auth'
-import { blobUrl, blueskyAvatarCid, imageLabels, listImages, pdsUrl, repoSession, type StoredImage, readFailureMessage } from '../../../lib/repo'
+import { blobUrl, blueskyAvatarCid, imageLabels, listImages, pdsUrl, repoSession, RepoError, type StoredImage, readFailureMessage } from '../../../lib/repo'
 import { canAddImage, imageLimit, limitMessage, uploadNotice } from '../../../lib/records'
 import { resolvePlan } from '../../../lib/plan'
 import { IMAGE_ALT_MAX, MAX_BLOB_MB, MAX_LONG_EDGE } from '../../../lib/upload-limits'
 import { getStore } from '../../../lib/store'
+import { reportError } from '../../../lib/obs'
 import { describeLinkedEmails, readPrimaryAddress } from '../../../lib/linked-emails'
 import ImageFileInput from './ImageFileInput'
 import RatingFields from './RatingFields'
@@ -40,6 +41,7 @@ export default async function AvatarsPage({ searchParams }: { searchParams: Prom
     for (const app of PUSH_APPS) if (await hasPushPermission(session, app)) pushApps.push({ app, state: await store.get(did, app.id) })
     ;[images, pds, bskyCid] = await Promise.all([listImages(session), pdsUrl(session), blueskyAvatarCid(session).catch(() => null)])
   } catch (err) {
+    if (!(err instanceof RepoError)) reportError('avatars page load failed', err)
     loadError = readFailureMessage(err)
   }
   // The permission screen for an app on the Integrations page returns here: send the user back to finish the last step there.

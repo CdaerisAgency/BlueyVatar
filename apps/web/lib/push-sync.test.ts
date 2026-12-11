@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pushApp } from './push-apps'
 import { pushMessages } from './push-profile'
-import { ALREADY_MATCHES_MESSAGE, disableApp, enableApp, RATING_BLOCKED_MESSAGE, firstAutoNotice, pushBlockReason, pushToApp, restorePrevious, syncAfterDefaultChange, syncsAfterImport, type SyncDeps } from './push-sync'
+import { ALREADY_MATCHES_MESSAGE, disableApp, enableApp, RATING_BLOCKED_MESSAGE, firstAutoNotice, pushBlockReason, pushToApp, restorePrevious, syncAfterDefaultChange, syncsAfterImport, UNEXPECTED_MESSAGE, type SyncDeps } from './push-sync'
 import { memoryPushStore } from './push-store'
 import { mockHomeServer, testJpeg } from './testing/push-test-server'
 import type { StoredImage } from './repo'
@@ -184,6 +184,17 @@ describe('automatic push', () => {
     }
     const note = await syncAfterDefaultChange(h.server, image, deps)
     expect(note).toContain('did not')
+  })
+
+  it('an unexpected error shows the generic message, not the home-server one', async () => {
+    const { h, image, store, deps } = await setup()
+    await store.setEnabled(DID, 'bluesky', true)
+    h.server.fetchHandler = async () => {
+      throw new Error('bug in the sync code')
+    }
+    const note = await syncAfterDefaultChange(h.server, image, deps)
+    expect(note).toContain(UNEXPECTED_MESSAGE)
+    expect(note).not.toContain('could not be reached')
   })
 
   it('writes nothing when the default came from importing the Bluesky avatar', async () => {

@@ -1,6 +1,6 @@
 import type { CropParams } from '@blueyvatar/core'
 import { prepareAvatar } from './push-avatar-image'
-import { HOME_SERVER_TERM } from './home-server'
+import { HOME_SERVER_TERM, isExpectedHomeServerError } from './home-server'
 import { limitLabel, type PushApp } from './push-apps'
 import type { BlobRef } from './repo'
 
@@ -44,7 +44,9 @@ async function readProfile(server: HomeServer, app: PushApp): Promise<Read> {
   let res: Response
   try {
     res = await server.fetchHandler(`/xrpc/com.atproto.repo.getRecord?${new URLSearchParams({ repo: server.did, collection: app.collection, rkey: 'self' })}`)
-  } catch {
+  } catch (err) {
+    // An unreachable server or an expired sign-in is expected and shows as the home-server message. Any other error is a bug, so it is thrown on.
+    if (!isExpectedHomeServerError(err)) throw err
     return 'home_server'
   }
   if (res.ok) {
@@ -69,7 +71,9 @@ async function writeAvatar(server: HomeServer, app: PushApp, current: { cid: str
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ repo: server.did, collection: app.collection, rkey: 'self', record, swapRecord: current.cid }),
     })
-  } catch {
+  } catch (err) {
+    // An unreachable server or an expired sign-in is expected and shows as the home-server message. Any other error is a bug, so it is thrown on.
+    if (!isExpectedHomeServerError(err)) throw err
     return fail(app, 'home_server')
   }
   if (res.ok) return { ok: true, avatar: next, previous: previous ?? null, created: false }
@@ -91,7 +95,9 @@ async function createProfile(server: HomeServer, app: PushApp, next: BlobRef): P
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ repo: server.did, collection: app.collection, rkey: 'self', record: { $type: app.collection, avatar: next } }),
     })
-  } catch {
+  } catch (err) {
+    // An unreachable server or an expired sign-in is expected and shows as the home-server message. Any other error is a bug, so it is thrown on.
+    if (!isExpectedHomeServerError(err)) throw err
     return fail(app, 'home_server')
   }
   if (res.ok) return { ok: true, avatar: next, previous: null, created: true }
@@ -107,7 +113,9 @@ async function uploadAvatar(server: HomeServer, bytes: Uint8Array, mime: string)
     if (!res.ok) return codeFor(res.status)
     const blob = ((await res.json()) as { blob?: BlobRef }).blob
     return blob ?? 'home_server'
-  } catch {
+  } catch (err) {
+    // An unreachable server or an expired sign-in is expected and shows as the home-server message. Any other error is a bug, so it is thrown on.
+    if (!isExpectedHomeServerError(err)) throw err
     return 'home_server'
   }
 }
