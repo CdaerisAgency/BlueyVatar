@@ -1,3 +1,4 @@
+import { selfLabelHidesAccount } from './label-block.js'
 import { IdResolver } from '@atproto/identity'
 import {
   BLUESKY_PROFILE_ADAPTER, LabelView, detectAtprotoAppsForRepo, activeAdapters, getPath, isHandle, ratingFromLabels, readBlobRef, selfLabelValues,
@@ -8,9 +9,6 @@ import { bytesMatchCid } from './cid.js'
 import { imageUri } from './label-block.js'
 import { BlobError, ByteLru, NegativeCache, normalizePdsEndpoint, parseMb } from './blob.js'
 import type { IndexStore } from './store.js'
-
-/** Self-label that asks apps to hide an account from logged-out viewers (spec section 9). */
-const NO_UNAUTHENTICATED_LABEL = '!no-unauthenticated'
 
 export interface Identity {
   did: string
@@ -281,7 +279,7 @@ export class AtprotoResolver implements AvatarResolver {
     const bsky = BLUESKY_PROFILE_ADAPTER
     try {
       const record = await this.getRecord(identity, bsky.collection, bsky.rkey)
-      return { hidden: selfLabelValues(getPath(record, bsky.labelsPath)).includes(NO_UNAUTHENTICATED_LABEL), record }
+      return { hidden: selfLabelHidesAccount(record), record }
     } catch (err) {
       this.log('profile label read failed', { did: identity.did, err: String(err) })
       return { hidden: true, record: null }

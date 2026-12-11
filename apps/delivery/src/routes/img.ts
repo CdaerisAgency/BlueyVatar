@@ -6,7 +6,7 @@ import { fail, overloaded } from '../http.js'
 import { secretsEqual } from '../origin.js'
 import { BlobError } from '../blob.js'
 import { ResizeBusyError } from '../resize.js'
-import { labelBlocksBlob } from '../label-block.js'
+import { BSKY_PROFILE_COLLECTION, labelBlocksBlob, selfLabelHidesAccount } from '../label-block.js'
 
 const IMG_FILE = /^(\d{1,4})(?:-q(\d{1,3}))?\.(png|jpeg|webp)$/
 
@@ -58,6 +58,9 @@ export function mountImg(app: Hono, ctx: Ctx): void {
     // Serving bytes needs only the DID and PDS, so the handle lookup is skipped on this hot path.
     const identity = await deps.resolver.resolveIdentity({ kind: 'did', value: did }, { verifyHandle: false })
     if (!identity) return fail(c, 404, 'not_found', 'Unknown identity')
+    // The !no-unauthenticated self-label hides the whole account, and only the Bluesky profile record carries it. A failed read cannot rule it out, so it hides too.
+    const profile = await deps.resolver.getRecord(identity, BSKY_PROFILE_COLLECTION, 'self').catch(() => undefined)
+    if (profile === undefined || selfLabelHidesAccount(profile)) return fail(c, 404, 'not_found', 'Image unavailable')
     let bytes: Uint8Array
     try {
       const original = await deps.resolver.getBlob(identity, cid)
@@ -82,7 +85,8 @@ export function mountImg(app: Hono, ctx: Ctx): void {
     }
     return c.body(bytes as Uint8Array<ArrayBuffer>, 200, {
       'content-type': `image/${format}`,
-      'cache-control': IMMUTABLE_CACHE_CONTROL,
+      // A scoped path expires, so a shared cache must not keep it past the scope.
+      'cache-control': scope ? 'private, max-age=300' : IMMUTABLE_CACHE_CONTROL,
     })
   })
 

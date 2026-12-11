@@ -1,6 +1,6 @@
 import { BlobError } from '../blob.js'
 import { describe, expect, it } from 'vitest'
-import { imagePath } from '@blueyvatar/core'
+import { imagePath, IMMUTABLE_CACHE_CONTROL } from '@blueyvatar/core'
 import { createApp } from '../app.js'
 import { PUBLIC_VISIBILITY } from '../store.js'
 import { ResizeBusyError } from '../resize.js'
@@ -159,6 +159,23 @@ describe('/img and image serving', () => {
       const site = (await app.request('/u/alice.test', { headers: { origin: 'https://app.example.com' } })).headers.get('location')!
       expect(site).toBe(img(80, 'png', undefined, 'd:app.example.com:20002'))
       expect((await app.request(site)).status).toBe(200)
+    })
+
+    it('hides a self-labeled account on /img and in profile JSON', async () => {
+      const { app, deps } = setup()
+      const base = deps.resolver.getRecord
+      const labels = { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: '!no-unauthenticated' }] }
+      deps.resolver = { ...deps.resolver, getRecord: async (i, c, r) => (c === 'app.bsky.actor.profile' ? { labels } : base(i, c, r)) }
+      expect((await app.request(img(80))).status).toBe(404)
+      expect((await app.request('/profile/alice.test')).status).toBe(404)
+    })
+
+    it('caches a scoped image privately and leaves a public one immutable', async () => {
+      const { app, index } = setup()
+      expect((await app.request(img(80))).headers.get('cache-control')).toBe(IMMUTABLE_CACHE_CONTROL)
+      index.rules.set(DID, { ...PUBLIC_VISIBILITY, keyedOnly: true })
+      const keyed = (await app.request('/u/alice.test', { headers: { 'x-api-key': 'sk_test' } })).headers.get('location')!
+      expect((await app.request(keyed)).headers.get('cache-control')).toBe('private, max-age=300')
     })
 
     it('signs the avatar URL in profile JSON', async () => {

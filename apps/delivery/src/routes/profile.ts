@@ -4,7 +4,7 @@ import {
 import { applyHiddenSections, HIDDEN_SECTIONS, parseHiddenSections } from '@blueyvatar/core/profile-sections'
 import { apiContact, privateContactOf } from '@blueyvatar/core/profile-contact'
 import { profileHeader } from '@blueyvatar/core/profile-header'
-import { labelBlocksBlob } from '../label-block.js'
+import { labelBlocksBlob, selfLabelHidesAccount } from '../label-block.js'
 import type { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { gateProfile, type Ctx } from '../context.js'
@@ -68,14 +68,20 @@ export function mountProfile(app: Hono, ctx: Ctx): void {
     if (e.licenseId) await deps.usage.addProfileCall(identity.did).catch(() => undefined)
 
     let ownReadFailed = false
+    let bskyReadFailed = false
     const [bsky, own] = await Promise.all([
-      deps.resolver.getRecord(identity, 'app.bsky.actor.profile', 'self').catch(() => null),
+      deps.resolver.getRecord(identity, 'app.bsky.actor.profile', 'self').catch(() => {
+        bskyReadFailed = true
+        return null
+      }),
       deps.resolver.getRecord(identity, 'com.blueyvatar.profile', 'self').catch((err) => {
         ownReadFailed = true
         logger.warn('profile record read failed; hiding every hideable section', { did: identity.did, err })
         return null
       }),
     ])
+    // The !no-unauthenticated self-label hides the whole account. A failed read cannot rule it out, so it hides too.
+    if (bskyReadFailed || selfLabelHidesAccount(bsky)) return fail(c, 404, 'not_found', 'Profile unavailable')
     const picked = pickCandidate(await deps.resolver.candidates(identity), 'g', false)
     // Attested claims only. The Free tier cap applies to the JSON (spec section 11.1); the
     // oldest verifications are kept. Hidden accounts stay in the list with hidden: true.
