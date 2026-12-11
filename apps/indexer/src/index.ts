@@ -1,6 +1,7 @@
 import { Tap } from '@atproto/tap'
 import pg from 'pg'
 import { billingPurgeJob } from './billing-retention.js'
+import { sessionPurgeJob } from './session-retention.js'
 import { screenshotPurgeJob } from './bug-report-retention.js'
 import { moderationDigestJob } from './moderation-digest.js'
 import { keyExpiryReminderJob } from './key-expiry-reminder.js'
@@ -36,6 +37,7 @@ const warm = warmerFromEnv()
 const jobs: JobFactory[] = [
   reverifyJob,
   billingPurgeJob,
+  sessionPurgeJob,
   screenshotPurgeJob,
   moderationDigestJob,
   keyExpiryReminderJob,
