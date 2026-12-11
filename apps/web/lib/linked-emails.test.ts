@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { describeLinkedEmails, maskDomain, readPrimaryAddress } from './linked-emails'
+import { describeLinkedEmails, readPrimaryAddress } from './linked-emails'
+import { maskDomain } from './mask'
 import type { LinkRow } from './store'
 
 const row = (o: Partial<LinkRow>): LinkRow => ({ emailHash: 'a'.repeat(64), method: 'code', verifiedAt: new Date(0), primary: false, emailDomain: null, emailEnc: null, ...o })

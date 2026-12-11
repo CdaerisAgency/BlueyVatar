@@ -11,7 +11,7 @@ import { loadPrivateContact } from './public-contact'
 
 const base: ProfileInput = { jobTitle: '', company: '', location: '', pronouns: '', pronunciation: '', timezone: '', interests: '' }
 const pub = { did: 'did:plc:a', handle: 'a.test', displayName: null, description: null, avatar: null, jobTitle: null, company: null, location: null, pronouns: null } as PublicProfile
-const contact = (o: Partial<limits.ContactValues>): limits.ContactValues => ({ ...limits.EMPTY_CONTACT, ...o })
+const contact = (o: Partial<limits.ContactValues>): limits.ContactValues => ({ phone: '', phoneShown: false, email: '', emailShown: false, contactFormUrl: '', contactFormShown: false, calendarUrl: '', calendarShown: false, ...o })
 
 describe('limits and lexicon stay in step', () => {
   it('matches core and the lexicon', () => {
@@ -125,9 +125,15 @@ describe('loadPrivateContact (the HTML page only)', () => {
     expect(c).toMatchObject({ phone: '+15551234567', email: null })
   })
   it('returns null when nothing is shown, the record is missing, or the read fails', async () => {
-    expect(await loadPrivateContact('did:plc:abc', fetcher({ value: { contact: { email: 'a@b.test' } } }))).toBeNull()
-    expect(await loadPrivateContact('did:plc:abc', fetcher({ error: 'RecordNotFound' }, 400))).toBeNull()
+    expect(await loadPrivateContact('did:plc:notshown', fetcher({ value: { contact: { email: 'a@b.test' } } }))).toBeNull()
+    expect(await loadPrivateContact('did:plc:missing', fetcher({ error: 'RecordNotFound' }, 400))).toBeNull()
     const boom = (async () => { throw new Error('network') }) as unknown as typeof fetch
-    expect(await loadPrivateContact('did:plc:abc', boom)).toBeNull()
+    expect(await loadPrivateContact('did:plc:netfail', boom)).toBeNull()
+  })
+  it('reuses a DID result for five minutes instead of fetching again', async () => {
+    const f = fetcher({ value: { contact: { email: 'a@b.test', emailShown: true } } })
+    await loadPrivateContact('did:plc:cached', f)
+    await loadPrivateContact('did:plc:cached', f)
+    expect(f).toHaveBeenCalledTimes(2)
   })
 })

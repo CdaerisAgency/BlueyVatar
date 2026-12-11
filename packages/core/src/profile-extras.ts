@@ -11,6 +11,7 @@
  * chain-specific format is checked and no ownership is verified.
  */
 import { sanitizeProfileLinks, type ProfileLink } from './links.js'
+import { CONTROL_OR_SPACE_RE, CONTROL_RE, graphemeCount } from './text.js'
 
 export const MAX_LANGUAGES = 10
 export const MAX_LANGUAGE_TAG_LENGTH = 35
@@ -39,18 +40,6 @@ export interface ProfileExtras {
   /** Only wallets the owner chose to show. */
   wallets: ProfileWallet[]
 }
-
-export function graphemeCount(s: string): number {
-  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
-    let n = 0
-    for (const _ of new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(s)) n++
-    return n
-  }
-  return [...s].length
-}
-
-const CONTROL_OR_SPACE = /[\s\p{Cc}\p{Cf}\u2028\u2029]/u
-const CONTROL = /[\p{Cc}\p{Cf}\u2028\u2029]/u
 
 /** Returns the canonical tag when `raw` is a well-formed BCP 47 tag, else null. */
 export function normalizeLanguageTag(raw: unknown): string | null {
@@ -98,12 +87,12 @@ export function cleanWallet(w: unknown): { chain: string; address: string; label
   if (typeof chain !== 'string' || typeof address !== 'string') return null
   const c = chain.trim()
   const a = address.trim()
-  if (!c || graphemeCount(c) > MAX_WALLET_CHAIN_GRAPHEMES || CONTROL.test(c)) return null
-  if (!a || graphemeCount(a) > MAX_WALLET_ADDRESS_GRAPHEMES || CONTROL_OR_SPACE.test(a)) return null
+  if (!c || graphemeCount(c) > MAX_WALLET_CHAIN_GRAPHEMES || CONTROL_RE.test(c)) return null
+  if (!a || graphemeCount(a) > MAX_WALLET_ADDRESS_GRAPHEMES || CONTROL_OR_SPACE_RE.test(a)) return null
   let l: string | null = null
   if (typeof label === 'string' && label.trim()) {
     l = label.trim()
-    if (graphemeCount(l) > MAX_WALLET_LABEL_GRAPHEMES || CONTROL.test(l)) return null
+    if (graphemeCount(l) > MAX_WALLET_LABEL_GRAPHEMES || CONTROL_RE.test(l)) return null
   }
   return { chain: c, address: a, label: l, visible: visible === true }
 }

@@ -13,7 +13,7 @@ import { logReveal, saveWellness } from '../../lib/admin/wellness'
 import { PUBLIC_URL } from '../../lib/oauth'
 import { getNotifier } from '../../lib/notify'
 import { notifyReporters } from '../../lib/admin/followup'
-import { purgerFromEnv } from '../../lib/admin/purge'
+import { purgeImagePrefixes } from '../../lib/cache-purge'
 import { consumeTotp, createAdminSession, revokeAdminSession } from '../../lib/admin/session'
 import { failed, limited, lockedOut } from '../../lib/rate-guard'
 
@@ -56,10 +56,10 @@ export async function caseAction(form: FormData): Promise<void> {
   const out = await performCaseAction(a.pool, a.did, {
     caseId: id, action, reason: form.get('reason'), policy: form.get('policy'), scope: text('scope'), cid: text('cid') || undefined,
     rating: text('rating'), tag: text('tag'), what: text('what'), facts: text('facts'), explanation: text('explanation'), childSafety: form.get('childSafety') === 'on',
-  }, { publicUrl: PUBLIC_URL }, purgerFromEnv())
+  }, { publicUrl: PUBLIC_URL }, purgeImagePrefixes)
   if (!out.ok) return to(back, 'msg', out.error)
   let msg = out.message
-  if (out.purge && !(await purgerFromEnv()(out.purge.did, out.purge.cids))) msg += ' Cache purge did not run: purge /img/ for this account in Cloudflare.'
+  if (out.purge && !(await purgeImagePrefixes(out.purge.did, out.purge.cids))) msg += ' Cache purge did not run: purge /img/ for this account in Cloudflare.'
   if (out.notice) {
     const result = await getNotifier().send(out.notice.did, 'security', out.notice.notice)
     await recordNotice(a.pool, a.did, id, out.notice.did, out.notice.template, result)

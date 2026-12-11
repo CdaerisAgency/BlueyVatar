@@ -5,8 +5,9 @@ import { imagePath, WARM_SIZES } from '@blueyvatar/core'
 import { CacheWarmer } from './warm.js'
 import {
   AWAY_END_SQL, CALENDAR_SQL, CID_SQL, DEFAULT_NEXT_LOOK_CONFIG, JITTER_MAX_SECONDS, jitterMs, nextLookConfigFromEnv,
-  predictCalendar, runNextLookWarm, warmAt, warmNextLookJob, type CalendarRow,
+  runNextLookWarm, warmAt, warmNextLookJob,
 } from './warm-next-look.js'
+import { predictCalendar, type CalendarRow } from '@blueyvatar/core/schedule-predict'
 
 const NOW = new Date('2026-12-04T04:55:00Z')
 const MIN = 60_000

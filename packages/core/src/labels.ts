@@ -1,4 +1,5 @@
 import { maxRating, ratingFromLabels, type Rating } from './ratings.js'
+import { isDid } from './did.js'
 
 /**
  * atproto moderation labels as blueyvatar enforces them (issue #207).
@@ -11,8 +12,6 @@ export const ENFORCED_LABELS: readonly string[] = [...REMOVE_LABELS, HIDE_LABEL,
 
 /** An active label on a subject: a DID, or an at:// record URI. */
 export interface SubjectLabel { subject: string; val: string }
-
-export const isEnforcedLabel = (val: string): boolean => ENFORCED_LABELS.includes(val)
 
 /**
  * Views the active labels of one DID. Account labels (subject is the DID) apply to everything the DID owns;
@@ -38,6 +37,7 @@ export class LabelView {
 
 export const labelSubjectDid = (subject: string): string | null => {
   const m = /^(did:[a-z]+:[A-Za-z0-9._:%-]+)$/.exec(subject) ?? /^at:\/\/(did:[a-z]+:[A-Za-z0-9._:%-]+)(?:\/|$)/.exec(subject)
-  return m?.[1] ?? null
+  const did = m?.[1]
+  return isDid(did) ? did : null
 }
 

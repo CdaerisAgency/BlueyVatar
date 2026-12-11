@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { avatarInitial, avatarSrcFor, viewerPayload, displayName, makeTtlCache } from './viewer-core'
+import { avatarInitial, avatarSrcFor, viewerPayload, displayName } from './viewer-core'
 
 describe('viewer-core', () => {
   it('shows the handle, else the DID', () => {
@@ -14,13 +14,5 @@ describe('viewer-core', () => {
     expect(avatarSrcFor('did:plc:abc', 'https://img.example.com/')).toBe('https://img.example.com/u/did%3Aplc%3Aabc?s=88&d=404')
     expect(avatarSrcFor('did:plc:abc', null)).toBeNull()
     expect(viewerPayload({ did: 'did:plc:abc', handle: null }, 'https://img.example.com')).toMatchObject({ signedIn: true, initial: '?', avatarSrc: expect.stringContaining('/u/did%3Aplc%3Aabc') })
-  })
-  it('expires cache entries', () => {
-    let t = 0
-    const c = makeTtlCache<string>(10, 2, () => t)
-    c.set('a', 'x')
-    expect(c.get('a')).toBe('x')
-    t = 11
-    expect(c.get('a')).toBeUndefined()
   })
 })

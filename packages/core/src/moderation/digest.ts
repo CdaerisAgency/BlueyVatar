@@ -1,6 +1,6 @@
 import type { Query } from './cases.js'
 import { syncCases } from './cases.js'
-import { SEVERITY_LABELS, slaDueAt, type Severity, type SlaHours } from './config.js'
+import { isSeverity, SEVERITY_LABELS, slaDueAt, type Severity, type SlaHours } from './config.js'
 
 export type Digest = {
   since: Date
@@ -26,22 +26,22 @@ export async function buildDigest(q: Query, sla: SlaHours, now: Date = new Date(
   await syncCases(q)
   const since = new Date(now.getTime() - 24 * HOURS)
   const [reports, open, rej, outage, labels, counts] = await Promise.all([
-    q.query("SELECT reason AS category, count(*)::int AS count FROM reports WHERE created_at >= $1 AND origin = 'user' GROUP BY reason ORDER BY count(*) DESC, reason", [since]),
-    q.query("SELECT id::int AS id, severity, opened_at FROM review_cases WHERE status <> 'resolved' ORDER BY opened_at, id"),
-    q.query("SELECT service, outcome AS reason, count(*)::int AS count FROM upload_scan_events WHERE created_at >= $1 AND outcome IN ('match', 'outage_blocked') GROUP BY service, outcome ORDER BY count(*) DESC, service, outcome", [since]),
-    q.query("SELECT count(*)::int AS n FROM upload_scan_events WHERE created_at >= $1 AND outcome = 'outage_allowed'", [since]),
-    q.query("SELECT count(DISTINCT case_id)::int AS n FROM case_signals WHERE kind = 'label' AND created_at >= $1", [since]),
-    q.query(`SELECT count(*) FILTER (WHERE status = 'escalated')::int AS escalated, count(*) FILTER (WHERE status = 'appeal')::int AS appeals,
+    q.query<{ category: string; count: number }>("SELECT reason AS category, count(*)::int AS count FROM reports WHERE created_at >= $1 AND origin = 'user' GROUP BY reason ORDER BY count(*) DESC, reason", [since]),
+    q.query<{ id: number; severity: Severity; opened_at: Date | string }>("SELECT id::int AS id, severity, opened_at FROM review_cases WHERE status <> 'resolved' ORDER BY opened_at, id"),
+    q.query<{ service: string; reason: string; count: number }>("SELECT service, outcome AS reason, count(*)::int AS count FROM upload_scan_events WHERE created_at >= $1 AND outcome IN ('match', 'outage_blocked') GROUP BY service, outcome ORDER BY count(*) DESC, service, outcome", [since]),
+    q.query<{ n: number }>("SELECT count(*)::int AS n FROM upload_scan_events WHERE created_at >= $1 AND outcome = 'outage_allowed'", [since]),
+    q.query<{ n: number }>("SELECT count(DISTINCT case_id)::int AS n FROM case_signals WHERE kind = 'label' AND created_at >= $1", [since]),
+    q.query<{ escalated: number; appeals: number; child: number }>(`SELECT count(*) FILTER (WHERE status = 'escalated')::int AS escalated, count(*) FILTER (WHERE status = 'appeal')::int AS appeals,
                     count(*) FILTER (WHERE child_safety)::int AS child FROM review_cases WHERE status <> 'resolved'`),
   ])
   const first = open.rows[0]
   return {
     since, until: now,
-    newReports: reports.rows as Digest['newReports'],
-    slaBreaches: open.rows.filter((r) => slaDueAt(new Date(r.opened_at), r.severity, sla) < now).length,
+    newReports: reports.rows,
+    slaBreaches: open.rows.filter((r) => isSeverity(r.severity) && slaDueAt(new Date(r.opened_at), r.severity, sla) < now).length,
     oldestOpen: first ? { id: first.id, severity: first.severity, ageHours: (now.getTime() - new Date(first.opened_at).getTime()) / HOURS } : null,
     openCases: open.rows.length,
-    rejections: rej.rows as Digest['rejections'],
+    rejections: rej.rows,
     outageAllowed: outage.rows[0]?.n ?? 0,
     labelCases: labels.rows[0]?.n ?? 0,
     escalated: counts.rows[0]?.escalated ?? 0,
@@ -52,7 +52,7 @@ export async function buildDigest(q: Query, sla: SlaHours, now: Date = new Date(
 
 /** True when every figure that needs attention is zero. The digest is then skipped unless MODERATION_DIGEST_ALWAYS is set. */
 export function digestIsQuiet(d: Digest): boolean {
-  return d.newReports.length === 0 && d.slaBreaches === 0 && d.openCases === 0 && d.rejections.length === 0 && d.outageAllowed === 0 && d.labelCases === 0 && d.escalated === 0 && d.appeals === 0
+  return d.newReports.length === 0 && d.slaBreaches === 0 && d.openCases === 0 && d.rejections.length === 0 && d.outageAllowed === 0 && d.labelCases === 0 && d.escalated === 0 && d.appeals === 0 && d.childSafetyOpen === 0
 }
 
 const age = (h: number) => (h < 48 ? `${Math.max(0, Math.round(h))} hours` : `${Math.round(h / 24)} days`)

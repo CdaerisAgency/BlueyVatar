@@ -90,10 +90,3 @@ export function observanceOccurrences(id: string, year: number): HolidayOccurren
   const prefix = `${year}-`
   return t.dates.filter((d) => d.startsWith(prefix)).map((start) => ({ start, days: 1 }))
 }
-
-/** The first and last year a table covers. */
-export function observanceYears(id: string): { first: number; last: number } | null {
-  const t = byId.get(id)
-  if (!t || t.dates.length === 0) return null
-  return { first: Number(t.dates[0]!.slice(0, 4)), last: Number(t.dates[t.dates.length - 1]!.slice(0, 4)) }
-}

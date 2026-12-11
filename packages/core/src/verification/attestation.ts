@@ -1,12 +1,12 @@
 /**
  * Writing com.blueyvatar.attestation records to the service repo.
  *
- * Default: LocalAttestationWriter. It writes nothing to any repo. The attestation row in Postgres
+ * Default: LocalAttestationWriter, used whenever the service credentials below are unset. It writes nothing to any repo. The attestation row in Postgres
  * is the source of truth for delivery, and the record uri is a local placeholder. This is the
  * default so the feature runs without service credentials.
  *
- * Production: set SERVICE_REPO_DID and SERVICE_APP_PASSWORD (an app password for the service
- * account, kept in Infisical) and the writer creates and deletes records in that repo.
+ * Planned, not live: set SERVICE_REPO_DID and SERVICE_APP_PASSWORD (an app password for the service
+ * account, kept in Infisical) and the writer will create and delete records in that repo.
  * SERVICE_PDS_URL names its PDS (default https://bsky.social).
  */
 import { randomUUID } from 'node:crypto'

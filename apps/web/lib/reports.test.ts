@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { hashIp, parseReport, RATE_LIMIT, RATE_LIMIT_DID, RATE_WINDOW_MS, submitReport } from './reports'
+import { parseReport, RATE_LIMIT, RATE_LIMIT_DID, RATE_WINDOW_MS, submitReport } from './reports'
+import { hashSubject } from './rate-limit'
 import { testDbUrl, useSchema } from './testing/pg-schema'
 
 describe('parseReport', () => {
@@ -29,8 +30,8 @@ describe('parseReport', () => {
     expect(fail({ contact: `${'a'.repeat(250)}@b.test` })).toMatchObject({ ok: false, field: 'contact' })
   })
   it('hashes the IP with the secret', () => {
-    expect(hashIp('1.2.3.4', 's')).not.toBe(hashIp('1.2.3.4', 't'))
-    expect(hashIp('1.2.3.4', 's')).not.toContain('1.2.3.4')
+    expect(hashSubject('1.2.3.4', 's')).not.toBe(hashSubject('1.2.3.4', 't'))
+    expect(hashSubject('1.2.3.4', 's')).not.toContain('1.2.3.4')
   })
 })
 

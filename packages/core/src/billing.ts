@@ -2,7 +2,7 @@ import { normalizeTier, type Tier } from './tiers.js'
 
 /**
  * How long a past-due license keeps its paid tier before dropping to Free limits (spec section 12).
- * PROPOSAL for the owner: 7 days. Stripe's own retry schedule (Smart Retries, configured in the dashboard) should
+ * The grace period is 7 days. Stripe's own retry schedule (Smart Retries, configured in the dashboard) should
  * finish inside this window. Change it here only; delivery, web, and the webhook all read this constant.
  */
 export const PAST_DUE_GRACE_DAYS = 7
@@ -14,9 +14,6 @@ export const PAST_DUE_GRACE_MS = PAST_DUE_GRACE_DAYS * 24 * 60 * 60 * 1000
  */
 export const PAID_TIERS = ['plus', 'business'] as const satisfies readonly Tier[]
 export type PaidTier = (typeof PAID_TIERS)[number]
-export const PLUS_PLAN = 'plus' as const
-/** Everything a Stripe price can map to. */
-export const PAID_PLANS = PAID_TIERS
 export type PaidPlan = PaidTier
 export const isPaidTier = (v: unknown): v is PaidTier => (PAID_TIERS as readonly unknown[]).includes(v)
 
@@ -60,6 +57,22 @@ export function plusEntitled(subs: readonly { tier: string; status: Subscription
   return subs.some((s) => normalizePaidPlan(s.tier) !== null && entitles({ tier: 'plus', status: s.status, pastDueSince: s.pastDueSince }, now))
 }
 
+/**
+ * The SQL form of plusEntitled, for pre-filtering rows in a query. `alias` names the subscriptions table, and `nowParam`
+ * is a placeholder for the current time (timestamptz). Statuses and the grace window match plusEntitled. Tiers are the
+ * plus and retired pro names the stores already filter on; the JS rule still makes the final call.
+ */
+export function plusSubscriptionSql(alias: string, nowParam: string): string {
+  return `${alias}.status IN ('active', 'trialing', 'past_due')
+    AND (${alias}.status <> 'past_due' OR ${alias}.past_due_since > ${nowParam}::timestamptz - interval '${PAST_DUE_GRACE_DAYS * 24} hours')
+    AND (${alias}.tier IN ('plus', 'pro') OR ${alias}.license_id IN (SELECT license_id FROM licenses WHERE owner = ${alias}.did AND org_id IS NULL))`
+}
+
+/** The SQL form of the Plus rule: a manual PLUS_DIDS grant (`didsParam`, a text[] placeholder) or an entitling subscription at `nowParam`. */
+export function plusAccountSql(col: string, didsParam: string, nowParam: string): string {
+  return `(${col} = ANY(${didsParam}::text[]) OR ${col} IN (SELECT s.did FROM subscriptions s WHERE ${plusSubscriptionSql('s', nowParam)}))`
+}
+
 export interface LicenseBilling {
   tier: Tier
   status: 'active' | 'past_due'
@@ -80,7 +93,7 @@ export function resolveLicenseBilling(subs: readonly SubscriptionFacts[], now: D
     if (!best || RANK[s.tier] > RANK[best.tier] || (RANK[s.tier] === RANK[best.tier] && s.status !== 'past_due' && best.status === 'past_due')) best = s
   }
   if (!best) return { tier: 'free', status: 'active', graceEndsAt: null }
-  if (best.status === 'past_due') return { tier: best.tier, status: 'past_due', graceEndsAt: graceEndsAt(best.pastDueSince!) }
+  if (best.status === 'past_due' && best.pastDueSince) return { tier: best.tier, status: 'past_due', graceEndsAt: graceEndsAt(best.pastDueSince) }
   return { tier: best.tier, status: 'active', graceEndsAt: null }
 }
 

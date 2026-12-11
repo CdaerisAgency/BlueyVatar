@@ -1,7 +1,8 @@
 import type pg from 'pg'
 import { LOCK_MINUTES, SKIP_HOURS, type QueueName } from '@blueyvatar/core/moderation'
-import { inTx } from './moderation'
-import { ORDER_BY, QUEUE_WHERE, type Q } from './review-queue'
+import type { Q } from './moderation'
+import { ORDER_BY, QUEUE_WHERE } from './review-queue'
+import { inTx } from '../tx'
 
 const lockFree = '(c.locked_by IS NULL OR c.locked_by = $2 OR c.locked_until < $3)'
 

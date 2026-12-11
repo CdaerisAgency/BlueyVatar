@@ -42,12 +42,13 @@ export interface PhotoDnaOptions {
  *  - https://www.microsoft.com/en-us/PhotoDNA/Documentation : the Match operation validates an image (or URL) against a
  *    hash set, and each subscriber calls the REST API with a subscription key.
  *
- * UNVERIFIED (the request and response schemas sit behind the onboarding portal,
- * https://developer.microsoftmoderator.com/apis, which could not be read before approval): the header name
+ * PLANNED, not live. The request and response schemas sit behind the onboarding portal,
+ * https://developer.microsoftmoderator.com/apis, which could not be read before approval. The header name
  * Ocp-Apim-Subscription-Key, the JSON request body {DataRepresentation: 'inline', Value: <base64>}, and the response fields
- * Status.Code (3000 means OK), IsMatch, and MatchDetails.MatchFlags. They follow the Azure API Management convention and
+ * Status.Code (3000 means OK), IsMatch, and MatchDetails.MatchFlags are unverified. They follow the Azure API Management convention and
  * public sample code. Compare with the portal schema once access is granted, and adjust here only.
- * The endpoint is read from the environment, so the exact URL is never hardcoded.
+ * The endpoint is read from the environment, so the exact URL is never hardcoded. Until PHOTODNA_ENDPOINT and PHOTODNA_KEY are set,
+ * scannerFromEnv returns NoopScanner, which reports every upload as clear.
  */
 export class PhotoDnaScanner implements ContentScanner {
   readonly name = 'photodna'

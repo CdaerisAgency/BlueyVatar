@@ -8,6 +8,7 @@ import { OAuthLockUnavailableError } from './oauth-lock'
 import { bskyAvatarBlob, readCapped } from './import'
 import { IMAGE_COLLECTION, MAX_BLOB_BYTES, PROFILE_COLLECTION, canAddImage, labelValues, limitMessage, validateImageBytes, type ImageMime, type NewImageFields } from './records'
 import { resolvePlan } from './plan'
+import { trimSlash } from './trim-slash'
 
 /** Shapes of the XRPC responses used here (com.atproto.repo.*). */
 export type StrongRef = { uri: string; cid: string }
@@ -224,7 +225,7 @@ export async function pdsUrl(session: OAuthSession): Promise<string> {
 }
 
 export const blobUrl = (pds: string, did: string, cid: string): string =>
-  `${pds.replace(/\/$/, '')}/xrpc/com.atproto.sync.getBlob?${new URLSearchParams({ did, cid })}`
+  `${trimSlash(pds)}/xrpc/com.atproto.sync.getBlob?${new URLSearchParams({ did, cid })}`
 
 /** The CID of the avatar on the user's app.bsky.actor.profile record, or null when there is none (or the profile cannot be read). */
 export async function blueskyAvatarCid(session: OAuthSession): Promise<string | null> {

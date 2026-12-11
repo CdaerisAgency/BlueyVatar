@@ -22,8 +22,8 @@ export const R_LABELS = ['sexual', 'graphic-media'] as const
 export type RLabel = (typeof R_LABELS)[number]
 
 /**
- * User plans from spec section 11.2. Plan storage does not exist yet, so everyone is Free,
- * except DIDs listed in the PLUS_DIDS env var (comma list, for testing).
+ * User plans from spec section 11.2. planFor is the manual grant: DIDs listed in the PLUS_DIDS env var (comma list,
+ * for testing and gifts) are Plus. Paid Plus is resolved by resolvePlan in ./plan, which also checks the billing store.
  */
 export const PLAN_IMAGE_LIMITS = { free: ENTITLEMENTS.free.maxImages, plus: ENTITLEMENTS.plus.maxImages }
 export type Plan = keyof typeof PLAN_IMAGE_LIMITS
@@ -434,9 +434,3 @@ function checkRows(input: ProfileInput, out: ProfileFields, errors: ProfileError
   }
 }
 
-/** First problem only, for callers that show a single message. */
-export function validateProfile(input: ProfileInput): Check<ProfileFields> {
-  const r = validateProfileAll(input)
-  if (r.ok) return ok(r.value)
-  return fail(Object.values(r.errors)[0] as string)
-}

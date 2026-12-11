@@ -158,11 +158,6 @@ export function startOfLocalDay(date: string, tz: string): Date {
   return new Date(hi)
 }
 
-/** The start of the local day after the one containing `instant`. */
-export function nextLocalMidnight(instant: Date, tz: string): Date {
-  return startOfLocalDay(addDays(localDate(instant, tz), 1), tz)
-}
-
 /** Validates untrusted input. Unknown or malformed values are dropped. */
 export function parseSchedule(input: unknown): Schedule {
   const out: Schedule = { dates: [], weekly: [] }

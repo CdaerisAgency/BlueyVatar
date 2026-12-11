@@ -1,5 +1,7 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash } from 'node:crypto'
+import { safeEqual } from './constant-time'
 import type pg from 'pg'
+import { saltSecret } from '@blueyvatar/core/hash'
 
 /**
  * Shared limiter for the web app's expensive or abusable routes (issue 151, spec sections 9, 12 and 13).
@@ -120,16 +122,9 @@ export function hashSubject(value: string, secret: string): string {
   return createHash('sha256').update(`${secret}\n${value}`).digest('hex')
 }
 
-/** Salt for IP and DID hashes. Same variable as the report form, so one secret covers both. */
-export const saltSecret = (): string => process.env.REPORT_IP_SECRET ?? process.env.SESSION_SECRET ?? 'blueyvatar'
-
 export const ORIGIN_AUTH_HEADER = 'x-origin-auth'
 
-const equalSecrets = (a: string, b: string): boolean => {
-  const x = Buffer.from(a)
-  const y = Buffer.from(b)
-  return x.length === y.length && timingSafeEqual(x, y)
-}
+const equalSecrets = (a: string, b: string): boolean => safeEqual(Buffer.from(a), Buffer.from(b))
 
 /**
  * The client IP. `CF-Connecting-IP` is believed only on requests that carry the origin-auth header with the

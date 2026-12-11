@@ -39,7 +39,7 @@ A case takes the most severe of its signals.
 
 ## Timers (SLA)
 
-Defaults: 72 hours for every severity (Critical, High, Moderate, and Low), counted from the oldest signal in the case. The owner set this on 2026-11-07. The operator can change it per severity with `MODERATION_SLA_HOURS`. No published source sets these numbers. For child safety the legal standard is reporting "as soon as reasonably possible" after actual knowledge (18 U.S.C. 2258A), so do not let a Critical case wait on its timer.
+Defaults: 24 hours for child safety (the Critical severity), 72 hours for everything else, counted from the oldest signal in the case. The owner set the 72-hour default on 2026-11-07. The operator can change it per severity with `MODERATION_SLA_HOURS`. No published source sets these numbers. For child safety the legal standard is reporting "as soon as reasonably possible" after actual knowledge (18 U.S.C. 2258A), so do not let a Critical case wait on its timer.
 
 Appeals are Moderate, so they are due inside 72 hours, which is within the 7 days the content policy page promises.
 

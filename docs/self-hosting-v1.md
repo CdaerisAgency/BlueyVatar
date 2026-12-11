@@ -49,7 +49,7 @@ Names and meanings come from `.env.example` (variables several apps share) and t
 | `TOKEN_ENCRYPTION_KEY` | web, indexer | Required in production. See "Secrets". |
 | `OAUTH_PRIVATE_JWK` | web | OAuth client signing key. See "Secrets". |
 | `TRUSTED_PDS_HOSTS` | web | Comma-separated hosts trusted for direct email linking. |
-| `RESEND_API_KEY`, `EMAIL_FROM` | web, indexer | One-time codes and notices. With no key, email falls back to the console. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | web, indexer | One-time codes and notices. Production needs `RESEND_API_KEY` to send mail, and sends fail without it. Only development logs the message, and only when the key is unset. |
 | `PUBLIC_DELIVERY_URL` | indexer | Public origin of delivery. Warming is skipped and purges are only logged when unset. |
 | `CF_ZONE_ID`, `CF_API_TOKEN` | indexer | Cloudflare cache purge. Purges are only logged when either is unset. |
 | `CF_PURGE_MODE` | indexer | Optional, `prefix` or the default `files`. |

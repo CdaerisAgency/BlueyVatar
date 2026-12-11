@@ -1,11 +1,13 @@
 import type pg from 'pg'
 import { canViewChildSafety, citePolicy } from '@blueyvatar/core/moderation'
 import { statementOfReasonsNotice, type Notice, type SorAction, type SorVars } from '@blueyvatar/core/verification'
-import { blockAll, cleanReason, inTx, recordAction } from './moderation'
+import { blockAll, cleanReason, recordAction, type Q } from './moderation'
+import { inTx } from '../tx'
+import { trimSlash } from '../trim-slash'
 import { decideAppeal } from './appeals'
 import { caseDetail, type CaseDetail } from './case-detail'
-import type { Purge } from './purge'
-import type { CaseRow, Q } from './review-queue'
+import type { Purge } from '../cache-purge'
+import type { CaseRow } from './review-queue'
 
 export const CASE_ACTIONS = ['acknowledge', 'remove_image', 'rating_change', 'warn', 'suspend', 'escalate', 'reverse', 'comment', 'tag', 'divert', 'uphold', 'overturn'] as const
 export type CaseAction = (typeof CASE_ACTIONS)[number]
@@ -73,8 +75,8 @@ export function noticeVars(d: Pick<CaseDetail, 'signals' | 'c'>, input: ActionIn
     automated: auto.length
       ? `Yes. An automated check (${auto.join(', ')}) flagged the content. A person reviewed it and made this decision.`
       : 'No. Nothing was detected or decided automatically. A person reviewed the content and made this decision.',
-    policy: policy.label, policy_url: `${publicUrl.replace(/\/+$/, '')}/policy`, explanation: input.explanation,
-    appeal_link: `${publicUrl.replace(/\/+$/, '')}/account/appeal`,
+    policy: policy.label, policy_url: `${trimSlash(publicUrl)}/policy`, explanation: input.explanation,
+    appeal_link: `${trimSlash(publicUrl)}/account/appeal`,
   }
 }
 
@@ -262,7 +264,7 @@ export async function performCaseAction(pool: pg.Pool, actor: string, input: Act
   if (noticeAction) {
     const built = statementOfReasonsNotice({
       did: done.did, action: noticeAction, publicUrl: ctx.publicUrl,
-      vars: { ...noticeVars(detail0, input, policy, ctx.publicUrl, scopeText(input, c0, cid)), appeal_link: `${ctx.publicUrl.replace(/\/+$/, '')}/account/appeal?action=${done.actionId}` },
+      vars: { ...noticeVars(detail0, input, policy, ctx.publicUrl, scopeText(input, c0, cid)), appeal_link: `${trimSlash(ctx.publicUrl)}/account/appeal?action=${done.actionId}` },
     })
     if (built.ok) notice = { template: built.template, notice: built.notice }
   }

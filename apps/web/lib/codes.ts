@@ -1,4 +1,5 @@
-import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
+import { createHash, randomInt } from 'node:crypto'
+import { safeEqual } from './constant-time'
 
 /** One-time email codes (spec section 6): 6 digits, 15 minutes, 5 attempts. */
 export const CODE_TTL_MS = 15 * 60 * 1000
@@ -56,6 +57,6 @@ export function checkCode(pending: PendingCode, input: string, now: number): Ver
   if (pending.attempts >= MAX_ATTEMPTS) return { ok: false, reason: 'locked', attempts: pending.attempts }
   const given = Buffer.from(hashCode(pending.did, pending.emailHash, input.trim()), 'hex')
   const want = Buffer.from(pending.codeHash, 'hex')
-  if (given.length === want.length && timingSafeEqual(given, want)) return { ok: true }
+  if (safeEqual(given, want)) return { ok: true }
   return { ok: false, reason: 'wrong', attempts: pending.attempts + 1 }
 }

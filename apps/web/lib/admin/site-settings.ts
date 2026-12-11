@@ -2,12 +2,11 @@ import { createHash } from 'node:crypto'
 import type pg from 'pg'
 import sharp from 'sharp'
 import { SETTING_DEFS, validateSetting, type SettingKey, type SettingRow } from '@blueyvatar/core/settings'
-import { inTx, recordAction } from './moderation'
+import { recordAction, type Q } from './moderation'
+import { inTx } from '../tx'
 import { isMissingTable, listSettingRows } from '../setting-rows'
 
 /** Admin-edited limits (site_settings) and the over-limit avatar (site_assets). Every write is audited in the same transaction. */
-
-type Q = Pick<pg.Pool, 'query'>
 
 export const OVER_LIMIT_ASSET = 'over_limit_avatar'
 export const ASSET_MAX_BYTES = 2 * 1024 * 1024

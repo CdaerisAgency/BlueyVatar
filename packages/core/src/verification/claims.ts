@@ -42,7 +42,7 @@ const THREADS_USER = INSTAGRAM_USER
 const TWITCH_USER = /^[a-z0-9_]{4,25}$/i
 const YOUTUBE_CHANNEL = /^UC[\w-]{22}$/
 const BSKY_HANDLE = /^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/
-const DID = /^did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+)$/
+const BSKY_DID = /^(?:did:plc:[a-z2-7]{24}|did:web:[a-z0-9.-]+)$/
 
 const tryUrl = (s: string): URL | null => {
   try {
@@ -61,7 +61,13 @@ function accountName(input: string, hosts: string[]): string | null {
   if (!s.includes('/')) return hosts.includes(s.toLowerCase()) ? null : s
   const u = tryUrl(s)
   if (!u || !hosts.includes(u.hostname.toLowerCase())) return null
-  return decodeURIComponent(u.pathname.split('/').filter(Boolean)[0] ?? '').replace(/^@/, '') || null
+  let name: string
+  try {
+    name = decodeURIComponent(u.pathname.split('/').filter(Boolean)[0] ?? '')
+  } catch {
+    return null // malformed percent-encoding is not an account name
+  }
+  return name.replace(/^@/, '') || null
 }
 
 export function mastodonUri(instance: string, user: string): string {
@@ -112,7 +118,7 @@ export function normalizeClaim(platform: string, input: string): Check<{ platfor
     case 'bluesky': {
       const prof = /^(?:https?:\/\/)?(?:www\.)?bsky\.app\/profile\/([^/?#]+)/i.exec(raw)
       const name = (prof?.[1] ?? raw).replace(/^@/, '').toLowerCase()
-      if (!BSKY_HANDLE.test(name) && !DID.test(name)) return fail('Enter a Bluesky handle like name.bsky.social or a bsky.app profile URL.')
+      if (!BSKY_HANDLE.test(name) && !BSKY_DID.test(name)) return fail('Enter a Bluesky handle like name.bsky.social or a bsky.app profile URL.')
       return ok({ platform, uri: `https://bsky.app/profile/${name}` })
     }
     case 'domain': {
@@ -168,5 +174,3 @@ export function claimLabel(platform: string, uri: string): string {
   }
 }
 
-/** The stored claim still matches what was verified. Attestations are bound to platform and uri. */
-export const claimMatches = (a: { platform: string; uri: string }, b: { platform: string; uri: string }): boolean => a.platform === b.platform && a.uri === b.uri

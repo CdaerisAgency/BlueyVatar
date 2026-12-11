@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { assertTokenKey, decryptJson, encryptJson, parseKey } from './token-crypto'
+import { assertTokenKey, decryptJson, encryptJson, masterKey, parseKey } from './token-crypto'
 
 const key = randomBytes(32)
 const payload = { tokenSet: { access_token: 'secret-at', refresh_token: 'secret-rt' }, dpopJwk: { d: 'x' } }
@@ -32,5 +32,11 @@ describe('token-crypto', () => {
   it('fails fast in production without a key', () => {
     expect(() => assertTokenKey({ NODE_ENV: 'production' })).toThrow(/TOKEN_ENCRYPTION_KEY/)
     expect(() => assertTokenKey({ NODE_ENV: 'production', TOKEN_ENCRYPTION_KEY: key.toString('base64') })).not.toThrow()
+  })
+  it('uses the fixed dev key only when NODE_ENV is explicitly development or test', () => {
+    expect(masterKey({ NODE_ENV: 'development' })).toHaveLength(32)
+    expect(masterKey({ NODE_ENV: 'test' })).toHaveLength(32)
+    expect(() => masterKey({})).toThrow(/TOKEN_ENCRYPTION_KEY/)
+    expect(() => masterKey({ NODE_ENV: 'staging' })).toThrow(/TOKEN_ENCRYPTION_KEY/)
   })
 })

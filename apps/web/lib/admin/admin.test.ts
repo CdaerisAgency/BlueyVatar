@@ -6,7 +6,6 @@ import { accountSummary, blockAll, cleanReason, listActions, recordAction } from
 import { decideAppeal } from './appeals'
 import { appealableActions, submitAppeal } from '../appeals'
 import { notifyReporters } from './followup'
-import { purgerFromEnv } from './purge'
 import { consumeTotp, createAdminSession, readAdminSession, revokeAdminSession } from './session'
 import { base32Decode, codeFor, matchStep, stepAt } from './totp'
 
@@ -41,20 +40,6 @@ describe('admin config', () => {
     expect(isAdminDid('did:plc:a', env)).toBe(true)
     expect(isAdminDid('did:plc:c', env)).toBe(false)
     expect(isAdminDid(null, env)).toBe(false)
-  })
-})
-
-describe('purgerFromEnv', () => {
-  it('returns false without settings and posts prefixes with them', async () => {
-    const f = vi.fn(async () => new Response('{}', { status: 200 }))
-    expect(await purgerFromEnv({}, f as unknown as typeof fetch)('did:plc:a', ['c'])).toBe(false)
-    expect(f).not.toHaveBeenCalled()
-    const env = { CF_ZONE_ID: 'z', CF_API_TOKEN: 't', PUBLIC_DELIVERY_URL: 'https://x.test/' }
-    expect(await purgerFromEnv(env, f as unknown as typeof fetch)('did:plc:a', ['c1']))
-      .toBe(true)
-    expect(JSON.parse((f.mock.calls[0] as unknown as [string, { body: string }])[1].body)).toEqual({ prefixes: ['x.test/img/did%3Aplc%3Aa/c1/'] })
-    const bad = vi.fn(async () => new Response('no', { status: 500 }))
-    expect(await purgerFromEnv(env, bad as unknown as typeof fetch)('did:plc:a', ['c1'])).toBe(false)
   })
 })
 

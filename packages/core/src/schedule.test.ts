@@ -4,7 +4,6 @@ import {
   addDays,
   localDate,
   nextChange,
-  nextLocalMidnight,
   parseSchedule,
   startOfLocalDay,
   weekdayOf,
@@ -25,19 +24,13 @@ describe('localDate', () => {
   })
 })
 
-describe('startOfLocalDay and nextLocalMidnight', () => {
+describe('startOfLocalDay', () => {
   it('handles New York spring forward (2026-03-08, 23 hour day)', () => {
     expect(iso(startOfLocalDay('2026-03-08', 'America/New_York'))).toBe('2026-03-08T05:00:00.000Z')
     expect(iso(startOfLocalDay('2026-03-09', 'America/New_York'))).toBe('2026-03-09T04:00:00.000Z')
-    expect(iso(nextLocalMidnight(new Date('2026-03-08T12:00:00Z'), 'America/New_York'))).toBe(
-      '2026-03-09T04:00:00.000Z',
-    )
   })
   it('handles New York fall back (2026-11-01, 25 hour day)', () => {
     expect(iso(startOfLocalDay('2026-11-01', 'America/New_York'))).toBe('2026-11-01T04:00:00.000Z')
-    expect(iso(nextLocalMidnight(new Date('2026-11-01T04:00:00Z'), 'America/New_York'))).toBe(
-      '2026-11-02T05:00:00.000Z',
-    )
   })
   it('handles Lord Howe 30 minute shift (2026-04-05 fall back, 2026-10-04 spring forward)', () => {
     // Offset +11:00 until 02:00 local on 2026-04-05, then +10:30.
@@ -51,9 +44,6 @@ describe('startOfLocalDay and nextLocalMidnight', () => {
     expect(iso(startOfLocalDay('2026-06-02', 'Pacific/Kiritimati'))).toBe('2026-06-01T10:00:00.000Z')
     expect(iso(startOfLocalDay('2026-06-02', 'Pacific/Pago_Pago'))).toBe('2026-06-02T11:00:00.000Z')
     expect(iso(startOfLocalDay('2026-06-02', 'Asia/Kathmandu'))).toBe('2026-06-01T18:15:00.000Z')
-    expect(iso(nextLocalMidnight(new Date('2026-06-02T00:00:00Z'), 'Asia/Kathmandu'))).toBe(
-      '2026-06-02T18:15:00.000Z',
-    )
   })
   it('round trips: the start instant is on the date and one ms earlier is not', () => {
     for (const tz of ['America/New_York', 'Australia/Lord_Howe', 'Pacific/Kiritimati', 'Pacific/Pago_Pago', 'Asia/Kathmandu']) {

@@ -23,15 +23,25 @@ export class ResendSender implements EmailSender {
   }
 }
 
-/** Dev only: prints the message body but never the recipient address. */
+/** Dev and test: logs the subject, never the recipient. The body (login codes, links) is logged only when `logBody` is set. */
 export class ConsoleSender implements EmailSender {
+  constructor(private logBody = false) {}
+
   async send(msg: { to: string; subject: string; text: string }): Promise<void> {
-    console.log(`[email:dev] ${msg.subject}\n${msg.text}`)
+    console.log(`[email:dev] ${msg.subject}`)
+    if (this.logBody) console.log(msg.text)
+  }
+}
+
+/** Production with no RESEND_API_KEY: construction succeeds so the process starts, and every send fails closed. */
+export class UnconfiguredSender implements EmailSender {
+  async send(): Promise<void> {
+    throw new Error('RESEND_API_KEY is not set; email cannot be sent in production')
   }
 }
 
 export function emailSender(env: Record<string, string | undefined> = process.env): EmailSender {
-  return env.RESEND_API_KEY
-    ? new ResendSender(env.RESEND_API_KEY, env.EMAIL_FROM || DEFAULT_FROM)
-    : new ConsoleSender()
+  if (env.RESEND_API_KEY) return new ResendSender(env.RESEND_API_KEY, env.EMAIL_FROM || DEFAULT_FROM)
+  if (env.NODE_ENV === 'production') return new UnconfiguredSender()
+  return new ConsoleSender(env.NODE_ENV === 'development')
 }

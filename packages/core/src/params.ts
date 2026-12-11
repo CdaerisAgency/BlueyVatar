@@ -28,8 +28,8 @@ export interface AvatarParams {
 
 export const ABSOLUTE_MAX_SIZE = 2048
 export const DEFAULT_SIZE = 80
-export const DEFAULT_QUALITY = 85
-export const DEFAULT_TTL_SECONDS = 24 * 3600
+const DEFAULT_QUALITY = 85
+const DEFAULT_TTL_SECONDS = 24 * 3600
 const MIN_TTL = 3600
 const MAX_TTL = 28 * 24 * 3600
 
@@ -48,7 +48,7 @@ function parseIntStrict(v: string): number | null {
  * parseAvatarParams). Trade-off: a browser keeps the redirect for the whole ttl, so an
  * avatar change reaches it only after up to one ttl. Free tier is fixed at 24h.
  */
-export function parseTtl(v: string): number | null {
+function parseTtl(v: string): number | null {
   const m = /^(\d+)([hd])$/.exec(v)
   if (!m) return null
   const n = Number.parseInt(m[1]!, 10)

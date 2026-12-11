@@ -16,7 +16,7 @@ export function historyPeriods(tierValue: Tier | string, now: Date): string[] {
 }
 
 /** Days of per-day history for a tier (spec section 11.1): Plus and Business see the last 30 days, Free sees none. */
-export function historyDayCount(tier: Tier | string): number {
+function historyDayCount(tier: Tier | string): number {
   return normalizeTier(tier) === 'free' ? 0 : 30
 }
 
@@ -32,7 +32,6 @@ export function historyDays(tier: Tier | string, now: Date): string[] {
 
 /** Meters recorded per day in addition to the monthly counters. Billing reads only the monthly counters. */
 export const DAILY_METERS = ['origin_resolution', 'profile_json'] as const
-export type DailyMeter = (typeof DAILY_METERS)[number]
 
 export interface Included {
   volume: number | null

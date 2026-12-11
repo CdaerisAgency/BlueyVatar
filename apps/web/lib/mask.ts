@@ -1,10 +1,15 @@
-/** Masked form shown once, at link time: j***@e***.com. */
-export function maskEmail(email: string): string {
-  const [local = '', domain = ''] = email.trim().split('@')
+/** The domain of an address masked the way maskEmail masks it: blueyvatar.com becomes b***.com. */
+export function maskDomain(domain: string): string {
   const dot = domain.indexOf('.')
   const host = dot === -1 ? domain : domain.slice(0, dot)
   const tld = dot === -1 ? '' : domain.slice(dot)
-  return `${local.slice(0, 1)}***@${host.slice(0, 1)}***${tld}`
+  return `${host.slice(0, 1)}***${tld}`
+}
+
+/** Masked form shown once, at link time: j***@e***.com. */
+export function maskEmail(email: string): string {
+  const [local = '', domain = ''] = email.trim().split('@')
+  return `${local.slice(0, 1)}***@${maskDomain(domain)}`
 }
 
 /** Loose shape check before we mail a code. */

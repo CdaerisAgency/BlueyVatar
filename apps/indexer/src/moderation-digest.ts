@@ -1,6 +1,7 @@
 import { emailSender, type EmailSender } from '@blueyvatar/core/verification'
 import { buildDigest, digestIsQuiet, formatDigest, slaHours } from '@blueyvatar/core/moderation'
 import { EMAIL_RE } from '@blueyvatar/core/patterns'
+import { isDid } from '@blueyvatar/core/did'
 import type pg from 'pg'
 import { pgRecipientLookup } from './reverify-wiring.js'
 import { job, type JobFactory } from './jobs/schedule.js'
@@ -8,7 +9,6 @@ import { errors, log } from './obs.js'
 import { publicUrl } from './public-url.js'
 
 type Env = Record<string, string | undefined>
-const DID_RE = /^did:(plc|web):\S+$/
 
 /**
  * Where the digest goes: MODERATION_DIGEST_TO (comma or space separated addresses) when set, otherwise the primary email on file
@@ -18,7 +18,7 @@ export async function digestRecipients(pool: Pick<pg.Pool, 'query'>, env: Env = 
   const set = (env.MODERATION_DIGEST_TO ?? '').split(/[\s,]+/).filter((a) => EMAIL_RE.test(a))
   if (set.length) return set
   const lookup = pgRecipientLookup(pool)
-  for (const did of (env.ADMIN_DIDS ?? '').split(/[\s,]+/).filter((d) => DID_RE.test(d))) {
+  for (const did of (env.ADMIN_DIDS ?? '').split(/[\s,]+/).filter(isDid)) {
     const to = await lookup(did)
     if (to) return [to]
   }

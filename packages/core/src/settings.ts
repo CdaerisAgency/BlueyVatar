@@ -39,6 +39,7 @@ export interface SettingDef {
   note?: string
 }
 
+// Plus and Business overage is 'metered' (tiers.ts): requests past this volume are still served. Only the plans are billed.
 const BILLING_NOTE = 'Display and usage alerts only. Not billed yet.'
 
 export const SETTING_DEFS: readonly SettingDef[] = [

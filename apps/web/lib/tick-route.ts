@@ -1,12 +1,12 @@
-import { timingSafeEqual } from 'node:crypto'
+import { safeEqual } from './constant-time'
 import { NextResponse } from 'next/server'
+import { isDid } from '@blueyvatar/core/did'
 import { reportError } from './obs'
 
 function authorized(header: string | null): boolean {
   const secret = process.env.EFFECTS_TICK_SECRET
   if (!secret || !header?.startsWith('Bearer ')) return false
-  const a = Buffer.from(header.slice(7)), b = Buffer.from(secret)
-  return a.length === b.length && timingSafeEqual(a, b)
+  return safeEqual(Buffer.from(header.slice(7)), Buffer.from(secret))
 }
 
 /**
@@ -19,7 +19,7 @@ export function makeTickRoute(label: string, tick: (did: string) => Promise<unkn
     if (!process.env.EFFECTS_TICK_SECRET) return new NextResponse(null, { status: 404 })
     if (!authorized(req.headers.get('authorization'))) return new NextResponse(null, { status: 401 })
     const did = ((await req.json().catch(() => ({}))) as { did?: unknown }).did
-    if (typeof did !== 'string' || !/^did:[a-z]+:[A-Za-z0-9._:%-]{1,512}$/.test(did)) return NextResponse.json({ error: 'bad did' }, { status: 400 })
+    if (!isDid(did)) return NextResponse.json({ error: 'bad did' }, { status: 400 })
     try {
       return NextResponse.json({ result: await tick(did) })
     } catch (err) {

@@ -39,7 +39,11 @@ export interface SrvServer {
 }
 
 export interface DiscoveryResult {
-  /** Origin to pass as `baseUrl` to `avatarUrl()`. No trailing slash. */
+  /**
+   * Origin to pass as `baseUrl` to `avatarUrl()`. No trailing slash. For `srv` results this is a host name, so a
+   * fetch to it resolves DNS again and can land on a different address. Callers that need the checked address
+   * must connect to `server.addresses` and keep the host name for the Host header and TLS SNI.
+   */
   baseUrl: string
   source: 'srv' | 'fallback'
   /** Present when `source` is `srv`. */

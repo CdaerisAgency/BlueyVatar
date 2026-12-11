@@ -1,5 +1,5 @@
 import type { Query } from './cases.js'
-import { SEVERITIES, slaDueAt, type Severity, type SlaHours } from './config.js'
+import { isSeverity, SEVERITIES, slaDueAt, type Severity, type SlaHours } from './config.js'
 
 export type Metrics = {
   windowDays: number
@@ -12,11 +12,13 @@ export type Metrics = {
   overturn: { decided: number; overturned: number; rate: number | null }
 }
 
+type ResolvedRow = { severity: unknown; opened_at: Date | string; resolved_at: Date | string }
+
 const median = (xs: number[]): number | null => {
   if (!xs.length) return null
   const s = [...xs].sort((a, b) => a - b)
   const m = s.length >> 1
-  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2
+  return s.length % 2 ? (s[m] ?? 0) : ((s[m - 1] ?? 0) + (s[m] ?? 0)) / 2
 }
 const HOURS = 3_600_000
 
@@ -24,14 +26,15 @@ const HOURS = 3_600_000
 export async function moderationMetrics(q: Query, sla: SlaHours, now: Date = new Date(), windowDays = 30): Promise<Metrics> {
   const since = new Date(now.getTime() - windowDays * 24 * HOURS)
   const [fa, rs, open, ap] = await Promise.all([
-    q.query('SELECT opened_at, first_action_at FROM review_cases WHERE opened_at >= $1 AND first_action_at IS NOT NULL', [since]),
-    q.query("SELECT severity, opened_at, resolved_at FROM review_cases WHERE status = 'resolved' AND resolved_at >= $1", [since]),
-    q.query("SELECT opened_at FROM review_cases WHERE status <> 'resolved'"),
-    q.query("SELECT count(*)::int AS decided, count(*) FILTER (WHERE status = 'overturned')::int AS overturned FROM appeals WHERE decided_at >= $1 AND status <> 'open'", [since]),
+    q.query<{ opened_at: Date | string; first_action_at: Date | string }>('SELECT opened_at, first_action_at FROM review_cases WHERE opened_at >= $1 AND first_action_at IS NOT NULL', [since]),
+    q.query<ResolvedRow>("SELECT severity, opened_at, resolved_at FROM review_cases WHERE status = 'resolved' AND resolved_at >= $1", [since]),
+    q.query<{ opened_at: Date | string }>("SELECT opened_at FROM review_cases WHERE status <> 'resolved'"),
+    q.query<{ decided: number; overturned: number }>("SELECT count(*)::int AS decided, count(*) FILTER (WHERE status = 'overturned')::int AS overturned FROM appeals WHERE decided_at >= $1 AND status <> 'open'", [since]),
   ])
   const bySeverity = Object.fromEntries(SEVERITIES.map((s) => [s, { count: 0, withinSla: 0 }])) as Metrics['resolve']['bySeverity']
   let within = 0
-  for (const r of rs.rows) {
+  const resolved = rs.rows.filter((r): r is ResolvedRow & { severity: Severity } => isSeverity(r.severity))
+  for (const r of resolved) {
     const b = bySeverity[r.severity as Severity]
     b.count++
     if (new Date(r.resolved_at) <= slaDueAt(new Date(r.opened_at), r.severity, sla)) { b.withinSla++; within++ }
@@ -42,7 +45,7 @@ export async function moderationMetrics(q: Query, sla: SlaHours, now: Date = new
   return {
     windowDays,
     firstAction: { count: fa.rows.length, medianHours: median(fa.rows.map((r) => (new Date(r.first_action_at).getTime() - new Date(r.opened_at).getTime()) / HOURS)) },
-    resolve: { count: rs.rows.length, medianHours: median(rs.rows.map((r) => (new Date(r.resolved_at).getTime() - new Date(r.opened_at).getTime()) / HOURS)), withinSla: within, bySeverity },
+    resolve: { count: resolved.length, medianHours: median(resolved.map((r) => (new Date(r.resolved_at).getTime() - new Date(r.opened_at).getTime()) / HOURS)), withinSla: within, bySeverity },
     backlog: { open: ages.length, oldestHours: ages.length ? Math.max(...ages) : null, medianHours: median(ages) },
     overturn: { decided, overturned, rate: decided ? overturned / decided : null },
   }
