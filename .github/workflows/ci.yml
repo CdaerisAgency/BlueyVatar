@@ -58,7 +58,7 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Typecheck
-        run: pnpm -r typecheck
+        run: pnpm typecheck
 
       - name: Apply migrations
         run: pnpm db:migrate
@@ -69,7 +69,7 @@ jobs:
         run: node tools/check-test-db.mjs
 
       - name: Test
-        run: pnpm -r --no-bail test
+        run: pnpm test
 
       - name: Build web
         run: pnpm --filter @blueyvatar/web build

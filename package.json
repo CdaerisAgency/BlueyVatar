@@ -10,7 +10,7 @@
     "build": "pnpm -r build",
     "build:libs": "pnpm --filter @blueyvatar/core build && pnpm --filter @blueyvatar/hovercards build && pnpm --filter @blueyvatar/avatar build",
     "typecheck": "pnpm -r typecheck",
-    "test": "node tools/check-test-db.mjs && pnpm -r test",
+    "test": "node tools/check-test-db.mjs && pnpm -r --no-bail test",
     "changelog:fold": "node tools/changelog/fold.mjs",
     "tap:live": "bash tools/tap-live.sh",
     "tap:live:local": "bash tools/tap-live.sh --local",
