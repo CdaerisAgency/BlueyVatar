@@ -86,3 +86,20 @@ describe.skipIf(!testDbUrl)('pgScheduleStore.update against Postgres', () => {
     expect(ids).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
   })
 })
+
+describe.skipIf(!testDbUrl)('pgScheduleStore.patch against Postgres', () => {
+  const pool = useSchema('schedpatch', { migrations: ['0044_avatar_schedule', '0045_avatar_schedule_holidays'] })
+  const store = pgScheduleStore(pool)
+
+  it('updates an existing row from a patch that leaves out timezone', async () => {
+    await store.patch(did, { timezone: 'Europe/Paris' })
+    const r = await store.patch(did, { state: 'failed', lastError: 'boom', holidays: emptyHolidaySettings() })
+    expect(r).toMatchObject({ timezone: 'Europe/Paris', state: 'failed', lastError: 'boom' })
+  })
+
+  it('refuses to create a row without a timezone', async () => {
+    const fresh = 'did:plc:schedfresh'
+    await expect(store.patch(fresh, { state: 'idle' })).rejects.toThrow(/needs a timezone/)
+    expect(await store.get(fresh)).toBeNull()
+  })
+})
