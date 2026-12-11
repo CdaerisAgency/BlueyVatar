@@ -5,12 +5,15 @@ import { log } from '../../../lib/obs'
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
-/** Readiness: `SELECT 1` against Postgres within READY_TIMEOUT_MS (default 3000). Without DATABASE_URL (local dev) it answers ok. */
+/** Readiness: `SELECT 1` against Postgres within READY_TIMEOUT_MS (default 3000). Without DATABASE_URL it answers 503, except under tests, which use in-memory stores and answer ok. */
 export async function GET(req: Request): Promise<Response> {
   const requestId = requestIdFrom(req.headers.get(REQUEST_ID_HEADER))
   const headers = { 'cache-control': 'no-store', [REQUEST_ID_HEADER]: requestId }
   const pool = getPool()
-  if (!pool) return Response.json({ status: 'ok', database: 'not configured' }, { headers })
+  if (!pool) {
+    if (process.env.NODE_ENV !== 'test') return Response.json({ database: 'not configured' }, { status: 503, headers })
+    return Response.json({ status: 'ok', database: 'not configured' }, { headers })
+  }
   const budget = Number(process.env.READY_TIMEOUT_MS ?? 3000) || 3000
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
