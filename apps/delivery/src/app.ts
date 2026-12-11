@@ -97,7 +97,7 @@ export function createApp(deps: AppDeps) {
     logger.info('request', { requestId: id, method: c.req.method, route, status, ms: Math.round(ms) })
   })
 
-  // Image responses never set cookies, and nothing here does (spec section 14.1).
+  // Every response says nosniff, so a browser never sniffs a body into another content type.
   app.use('*', async (c, next) => {
     await next()
     c.header('x-content-type-options', 'nosniff')
@@ -113,7 +113,6 @@ export function createApp(deps: AppDeps) {
     return c.json(errorBody('internal', 'Internal server error', requestId), 500)
   })
 
-  // Liveness: the process answers. Readiness: Postgres answers within the time budget.
   mountService(app, ctx)
   mountUsage(app, ctx)
   mountAvatar(app, ctx)

@@ -7,6 +7,12 @@ describe('/qr', () => {
   describe('QR code (F23)', () => {
     const biz = { 'x-api-key': 'sk_biz' }
 
+    it('ignores avatar options a QR does not use, but still validates ttl', async () => {
+      const { app } = setup()
+      expect((await app.request('/qr/alice.test.svg?fmt=bogus&q=999&d=nope&robohash=set9', { headers: biz })).status).toBe(200)
+      expect((await app.request('/qr/alice.test.svg?ttl=5x', { headers: biz })).status).toBe(400)
+    })
+
     it('is available to everyone, with or without a key', async () => {
       const { app } = setup()
       expect((await app.request('/qr/alice.test.svg')).status).toBe(200)

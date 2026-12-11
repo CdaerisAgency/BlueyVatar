@@ -82,8 +82,10 @@ export function mountQr(app: Hono<AppEnv>, ctx: Ctx): void {
     let p: AvatarParams
     try {
       const sp = new URL(c.req.url).searchParams
-      p = parseAvatarParams(sp, { tier: e.tier, defaultUrlAllowlist: deps.defaultUrlAllowlist, settings: deps.settings.current() })
-      if (sp.get('s') === null && sp.get('size') === null) p.size = QR_DEFAULT_SIZE
+      // Only size and cache lifetime apply to a QR. The avatar parser would reject every other avatar option, so pass it only these.
+      const own = new URLSearchParams([...sp].filter(([k]) => k === 's' || k === 'size' || k === 'ttl'))
+      p = parseAvatarParams(own, { tier: e.tier, defaultUrlAllowlist: deps.defaultUrlAllowlist, settings: deps.settings.current() })
+      if (!own.has('s') && !own.has('size')) p.size = QR_DEFAULT_SIZE
     } catch (err) {
       if (err instanceof ParamError) return fail(c, 400, err.code as ErrorCode, err.message)
       throw err

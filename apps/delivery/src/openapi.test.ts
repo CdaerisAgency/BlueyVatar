@@ -22,6 +22,9 @@ const documented = (): Set<string> => {
   return out
 }
 
+const operation = (path: string) =>
+  (openApiDocument.paths as unknown as Record<string, { get: { parameters: readonly { $ref?: string; name?: string }[]; responses: Record<string, { content?: Record<string, unknown> }> } }>)[path]!.get
+
 describe('OpenAPI document', () => {
   it('is OpenAPI 3.1 and serves at /openapi.json', async () => {
     expect(openApiDocument.openapi).toBe('3.1.0')
@@ -47,6 +50,26 @@ describe('OpenAPI document', () => {
     expect(Object.keys(openApiDocument.components.securitySchemes)).toEqual(['apiKeyHeader', 'apiKeyQuery'])
     expect(openApiDocument.components.securitySchemes.apiKeyHeader.name).toBe('x-api-key')
     expect(Object.keys(openApiDocument.components.headers)).toEqual(expect.arrayContaining(['RateLimitLimit', 'RateLimitRemaining', 'RateLimitReset', 'RetryAfter']))
+  })
+
+  it('documents the query parameters the QR and default routes read', () => {
+    const components = openApiDocument.components.parameters as unknown as Record<string, { name: string; in: string }>
+    const queryNames = (path: string) =>
+      operation(path).parameters
+        .map((p) => (p.$ref ? components[p.$ref.split('/').pop()!]! : (p as { name: string; in: string })))
+        .filter((p) => p.in === 'query')
+        .map((p) => p.name)
+        .sort()
+    expect(queryNames('/qr/{file}')).toEqual(['center', 'quiet', 's', 'style', 'to', 'ttl', 'version'])
+    expect(queryNames('/default/{style}/{file}')).toEqual(['initials', 'seed', 'set'])
+  })
+
+  it('documents every format and load-shedding response of the default, QR, and image routes', () => {
+    expect(Object.keys(operation('/default/{style}/{file}').responses['200']!.content!)).toEqual(['image/png', 'image/jpeg', 'image/webp'])
+    expect(Object.keys(operation('/img/{did}/{cid}/{sig}/{file}').responses)).toEqual(expect.arrayContaining(['400', '404', '503']))
+    for (const path of ['/qr/{file}', '/default/{style}/{file}', '/default/over-limit/{file}', '/img/{did}/{cid}/{sig}/{file}']) {
+      expect(Object.keys(operation(path).responses), path).toContain('503')
+    }
   })
 
   it('lists exactly the error codes in errors.ts', () => {

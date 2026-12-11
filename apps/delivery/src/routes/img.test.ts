@@ -231,13 +231,13 @@ describe('/img and image serving', () => {
 
       it.each(['0.png', '2049.png', '9999.png'])('rejects size file %s outside 1 to 2048 with a stable code', async (f) => {
         const res = await get(raw(f))
-        expect(res.status).toBe(404)
+        expect(res.status).toBe(400)
         expect((await res.json()).error.code).toBe('invalid_size')
       })
 
       it.each(['80-q0.webp', '80-q101.webp'])('rejects quality file %s outside 1 to 100 with a stable code', async (f) => {
         const res = await get(raw(f))
-        expect(res.status).toBe(404)
+        expect(res.status).toBe(400)
         expect((await res.json()).error.code).toBe('invalid_quality')
       })
 

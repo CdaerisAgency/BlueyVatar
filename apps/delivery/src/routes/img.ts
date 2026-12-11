@@ -30,8 +30,8 @@ export function mountImg(app: Hono<AppEnv>, ctx: Ctx): void {
     const size = header ? header.width : Number(m![1])
     const quality = header ? header.quality : m![2] ? Number(m![2]) : undefined
     const format = (header ? header.format : m![3]) as ImageFormat
-    if (size < 1 || size > ABSOLUTE_MAX_SIZE) return fail(c, 404, 'invalid_size', 'Size must be from 1 to 2048')
-    if (quality !== undefined && (quality < 1 || quality > 100)) return fail(c, 404, 'invalid_quality', 'Quality must be from 1 to 100')
+    if (size < 1 || size > ABSOLUTE_MAX_SIZE) return fail(c, 400, 'invalid_size', 'Size must be from 1 to 2048')
+    if (quality !== undefined && (quality < 1 || quality > 100)) return fail(c, 400, 'invalid_quality', 'Quality must be from 1 to 100')
     // The signature covers the file name as requested, so an edited size or quality fails here
     // before any redirect; a non-canonical path only reaches the redirect when it was signed.
     const scope = verifyImageSig(deps.imgSigningSecret, did, cid, file, c.req.param('sig'))
