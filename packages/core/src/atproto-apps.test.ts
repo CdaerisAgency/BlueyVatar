@@ -45,3 +45,23 @@ describe('describeRepo against a mocked PDS', () => {
     expect(await detectAtprotoAppsForRepo({ pds: 'https://pds.test', did: DID, fetch: boom })).toEqual([])
   })
 })
+
+describe('describeRepo against an untrusted PDS', () => {
+  it.each(['http://169.254.169.254', 'https://localhost', 'https://10.0.0.5', 'https://pds.internal', 'https://pds.test:8443'])(
+    'refuses %s without a request', async (endpoint) => {
+      let calls = 0
+      const f = (async () => { calls++; return Response.json({ collections: [] }) }) as unknown as typeof fetch
+      await expect(fetchRepoCollections({ pds: endpoint, did: DID, fetch: f })).rejects.toThrow()
+      expect(calls).toBe(0)
+    })
+  it('does not follow a redirect', async () => {
+    let calls = 0
+    const f = (async () => { calls++; return new Response(null, { status: 302, headers: { location: 'http://127.0.0.1/' } }) }) as unknown as typeof fetch
+    await expect(fetchRepoCollections({ pds: 'https://pds.test', did: DID, fetch: f })).rejects.toThrow()
+    expect(calls).toBe(1)
+  })
+  it('stops reading a body that never ends', async () => {
+    const f = (async () => new Response(new ReadableStream<Uint8Array>({ pull(c) { c.enqueue(new Uint8Array(64 * 1024).fill(0x20)) } }))) as unknown as typeof fetch
+    await expect(fetchRepoCollections({ pds: 'https://pds.test', did: DID, fetch: f })).rejects.toThrow()
+  })
+})
