@@ -5,7 +5,7 @@ import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
 
 export const webRoot = fileURLToPath(new URL('..', import.meta.url))
-export const SECRET = 'a11y-session-secret'
+const SECRET = 'a11y-session-secret'
 export const DID = 'did:plc:a11yseeded000000000000'
 
 /** Same format as lib/session-cookie.ts: did.expiresAtMs.hmac (base64url). */

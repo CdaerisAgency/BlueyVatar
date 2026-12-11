@@ -28,7 +28,7 @@ export const rectHeight = (r: HeaderRect) => r.width / HEADER_ASPECT
 export const fullHeaderWidth = (w: number, h: number) => Math.min(w, h * HEADER_ASPECT)
 
 /** Narrowest region allowed: 600 source pixels, or the whole 3:1 width when the image is smaller. */
-export const minHeaderWidth = (w: number, h: number) => Math.min(HEADER_MIN_WIDTH, fullHeaderWidth(w, h))
+const minHeaderWidth = (w: number, h: number) => Math.min(HEADER_MIN_WIDTH, fullHeaderWidth(w, h))
 
 /** Largest zoom: the region at its narrowest. Never below 1. */
 export const maxHeaderZoom = (w: number, h: number) => Math.max(1, fullHeaderWidth(w, h) / minHeaderWidth(w, h))
@@ -75,7 +75,7 @@ export function headerDragDelta(dxPreview: number, dyPreview: number, previewWid
 
 /** Keyboard step: 5 percent of the region width, at least one pixel. Shift moves four times as far. */
 export const headerStep = (r: HeaderRect) => Math.max(1, Math.round(r.width * 0.05))
-export const ZOOM_KEY_FACTOR = 1.1
+const ZOOM_KEY_FACTOR = 1.1
 
 /**
  * What a key does in the cropper, or null when the key is not one of its keys (so the browser keeps

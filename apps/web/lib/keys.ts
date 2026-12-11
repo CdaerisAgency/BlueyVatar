@@ -48,7 +48,7 @@ export function checkKeyLimit(tier: Tier | string, kind: KeyKind, active: readon
 }
 
 export const MAX_DOMAINS = 50
-export const MAX_LABEL = 60
+const MAX_LABEL = 60
 
 export type DomainResult = { ok: true; value: string } | { ok: false; error: string }
 

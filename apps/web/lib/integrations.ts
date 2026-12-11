@@ -4,7 +4,7 @@ import { platformAvailable } from './claim-providers'
 type Env = Record<string, string | undefined>
 
 /** Platforms verified by signing in at the platform. Some are switched off until the platform's app review is done. */
-export const SIGN_IN_PLATFORMS: readonly Platform[] = ['github', 'mastodon', 'twitch', 'youtube', 'instagram', 'threads', 'tiktok']
+const SIGN_IN_PLATFORMS: readonly Platform[] = ['github', 'mastodon', 'twitch', 'youtube', 'instagram', 'threads', 'tiktok']
 
 export interface SignInEntry { platform: Platform; name: string; live: boolean }
 

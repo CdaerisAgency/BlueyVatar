@@ -6,7 +6,7 @@ import {
   type BucketName, type LimitResult, type RateStore, type Who,
 } from './rate-limit'
 
-export function getRateStore(): RateStore {
+function getRateStore(): RateStore {
   return singleton('__bvRate', pgRateStore, memoryRateStore)
 }
 

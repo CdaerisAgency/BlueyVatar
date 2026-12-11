@@ -1,0 +1,60 @@
+{
+  "ignoreBinaries": ["php"],
+  "ignore": [
+    "integrations/**",
+    "lexicons/**",
+    "packages/core/src/lexicons/**",
+    "apps/web/lib/docs.generated.ts"
+  ],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "eslint.config.mjs",
+        "tools/check-test-db.mjs",
+        "tools/check-test-db.test.mjs",
+        "tools/changelog/fold.mjs"
+      ]
+    },
+    "apps/web": {
+      "entry": [
+        "app/**/*.{ts,tsx}",
+        "proxy.ts",
+        "instrumentation.ts",
+        "next.config.ts",
+        "playwright.config.ts",
+        "vitest.config.ts",
+        "postcss.config.mjs",
+        "scripts/*.mjs",
+        "e2e/**/*.ts",
+        "**/*.test.{ts,tsx}"
+      ]
+    },
+    "apps/delivery": {
+      "entry": ["src/server.ts", "src/**/*.test.ts", "src/**/*.sandbox.test.ts"]
+    },
+    "apps/indexer": {
+      "entry": ["src/index.ts", "src/ops-block.ts", "src/**/*.test.ts"]
+    },
+    "packages/core": {
+      "entry": ["src/index.ts", "src/moderation/index.ts", "src/verification/index.ts", "src/**/*.test.ts"]
+    },
+    "packages/avatar": {
+      "entry": ["src/index.ts", "src/react.ts", "src/srv.ts", "src/**/*.test.{ts,tsx}"]
+    },
+    "packages/hovercards": {
+      "entry": ["src/index.ts", "src/auto.ts", "src/**/*.test.{ts,tsx}"]
+    },
+    "tools/lexicon": {
+      "entry": ["src/cli.ts", "src/**/*.test.ts"]
+    },
+    "tools/migrate": {
+      "entry": ["src/cli.ts", "src/**/*.test.ts"]
+    },
+    "tools/smoke": {
+      "entry": ["smoke.ts", "*.test.ts"]
+    },
+    "tools/loadtest": {
+      "entry": ["src/*.mjs", "src/*.test.mjs"]
+    }
+  }
+}

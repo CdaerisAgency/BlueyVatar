@@ -12,7 +12,7 @@ const autoCards = [
 ].join(' ')
 
 /** The id the skip link in SiteNav points at. */
-export const MAIN_ID = 'main'
+const MAIN_ID = 'main'
 
 /** The page container for login, account, profile, and demo pages. Width, title size, and spacing come from the page standard in tokens.css. Account pages use the default width. */
 export function PageMain({ narrow = false, children }: { narrow?: boolean; children: ReactNode }) {
@@ -76,7 +76,7 @@ export function EmptyState({ children, action }: { children: ReactNode; action?:
   )
 }
 
-export function Card({ className = '', ...rest }: HTMLAttributes<HTMLDivElement>) {
+function Card({ className = '', ...rest }: HTMLAttributes<HTMLDivElement>) {
   return <div className={`bv-card [&>:last-child]:mb-0 ${className}`} {...rest} />
 }
 

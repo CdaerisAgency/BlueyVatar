@@ -9,7 +9,7 @@ import { tierForPrice, type Env } from './config'
 type PriceRef = string | { id?: string } | null | undefined
 export const priceIdOf = (p: PriceRef): string | null => (typeof p === 'string' ? p : (p?.id ?? null))
 
-export interface SchedulePhase {
+interface SchedulePhase {
   start_date?: number
   end_date?: number
   items?: Array<{ price?: PriceRef; quantity?: number | null }>

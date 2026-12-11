@@ -4,7 +4,7 @@ import type { PaidPlan } from '@blueyvatar/core'
 export type Env = Record<string, string | undefined>
 
 /** The environment variable that holds each sold plan's Stripe price id. There is no Pro variable: Pro was merged into Plus. */
-export const PRICE_ENV: Record<PaidPlan, string> = { plus: 'STRIPE_PRICE_PLUS', business: 'STRIPE_PRICE_BUSINESS' }
+const PRICE_ENV: Record<PaidPlan, string> = { plus: 'STRIPE_PRICE_PLUS', business: 'STRIPE_PRICE_BUSINESS' }
 
 const val = (env: Env, name: string): string | undefined => env[name]?.trim() || undefined
 

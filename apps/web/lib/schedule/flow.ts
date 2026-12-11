@@ -27,7 +27,7 @@ export interface ScheduleDeps {
 }
 
 /** What the holiday feature needs from the holiday library, so tests can use a small fake. */
-export interface HolidayData {
+interface HolidayData {
   hasCountry(country: string): boolean
   hasRegion(country: string, region: string): boolean
   occurrences(country: string, region: string): OccurrenceSource
@@ -37,9 +37,9 @@ const fail = (error: string): Result => ({ ok: false, error })
 const done = (message: string): Result => ({ ok: true, message })
 
 export const RETRY_MS = 15 * 60_000
-export const LEASE_MS = 5 * 60_000
+const LEASE_MS = 5 * 60_000
 
-export const PLUS_ONLY = 'The avatar calendar is part of the Plus plan.'
+const PLUS_ONLY = 'The avatar calendar is part of the Plus plan.'
 
 /** Renders (ours) are never scheduled; only original images are. */
 const isRender = (e: EffectsRow, rkey: string) => rkey === e.frameImageRkey || rkey === e.awayImageRkey

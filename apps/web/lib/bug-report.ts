@@ -9,10 +9,10 @@
 export const MIN_DESCRIPTION = 10
 export const MAX_DESCRIPTION = 2000
 export const MAX_CONTACT = 254
-export const MAX_PAGE = 300
-export const MAX_AGENT = 300
+const MAX_PAGE = 300
+const MAX_AGENT = 300
 /** GitHub issue titles from this button stay under the conventions' 200 characters. */
-export const MAX_TITLE = 200
+const MAX_TITLE = 200
 /** Longest edge of a kept screenshot, in pixels. A screen is readable at this size and the file stays small. */
 export const SCREENSHOT_MAX_EDGE = 1600
 /** Largest picture the dialog will open (before it is re-encoded), in bytes. */
@@ -26,7 +26,7 @@ export const MAX_LINKS = 3
 /** Largest request body the route reads, in bytes: 16 KB of text plus a 1 MB screenshot as base64. */
 export const MAX_REQUEST_BYTES = 16 * 1024 + Math.ceil((SCREENSHOT_MAX_BYTES * 4) / 3) + 64
 
-export const DEFAULT_FEEDBACK_REPO = 'CdaerisAgency/BlueyVatar'
+const DEFAULT_FEEDBACK_REPO = 'CdaerisAgency/BlueyVatar'
 /**
  * The kind label from the Cdaeris feedback issue conventions (FEEDBACK-ISSUE-CONVENTIONS-v4, section 5). Reports from this button
  * are bugs. No status, visibility, or other labels: an untriaged issue carries none, and this feature does no triage.

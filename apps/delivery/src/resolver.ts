@@ -48,14 +48,14 @@ export const AVATAR_TOO_LARGE_LOG = 'adapter avatar over size limit'
  * to this long to show after a miss was cached.
  */
 export const NO_RECORD_TTL_MS = 10 * 60_000
-export const NO_RECORD_MAX = 10_000
+const NO_RECORD_MAX = 10_000
 
 /** The DID document cache is refetched after 1 minute and dropped after 5, so key and PDS changes land quickly. */
-export const DID_CACHE_STALE_MS = 60_000
-export const DID_CACHE_MAX_MS = 5 * 60_000
+const DID_CACHE_STALE_MS = 60_000
+const DID_CACHE_MAX_MS = 5 * 60_000
 /** Handle-to-DID answers are reused for a minute; the library looks handles up over the network on every call. */
-export const HANDLE_CACHE_TTL_MS = 60_000
-export const HANDLE_CACHE_MAX = 10_000
+const HANDLE_CACHE_TTL_MS = 60_000
+const HANDLE_CACHE_MAX = 10_000
 
 /** The parts of @atproto/identity's IdResolver the resolver uses. Tests pass a fake. */
 export interface IdentityLookup {

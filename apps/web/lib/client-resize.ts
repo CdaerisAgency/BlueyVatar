@@ -20,9 +20,9 @@ export { MAX_BLOB_BYTES }
 export const MAX_LONG_SIDE = MAX_LONG_EDGE
 export const MIN_SIDE = 80
 export const TOO_SMALL_MESSAGE = `The image is smaller than ${MIN_SIDE} by ${MIN_SIDE} pixels. Choose a larger image.`
-export const JPEG_QUALITY_STEPS = [0.92, 0.85, 0.75] as const
+const JPEG_QUALITY_STEPS = [0.92, 0.85, 0.75] as const
 /** Extra shrink factors tried when quality alone does not get under the cap. */
-export const SHRINK_STEPS = [0.85, 0.7, 0.55, 0.4] as const
+const SHRINK_STEPS = [0.85, 0.7, 0.55, 0.4] as const
 
 /** Fit (w, h) so the long side is at most max, never upscaling. */
 export function fitWithin(w: number, h: number, max: number): { width: number; height: number } {

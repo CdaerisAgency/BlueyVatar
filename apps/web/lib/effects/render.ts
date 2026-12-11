@@ -19,7 +19,7 @@ sharp.cache(false)
 sharp.concurrency(1)
 
 /** Rendered images are at most this many pixels on a side. Uploads go up to 4096; an avatar rarely needs more than this. */
-export const RENDER_EDGE = 1024
+const RENDER_EDGE = 1024
 const SHRINK_STEPS = [1, 0.8, 0.6, 0.45] as const
 
 const f = (n: number) => Math.round(n * 100) / 100

@@ -3,7 +3,7 @@
 // A crop is a square region of the source image in source pixels. The default is the same
 // deterministic center crop that delivery applies to a non-square source (spec section 5).
 
-export const MIN_CROP_SIDE = 80
+const MIN_CROP_SIDE = 80
 
 export type CropRect = { x: number; y: number; size: number }
 

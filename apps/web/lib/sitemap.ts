@@ -20,7 +20,7 @@ export function pgSitemapSource(): SitemapSource {
   }
 }
 
-export const staticEntries = (base: string): SitemapEntry[] => STATIC_PAGES.map((p) => ({ url: absoluteUrl(p, base) }))
+const staticEntries = (base: string): SitemapEntry[] => STATIC_PAGES.map((p) => ({ url: absoluteUrl(p, base) }))
 
 async function profileEntries(src: SitemapSource, base: string, limit: number, offset: number): Promise<SitemapEntry[]> {
   const rows = await filterByLabel(await src.page(limit, offset), src.check)

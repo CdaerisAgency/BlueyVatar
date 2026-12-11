@@ -12,7 +12,7 @@ import type { CaseRow } from './review-queue'
 
 export const CASE_ACTIONS = ['acknowledge', 'remove_image', 'rating_change', 'warn', 'suspend', 'escalate', 'reverse', 'comment', 'tag', 'divert', 'uphold', 'overturn'] as const
 export type CaseAction = (typeof CASE_ACTIONS)[number]
-export const ACTION_LABELS: Record<CaseAction, string> = {
+const ACTION_LABELS: Record<CaseAction, string> = {
   acknowledge: 'Acknowledge or dismiss', remove_image: 'Remove image', rating_change: 'Apply rating change', warn: 'Warn', suspend: 'Suspend account',
   escalate: 'Escalate', reverse: 'Reverse an action', comment: 'Comment', tag: 'Tag', divert: 'Divert (remove from serving)', uphold: 'Uphold decision', overturn: 'Overturn decision',
 }
@@ -63,7 +63,7 @@ const DURATION: Record<string, string> = {
 }
 
 /** Fields the notice shows that come from the case, not from the reviewer. */
-export function noticeVars(d: Pick<CaseDetail, 'signals' | 'c'>, input: ActionInput, policy: { label: string }, publicUrl: string, scope: string): SorVars {
+function noticeVars(d: Pick<CaseDetail, 'signals' | 'c'>, input: ActionInput, policy: { label: string }, publicUrl: string, scope: string): SorVars {
   const reports = d.signals.filter((s) => s.kind === 'report').length
   const auto = [...new Set(d.signals.filter((s) => s.kind === 'scanner' || s.kind === 'label').map((s) => s.source ?? s.kind))]
   const source = [

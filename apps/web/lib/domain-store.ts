@@ -1,7 +1,7 @@
 import { getPool, singleton } from './pool'
 import type { DomainStatus } from './cf-saas'
 
-export type DomainRow = { did: string; hostname: string; cfId: string; status: DomainStatus; createdAt: Date; verifiedAt: Date | null }
+type DomainRow = { did: string; hostname: string; cfId: string; status: DomainStatus; createdAt: Date; verifiedAt: Date | null }
 
 export interface DomainStore {
   get(did: string): Promise<DomainRow | undefined>

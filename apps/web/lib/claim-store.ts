@@ -16,7 +16,7 @@ export type AttestationRow = {
   createdAt: Date
 }
 
-export type PendingVerification = { state: string; did: string; rkey: string; provider: 'github' | 'mastodon' | OAuthProvider; instance?: string }
+type PendingVerification = { state: string; did: string; rkey: string; provider: 'github' | 'mastodon' | OAuthProvider; instance?: string }
 
 const STATE_TTL_MS = 15 * 60_000
 

@@ -1,5 +1,5 @@
 /** The sizes the design allows. The hero uses 380. */
-export type RingSize = 36 | 56 | 88 | 380
+type RingSize = 36 | 56 | 88 | 380
 
 interface Props {
   src: string

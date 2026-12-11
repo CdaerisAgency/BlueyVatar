@@ -13,7 +13,7 @@ import type { Check } from '../check'
  */
 type Q = Pick<pg.Pool, 'query'>
 
-export type Audience = 'everyone' | 'plan' | 'accounts'
+type Audience = 'everyone' | 'plan' | 'accounts'
 export type Offer = {
   id: number
   effect: EffectId
@@ -37,10 +37,10 @@ const dayStart = (s: string): Date | null => (DAY_RE.test(s) && !Number.isNaN(Da
 
 /** Effects an offer can be made for: the ones that cost something. A free effect needs no offer. */
 export const offerableEffects = (): EffectId[] => (Object.keys(EFFECT_ACCESS) as EffectId[]).filter((e) => EFFECT_ACCESS[e] !== 'free')
-export const isEffectId = (v: string): v is EffectId => Object.prototype.hasOwnProperty.call(EFFECT_ACCESS, v)
+const isEffectId = (v: string): v is EffectId => Object.prototype.hasOwnProperty.call(EFFECT_ACCESS, v)
 
 /** Splits pasted DIDs and handles. Handles are looked up in the indexed `repos` table; anything that does not resolve is returned for the admin to fix. */
-export async function resolveAccounts(q: Q, raw: string): Promise<{ dids: string[]; unknown: string[] }> {
+async function resolveAccounts(q: Q, raw: string): Promise<{ dids: string[]; unknown: string[] }> {
   const items = [...new Set(raw.split(/[\s,;]+/).map((s) => s.trim().replace(/^@/, '')).filter(Boolean))]
   const dids = new Set<string>()
   const unknown: string[] = []

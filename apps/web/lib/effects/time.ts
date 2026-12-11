@@ -31,7 +31,7 @@ export function startOfLocalDate(date: string, tz: string): Date {
   return startOfLocalDay(date, tz)
 }
 
-export const MAX_AWAY_DAYS = 366
+const MAX_AWAY_DAYS = 366
 
 export type AwayWindow = { startAt: Date; endAt: Date }
 

@@ -11,7 +11,7 @@ import type { Visibility } from './store.js'
 export type Ok = Extract<EntitlementResult, { ok: true }>
 export type ParsedId = Identifier
 
-export const DEFAULT_PROFILE_BASE_URL = 'https://blueyvatar.com'
+const DEFAULT_PROFILE_BASE_URL = 'https://blueyvatar.com'
 
 export function isRestricted(v: Visibility): boolean {
   return v.keyedOnly || v.domainAllowlist.length > 0
@@ -124,7 +124,7 @@ export function createCtx(deps: AppDeps): Ctx {
   return { deps, logger, metrics, profileBase, clientIp, entitle, entitleOrFail, isCrossOrigin, visibilityAllows, signedPath, findIdentity }
 }
 
-export type Entitled = { ok: true; e: Ok } | { ok: false; res: FailResponse }
+type Entitled = { ok: true; e: Ok } | { ok: false; res: FailResponse }
 
 export type GateResult<I extends Identity = Identity> =
   | { ok: true; identity: I; vis: Visibility }

@@ -127,7 +127,7 @@ export class MemoryIndexStore implements IndexStore {
 }
 
 /** Gallery order: lowest sort first, images without a sort after those, ties newest first. */
-export function orderGallery(images: IndexedImage[]): IndexedImage[] {
+function orderGallery(images: IndexedImage[]): IndexedImage[] {
   const key = (i: IndexedImage) => i.sort ?? Infinity
   return [...images].sort((a, b) => (key(a) === key(b) ? b.createdAt.localeCompare(a.createdAt) : key(a) < key(b) ? -1 : 1))
 }

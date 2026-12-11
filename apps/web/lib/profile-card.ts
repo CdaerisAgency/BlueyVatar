@@ -130,7 +130,7 @@ export function renderCard(p: PublicProfile, o: CardRenderOptions): string {
 }
 
 /** Same size as the card, for every case where the profile is not shown. */
-export function renderCardMessage(title: string, text: string): string {
+function renderCardMessage(title: string, text: string): string {
   return doc(title, '#ffffff', '#1a1a1a', `<h1>${esc(title)}</h1><p class="bio">${esc(text)}</p>`, 'card msg')
 }
 

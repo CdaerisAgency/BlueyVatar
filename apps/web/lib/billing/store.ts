@@ -20,7 +20,7 @@ export interface SubscriptionRow {
   lastEventAt: Date
 }
 
-export interface LicenseState {
+interface LicenseState {
   tier: Tier
   status: 'active' | 'past_due'
   graceEndsAt: Date | null

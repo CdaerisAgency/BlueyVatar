@@ -47,7 +47,7 @@ export function decodeScreenshot(raw: unknown, maxBytes: number): Buffer | null 
   return buf.length > 0 && buf.length <= maxBytes ? buf : null
 }
 
-export const newScreenshotId = (): string => randomBytes(18).toString('base64url')
+const newScreenshotId = (): string => randomBytes(18).toString('base64url')
 
 export async function saveScreenshot(pool: Q, did: string, image: Buffer): Promise<string> {
   const id = newScreenshotId()

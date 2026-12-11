@@ -41,7 +41,7 @@ export function oauthClient(): Promise<NodeOAuthClient> {
  * kept under `link:<did>`, so finishing a link never replaces the main sign-in session and its signOut deletes only
  * the link entry. Without this, linking an email left the person signed in to the site with no repository tokens.
  */
-export function linkOauthClient(): Promise<NodeOAuthClient> {
+function linkOauthClient(): Promise<NodeOAuthClient> {
   g.__bvLinkClient ??= buildClient(prefixedSessionStore(getStore().oauthSession, LINK_SESSION_PREFIX))
   g.__bvLinkClient.catch(() => {
     g.__bvLinkClient = undefined

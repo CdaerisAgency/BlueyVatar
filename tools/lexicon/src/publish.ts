@@ -7,9 +7,9 @@
  */
 import { lexiconDnsName, type LoadedLexicon, type ValidationResult } from './validate.js'
 
-export const SCHEMA_COLLECTION = 'com.atproto.lexicon.schema'
+const SCHEMA_COLLECTION = 'com.atproto.lexicon.schema'
 
-export interface SchemaRecord {
+interface SchemaRecord {
   $type: typeof SCHEMA_COLLECTION
   lexicon: 1
   id: string
@@ -68,7 +68,7 @@ export function dnsLines(planned: PlannedRecord[], did: string): string[] {
   return lines
 }
 
-export const PERMISSION_SET_NSID = 'com.blueyvatar.authFull'
+const PERMISSION_SET_NSID = 'com.blueyvatar.authFull'
 
 /**
  * Checks the planned records before anything is written: each is a `com.atproto.lexicon.schema`
@@ -94,7 +94,7 @@ export function checkPlan(planned: PlannedRecord[]): string[] {
   return problems
 }
 
-export const DID_PLACEHOLDER = '<DID of the publishing account>'
+const DID_PLACEHOLDER = '<DID of the publishing account>'
 
 /** Output of `publish --dry-run`: no network, no credentials. */
 export function dryRunLines(planned: PlannedRecord[], did: string | undefined): string[] {
@@ -112,7 +112,7 @@ export function dryRunLines(planned: PlannedRecord[], did: string | undefined): 
 }
 
 /** Stable JSON with sorted keys, for comparing a local record with a fetched one. */
-export function canonical(v: unknown): string {
+function canonical(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`
   if (v && typeof v === 'object') {
     const o = v as Record<string, unknown>
@@ -158,7 +158,7 @@ async function xrpc<T>(f: Fetch, base: string, method: string, init: { token?: s
   return json as T
 }
 
-export class XrpcError extends Error {
+class XrpcError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
