@@ -5,7 +5,7 @@ Covers staging and production on Fly.io with Neon Postgres, behind Cloudflare's 
 This page is an index. Each topic lives in its own file under `docs/deploy/`. A new feature adds its own file there (named `<topic>-v1.md`) and one line below, instead of editing a shared file.
 
 - [Apps and Neon](deploy/apps-and-neon-v1.md)
-- [Migrations](deploy/migrations-v2.md)
+- [Migrations](deploy/migrations-v3.md)
 - [First-time setup](deploy/first-time-setup-v1.md)
 - [Staging](deploy/staging-v2.md)
 - [CI deploys, rollback, and the public repository checklist](deploy/ci-deploys-v2.md)
