@@ -11,11 +11,27 @@ vi.mock('react', () => ({
 const restore = vi.fn()
 vi.mock('./auth', () => ({ oauthClient: async () => ({ restore }) }))
 const warn = vi.fn()
-vi.mock('./obs', () => ({ log: { warn: (...a: unknown[]) => warn(...a), info: vi.fn(), error: vi.fn() } }))
+const reportError = vi.fn()
+vi.mock('./obs', () => ({ log: { warn: (...a: unknown[]) => warn(...a), info: vi.fn(), error: vi.fn() }, reportError: (...a: unknown[]) => reportError(...a) }))
 
 import { COPY } from './copy'
 import { OAuthLockUnavailableError } from './oauth-lock'
-import { RepoError, SessionExpiredError, listImages, repoSession, xrpc } from './repo'
+import { RepoError, SessionExpiredError, listImages, readFailureMessage, repoSession, xrpc } from './repo'
+
+describe('readFailureMessage', () => {
+  beforeEach(() => reportError.mockReset())
+
+  it('shows a RepoError as is and does not report it', () => {
+    expect(readFailureMessage(new RepoError('Your home server did not answer.'))).toBe('Your home server did not answer.')
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('reports an unexpected error and shows the generic message', () => {
+    const err = new TypeError('boom')
+    expect(readFailureMessage(err)).toBe('Could not read your repository.')
+    expect(reportError).toHaveBeenCalledWith('repository read failed', err)
+  })
+})
 
 describe('repoSession', () => {
   beforeEach(() => {
