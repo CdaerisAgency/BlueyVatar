@@ -39,12 +39,12 @@ function blueyvatar_email_hash( string $email ): string {
  * Build the avatar URL for a hash. Values outside the allowed lists are dropped, never sent.
  *
  * @param string $base_url Delivery origin, for example https://img.blueyvatar.com.
- * @param string $hash     64 hex characters from blueyvatar_email_hash().
+ * @param string $hash     32 (MD5) or 64 (SHA-256) lowercase hex characters. Use blueyvatar_email_hash() for SHA-256.
  * @param array  $opts     size (int), style (string), rating (string), force_default (bool).
  */
 function blueyvatar_avatar_url( string $base_url, string $hash, array $opts = array() ): string {
-	if ( 1 !== preg_match( '/^[0-9a-f]{64}$/', $hash ) ) {
-		throw new InvalidArgumentException( 'hash must be 64 lowercase hex characters' );
+	if ( 1 !== preg_match( '/^(?:[0-9a-f]{32}|[0-9a-f]{64})\z/', $hash ) ) {
+		throw new InvalidArgumentException( 'hash must be 64 (SHA-256) or 32 (MD5) hex characters; use blueyvatar_email_hash(email)' );
 	}
 	$query = array();
 	$size  = isset( $opts['size'] ) ? (int) $opts['size'] : 0;
