@@ -53,6 +53,7 @@ const avatarCases = [
   ['did web', { did: 'did:web:example.com' }],
   ['did with @ and whitespace', { did: ' @did:plc:abc123 ' }],
   ['empty hash with handle uses the handle', { hash: '', handle: 'alice.example.com' }],
+  ['empty did with handle uses the handle', { did: '', handle: 'alice.example.com' }],
   ['no identity', {}],
   ['empty identity', { hash: '' }],
   ['two identities', { hash: ADA, handle: 'a.example.com' }],
