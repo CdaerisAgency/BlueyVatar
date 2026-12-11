@@ -210,16 +210,19 @@ describe.skipIf(!url)('postgres stores', () => {
     expect(await licenses.findKey(raw)).toBeNull()
   })
 
-  it('still reads an old pro license as Plus, and migration 0036 renames it and runs twice', async () => {
+  it('migration 0036 runs twice, and 0051 converts a stored pro license to plus and then rejects pro', async () => {
     const licenses = new PgLicenseStore(pool)
-    // 'pro' stays allowed by the constraint during the transition (rolling deploys), and reads as Plus.
+    const migrate = (f: string) => readFileSync(new URL(`../../../db/migrations/${f}.sql`, import.meta.url), 'utf8')
+    // 0036 re-allows 'pro' for old instances that still write it during a rolling deploy.
+    await pool.query(migrate('0036_license_tier_plus'))
+    await pool.query(migrate('0036_license_tier_plus'))
     await pool.query(`INSERT INTO licenses (license_id, owner, tier) VALUES ('lic_old_pro', 'did:plc:oldpro', 'pro')`)
     await pool.query(`INSERT INTO api_keys (key_hash, prefix, license_id, kind) VALUES ($1, 'sk_old', 'lic_old_pro', 'secret')`, [hashApiKey('sk_oldpro_1')])
     expect((await licenses.findKey('sk_oldpro_1'))?.license).toMatchObject({ licenseId: 'lic_old_pro', tier: 'plus' })
-    await pool.query(readFileSync(new URL('../../../db/migrations/0036_license_tier_plus.sql', import.meta.url), 'utf8'))
-    await pool.query(readFileSync(new URL('../../../db/migrations/0036_license_tier_plus.sql', import.meta.url), 'utf8'))
+    await pool.query(migrate('0051_retire_pro_tier'))
     expect((await pool.query(`SELECT tier FROM licenses WHERE license_id = 'lic_old_pro'`)).rows[0].tier).toBe('plus')
     expect((await licenses.findKey('sk_oldpro_1'))?.license).toMatchObject({ tier: 'plus' })
+    await expect(pool.query(`INSERT INTO licenses (license_id, owner, tier) VALUES ('lic_bad', 'did:plc:bad', 'pro')`)).rejects.toThrow()
     await expect(pool.query(`INSERT INTO licenses (license_id, owner, tier) VALUES ('lic_bad', 'did:plc:bad', 'gold')`)).rejects.toThrow()
     await pool.query(`DELETE FROM licenses WHERE license_id = 'lic_old_pro'`)
   })

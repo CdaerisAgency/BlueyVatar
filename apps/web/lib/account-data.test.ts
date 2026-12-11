@@ -87,7 +87,7 @@ describe.skipIf(!url)('account data export and deletion', () => {
     await q("INSERT INTO api_keys (key_hash, prefix, license_id, kind) VALUES ($1, 'bv_pk', $2, 'publishable')", [hash.replace(/^./, 'e'), `lic_${tag}`])
     await q("INSERT INTO usage_counters (license_id, meter, period_start, count) VALUES ($1, 'transform', '2026-11-01', 3)", [`lic_${tag}`])
     await q("INSERT INTO billing_customers (did, license_id, stripe_customer_id) VALUES ($1, $2, $3)", [did, `lic_${tag}`, `cus_${tag}`])
-    await q("INSERT INTO subscriptions (stripe_subscription_id, stripe_customer_id, did, license_id, price_id, tier, status, last_event_at) VALUES ($1, $2, $3, $4, 'price', 'pro', 'active', now())", [`sub_${tag}`, `cus_${tag}`, did, `lic_${tag}`])
+    await q("INSERT INTO subscriptions (stripe_subscription_id, stripe_customer_id, did, license_id, price_id, tier, status, last_event_at) VALUES ($1, $2, $3, $4, 'price', 'plus', 'active', now())", [`sub_${tag}`, `cus_${tag}`, did, `lic_${tag}`])
     await q("INSERT INTO stripe_events (event_id, type) VALUES ($1, 'x')", [`evt_${tag}`])
     await q("INSERT INTO bug_report_screenshots (id, did, image, issue_number) VALUES ($1, $2, $3, 5)", [`shot${tag}`.padEnd(24, 'x'), did, Buffer.from(`jpegbytes-${tag}`)])
     const act = await pool.query("INSERT INTO admin_actions (actor, action, target_did, reason) VALUES ('did:plc:mod', 'takedown', $1, 'internal reason') RETURNING id", [did])
