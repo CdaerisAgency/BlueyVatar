@@ -8,6 +8,9 @@ import { profileMetadata, type PublicProfile } from './profile-page'
 import { profilesSitemap, rootSitemap, type SitemapSource } from './sitemap'
 import { bskyLabelCheck, checkLabels, countEligibleProfiles, eligibleProfiles, saveLabelChecks, storedLabelChecks, type SitemapProfile } from './sitemap-store'
 import { testDbUrl, useSchema } from './testing/pg-schema'
+import { reportError } from './obs'
+import type * as Obs from './obs'
+vi.mock('./obs', async (importOriginal) => ({ ...(await importOriginal<typeof Obs>()), reportError: vi.fn() }))
 
 const base = 'https://blueyvatar.com'
 
@@ -136,6 +139,19 @@ describe('sitemap documents', () => {
     expect(xml).toContain('u1.test')
     expect(xml).not.toContain('u2.test')
     expect(save).toHaveBeenCalledWith(new Map([['did:plc:2', { listed: false, checkedAt: expect.any(Date) }]]))
+  })
+  it('falls back to live checks when the stored results cannot be read', async () => {
+    const src: SitemapSource = { ...source([profile(1), profile(2)], ['did:plc:2']), stored: async () => { throw new Error('db down') } }
+    const xml = await rootSitemap(src, base)
+    expect(xml).toContain('u1.test')
+    expect(xml).not.toContain('u2.test')
+    expect(reportError).toHaveBeenCalledWith(expect.any(String), expect.any(Error))
+  })
+  it('still serves the sitemap when saving the label checks fails', async () => {
+    const src: SitemapSource = { ...source([profile(1)]), save: async () => { throw new Error('db down') } }
+    const xml = await rootSitemap(src, base)
+    expect(xml).toContain('u1.test')
+    expect(reportError).toHaveBeenCalledWith(expect.any(String), expect.any(Error))
   })
   it('switches to a sitemap index past the URL limit and pages the profiles', async () => {
     const rows = Array.from({ length: 7 }, (_, i) => profile(i))

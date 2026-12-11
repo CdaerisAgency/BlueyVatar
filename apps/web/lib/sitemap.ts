@@ -3,6 +3,7 @@ import { absoluteUrl, STATIC_PAGES } from './site'
 import { profileCanonical, SITEMAP_MAX_URLS, sitemapIndexXml, urlsetXml, type SitemapEntry } from './seo'
 import { bskyLabelCheck, checkLabels, countEligibleProfiles, eligibleProfiles, saveLabelChecks, storedLabelChecks, type LabelCheck, type LabelCheckResult, type SitemapProfile } from './sitemap-store'
 import { getPool } from './pool'
+import { reportError } from './obs'
 
 export interface SitemapSource {
   count(): Promise<number>
@@ -31,11 +32,17 @@ export function pgSitemapSource(): SitemapSource {
 
 const staticEntries = (base: string): SitemapEntry[] => STATIC_PAGES.map((p) => ({ url: absoluteUrl(p, base) }))
 
-/** Label results for these accounts: stored results first, then live checks for the rest. Fresh results are saved. */
+/**
+ * Label results for these accounts: stored results first, then live checks for the rest. A failed read falls back to live
+ * checks for every account, and a failed save is reported. The sitemap is served either way.
+ */
 async function labelResults(src: SitemapSource, dids: string[]): Promise<Map<string, boolean>> {
-  const results = await src.stored(dids)
+  const results = await src.stored(dids).catch((err: unknown) => {
+    reportError('sitemap label check read failed', err)
+    return new Map<string, boolean>()
+  })
   const fresh = await checkLabels(dids.filter((did) => !results.has(did)), src.check)
-  await src.save(fresh)
+  await src.save(fresh).catch((err: unknown) => reportError('sitemap label check save failed', err))
   for (const [did, { listed }] of fresh) results.set(did, listed)
   return results
 }
