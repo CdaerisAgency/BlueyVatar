@@ -168,5 +168,3 @@ export function claimLabel(platform: string, uri: string): string {
   }
 }
 
-/** The stored claim still matches what was verified. Attestations are bound to platform and uri. */
-export const claimMatches = (a: { platform: string; uri: string }, b: { platform: string; uri: string }): boolean => a.platform === b.platform && a.uri === b.uri

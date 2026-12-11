@@ -32,7 +32,6 @@ export function historyDays(tier: Tier | string, now: Date): string[] {
 
 /** Meters recorded per day in addition to the monthly counters. Billing reads only the monthly counters. */
 export const DAILY_METERS = ['origin_resolution', 'profile_json'] as const
-export type DailyMeter = (typeof DAILY_METERS)[number]
 
 export interface Included {
   volume: number | null

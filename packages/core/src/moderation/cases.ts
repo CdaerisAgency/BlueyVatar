@@ -1,4 +1,4 @@
-import { deriveSeverity, isChildSafety, SEVERITIES, severityRank, type Severity, type SignalKind } from './config.js'
+import { deriveSeverity, isChildSafety, SEVERITIES, type SignalKind } from './config.js'
 
 /** What the review code needs from pg.Pool or a PoolClient, so core stays free of the pg dependency. */
 export type Query = { query(sql: string, params?: unknown[]): Promise<{ rows: Array<Record<string, any>>; rowCount?: number | null }> }

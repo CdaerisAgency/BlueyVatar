@@ -12,8 +12,6 @@ export const ENFORCED_LABELS: readonly string[] = [...REMOVE_LABELS, HIDE_LABEL,
 /** An active label on a subject: a DID, or an at:// record URI. */
 export interface SubjectLabel { subject: string; val: string }
 
-export const isEnforcedLabel = (val: string): boolean => ENFORCED_LABELS.includes(val)
-
 /**
  * Views the active labels of one DID. Account labels (subject is the DID) apply to everything the DID owns;
  * record labels apply to that record. Removal covers !takedown, !suspend and !hide: the image is not served.

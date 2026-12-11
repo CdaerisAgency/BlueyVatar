@@ -74,12 +74,6 @@ export const ENTITLEMENTS: Record<Tier, Entitlements> = {
 }
 
 /**
- * Anonymous requests per day per IP (all tiers except Enterprise contracts).
- * @deprecated use SiteSettings.anonymousDaily
- */
-export const ANONYMOUS_DAILY_LIMIT = 100
-
-/**
  * Entitlements for any stored plan value, including the retired 'pro' alias. Admin settings override the editable
  * limits for free, plus, and business. Enterprise is never editable.
  */

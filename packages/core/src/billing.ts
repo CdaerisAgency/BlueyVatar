@@ -14,7 +14,6 @@ export const PAST_DUE_GRACE_MS = PAST_DUE_GRACE_DAYS * 24 * 60 * 60 * 1000
  */
 export const PAID_TIERS = ['plus', 'business'] as const satisfies readonly Tier[]
 export type PaidTier = (typeof PAID_TIERS)[number]
-export const PLUS_PLAN = 'plus' as const
 export type PaidPlan = PaidTier
 export const isPaidTier = (v: unknown): v is PaidTier => (PAID_TIERS as readonly unknown[]).includes(v)
 
