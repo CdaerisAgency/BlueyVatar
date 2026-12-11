@@ -39,11 +39,12 @@ export function deriveSeverity(kind: SignalKind, category: string): Severity {
 export type SlaHours = Record<Severity, number>
 /**
  * First-response targets in hours. These are starting points, not a legal standard: no published source sets them.
- * Critical child safety work should be as soon as reasonably possible (18 U.S.C. 2258A), so ask counsel before relaxing it.
+ * Critical is child safety only (see deriveSeverity). It gets 24 hours, as soon as reasonably possible (18 U.S.C. 2258A).
+ * The other severities keep the general 72-hour default. Ask counsel before relaxing the child-safety target.
  */
-export const DEFAULT_SLA_HOURS: SlaHours = { critical: 72, high: 72, moderate: 72, low: 72 }
+export const DEFAULT_SLA_HOURS: SlaHours = { critical: 24, high: 72, moderate: 72, low: 72 }
 
-/** MODERATION_SLA_HOURS="critical=72,high=72,moderate=72,low=72". Missing or invalid entries keep the default. */
+/** MODERATION_SLA_HOURS="critical=24,high=72,moderate=72,low=72". Missing or invalid entries keep the default. */
 export function slaHours(env: Record<string, string | undefined> = process.env): SlaHours {
   const out = { ...DEFAULT_SLA_HOURS }
   for (const part of (env.MODERATION_SLA_HOURS ?? '').split(/[,\s]+/)) {

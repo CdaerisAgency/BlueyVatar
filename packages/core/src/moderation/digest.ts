@@ -1,6 +1,6 @@
 import type { Query } from './cases.js'
 import { syncCases } from './cases.js'
-import { SEVERITY_LABELS, slaDueAt, type Severity, type SlaHours } from './config.js'
+import { isSeverity, SEVERITY_LABELS, slaDueAt, type Severity, type SlaHours } from './config.js'
 
 export type Digest = {
   since: Date
@@ -27,7 +27,7 @@ export async function buildDigest(q: Query, sla: SlaHours, now: Date = new Date(
   const since = new Date(now.getTime() - 24 * HOURS)
   const [reports, open, rej, outage, labels, counts] = await Promise.all([
     q.query("SELECT reason AS category, count(*)::int AS count FROM reports WHERE created_at >= $1 AND origin = 'user' GROUP BY reason ORDER BY count(*) DESC, reason", [since]),
-    q.query("SELECT id::int AS id, severity, opened_at FROM review_cases WHERE status <> 'resolved' ORDER BY opened_at, id"),
+    q.query<{ id: number; severity: Severity; opened_at: Date | string }>("SELECT id::int AS id, severity, opened_at FROM review_cases WHERE status <> 'resolved' ORDER BY opened_at, id"),
     q.query("SELECT service, outcome AS reason, count(*)::int AS count FROM upload_scan_events WHERE created_at >= $1 AND outcome IN ('match', 'outage_blocked') GROUP BY service, outcome ORDER BY count(*) DESC, service, outcome", [since]),
     q.query("SELECT count(*)::int AS n FROM upload_scan_events WHERE created_at >= $1 AND outcome = 'outage_allowed'", [since]),
     q.query("SELECT count(DISTINCT case_id)::int AS n FROM case_signals WHERE kind = 'label' AND created_at >= $1", [since]),
@@ -38,7 +38,7 @@ export async function buildDigest(q: Query, sla: SlaHours, now: Date = new Date(
   return {
     since, until: now,
     newReports: reports.rows as Digest['newReports'],
-    slaBreaches: open.rows.filter((r) => slaDueAt(new Date(r.opened_at), r.severity, sla) < now).length,
+    slaBreaches: open.rows.filter((r) => isSeverity(r.severity) && slaDueAt(new Date(r.opened_at), r.severity, sla) < now).length,
     oldestOpen: first ? { id: first.id, severity: first.severity, ageHours: (now.getTime() - new Date(first.opened_at).getTime()) / HOURS } : null,
     openCases: open.rows.length,
     rejections: rej.rows as Digest['rejections'],
