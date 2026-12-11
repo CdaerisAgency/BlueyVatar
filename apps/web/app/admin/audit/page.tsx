@@ -3,6 +3,8 @@ import { listActions } from '../../../lib/admin/moderation'
 import { auditSummary } from '../../../lib/admin/settings-form'
 import { AdminPage, fmt } from '../AdminBits'
 
+export const metadata = { title: 'Audit log' }
+
 export default async function AuditPage() {
   const { did, pool } = await requireAdmin()
   const rows = await listActions(pool, { limit: 200 })

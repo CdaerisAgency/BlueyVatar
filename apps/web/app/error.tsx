@@ -4,9 +4,13 @@ import { Button } from '../components/Button'
 import { PageMain } from '../components/Page'
 import { COPY } from '../lib/copy'
 
+/** Client components cannot export metadata, so the page renders its own title. It matches the h1, as on every page. */
+const ERROR_TITLE = `${COPY.error.title} | BlueyVatar`
+
 export default function ErrorPage({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <PageMain narrow>
+      <title>{ERROR_TITLE}</title>
       <h1>{COPY.error.title}</h1>
       <p>{COPY.error.body}</p>
       <Button type="button" variant="primary" onClick={() => reset()}>

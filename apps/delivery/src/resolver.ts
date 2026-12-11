@@ -1,8 +1,9 @@
 import { IdResolver } from '@atproto/identity'
 import {
-  BLUESKY_PROFILE_ADAPTER, LabelView, detectAtprotoAppsForRepo, activeAdapters, getPath, ratingFromLabels, readBlobRef, selfLabelValues,
+  BLUESKY_PROFILE_ADAPTER, LabelView, detectAtprotoAppsForRepo, activeAdapters, getPath, isHandle, ratingFromLabels, readBlobRef, selfLabelValues,
   type Candidate, type ProfileAdapter, type Rating,
 } from '@blueyvatar/core'
+import { BodyTooLargeError, PDS_BLOB_MAX_BYTES, PDS_JSON_MAX_BYTES, discardBody, guardedFetch, readCapped, readJsonCapped } from '@blueyvatar/core/untrusted-fetch'
 import { bytesMatchCid } from './cid.js'
 import { imageUri } from './label-block.js'
 import { BlobError, ByteLru, NegativeCache, normalizePdsEndpoint, parseMb } from './blob.js'
@@ -25,7 +26,11 @@ export interface GalleryItem {
 }
 
 export interface AvatarResolver {
-  resolveIdentity(identifier: { kind: 'did' | 'handle'; value: string }): Promise<Identity | null>
+  /**
+   * By DID, the handle is checked against the DID document both ways, which costs a handle lookup.
+   * `verifyHandle: false` skips it and returns `handle: null`, for callers that never use the handle.
+   */
+  resolveIdentity(identifier: { kind: 'did' | 'handle'; value: string }, opts?: { verifyHandle?: boolean }): Promise<Identity | null>
   /** Candidates in resolution order (spec section 7). */
   candidates(identity: Identity): Promise<Candidate[]>
   /** Gallery images in display order, empty when the account label hides the account. Blocked images are left out. */
@@ -47,10 +52,19 @@ export const AVATAR_TOO_LARGE_LOG = 'adapter avatar over size limit'
 export const NO_RECORD_TTL_MS = 10 * 60_000
 export const NO_RECORD_MAX = 10_000
 
+/** The parts of @atproto/identity's IdResolver the resolver uses. Tests pass a fake. */
+export interface IdentityLookup {
+  handle: { resolve(handle: string): Promise<string | undefined> }
+  did: { resolveAtprotoData(did: string): Promise<{ did: string; handle: string; pds: string }> }
+}
+
 export interface AtprotoResolverOptions {
   index: IndexStore
   adapters: readonly ProfileAdapter[]
+  /** Default: guardedFetch, which connects only to public addresses and never follows redirects. */
   fetch?: typeof globalThis.fetch
+  /** Default: an IdResolver with no cache. */
+  identity?: IdentityLookup
   log?: (msg: string, meta?: Record<string, unknown>) => void
   timeoutMs?: number
   /** Retries after the first attempt, for 5xx, network errors, and timeouts. Default 2. */
@@ -70,7 +84,7 @@ export interface AtprotoResolverOptions {
 
 /** Resolves identities with @atproto/identity and reads records from the user's PDS. */
 export class AtprotoResolver implements AvatarResolver {
-  private id = new IdResolver({})
+  private id: IdentityLookup
   private fetch: typeof globalThis.fetch
   private log: NonNullable<AtprotoResolverOptions['log']>
   private timeoutMs: number
@@ -83,7 +97,8 @@ export class AtprotoResolver implements AvatarResolver {
   private appsCache = new Map<string, { at: number; apps: { id: string; name: string; url: string }[] }>()
 
   constructor(private opts: AtprotoResolverOptions) {
-    this.fetch = opts.fetch ?? globalThis.fetch
+    this.id = opts.identity ?? new IdResolver({})
+    this.fetch = opts.fetch ?? guardedFetch()
     this.log = opts.log ?? (() => {})
     this.timeoutMs = opts.timeoutMs ?? 5000
     this.maxRetries = opts.maxRetries ?? 2
@@ -94,7 +109,7 @@ export class AtprotoResolver implements AvatarResolver {
     this.originals = new ByteLru(Math.floor((opts.blobCacheMb ?? parseMb(process.env.BLOB_CACHE_MB, 32)) * 1024 * 1024))
   }
 
-  async resolveIdentity(identifier: { kind: 'did' | 'handle'; value: string }): Promise<Identity | null> {
+  async resolveIdentity(identifier: { kind: 'did' | 'handle'; value: string }, opts: { verifyHandle?: boolean } = {}): Promise<Identity | null> {
     let did = identifier.value
     if (identifier.kind === 'handle') {
       const resolved = await this.id.handle.resolve(identifier.value)
@@ -103,8 +118,10 @@ export class AtprotoResolver implements AvatarResolver {
     }
     try {
       const data = await this.id.did.resolveAtprotoData(did)
-      // A handle is only trusted when the DID document names it back.
-      const handle = identifier.kind === 'handle' && data.handle !== identifier.value ? null : data.handle
+      // A handle is only trusted when it and the DID document name each other.
+      const handle = identifier.kind === 'handle'
+        ? (data.handle === identifier.value ? data.handle : null)
+        : opts.verifyHandle === false ? null : await this.verifiedHandle(data.handle, data.did)
       return { did: data.did, handle, pds: data.pds }
     } catch (err) {
       this.log('identity resolution failed', { did, err: String(err) })
@@ -112,15 +129,33 @@ export class AtprotoResolver implements AvatarResolver {
     }
   }
 
+  /** The DID document's handle when it is well formed and resolves back to the same DID, else null. */
+  private async verifiedHandle(handle: string, did: string): Promise<string | null> {
+    if (!isHandle(handle)) return null
+    try {
+      return (await this.id.handle.resolve(handle)) === did ? handle : null
+    } catch (err) {
+      this.log('handle check failed', { did, err: String(err) })
+      return null
+    }
+  }
+
+  /** Refuses any PDS endpoint that is not a public https origin, before a request is made. */
   async getRecord(identity: Identity, collection: string, rkey: string) {
-    const url = new URL('/xrpc/com.atproto.repo.getRecord', identity.pds)
+    const base = normalizePdsEndpoint(identity.pds)
+    if (!base) throw new Error('PDS endpoint is not usable')
+    const url = new URL('/xrpc/com.atproto.repo.getRecord', base)
     url.searchParams.set('repo', identity.did)
     url.searchParams.set('collection', collection)
     url.searchParams.set('rkey', rkey)
-    const res = await this.fetch(url, { signal: AbortSignal.timeout(this.timeoutMs) })
-    if (res.status === 400 || res.status === 404) return null
-    if (!res.ok) throw new Error(`getRecord ${collection} returned ${res.status}`)
-    const body = (await res.json()) as { value?: Record<string, unknown> }
+    // A redirect is never followed: it is not ok, so it throws below.
+    const res = await this.fetch(url, { signal: AbortSignal.timeout(this.timeoutMs), redirect: 'manual' })
+    if (!res.ok) {
+      discardBody(res)
+      if (res.status === 400 || res.status === 404) return null
+      throw new Error(`getRecord ${collection} returned ${res.status}`)
+    }
+    const body = (await readJsonCapped(res, PDS_JSON_MAX_BYTES)) as { value?: Record<string, unknown> }
     return body.value ?? null
   }
 
@@ -128,7 +163,9 @@ export class AtprotoResolver implements AvatarResolver {
   async repoApps(identity: Identity) {
     const hit = this.appsCache.get(identity.did)
     if (hit && Date.now() - hit.at < NO_RECORD_TTL_MS) return hit.apps
-    const apps = (await detectAtprotoAppsForRepo({ pds: identity.pds, did: identity.did, fetch: this.fetch, timeoutMs: this.timeoutMs })).map(({ id, name, url }) => ({ id, name, url }))
+    const base = normalizePdsEndpoint(identity.pds)
+    const found = base ? await detectAtprotoAppsForRepo({ pds: base.href, did: identity.did, fetch: this.fetch, timeoutMs: this.timeoutMs }) : []
+    const apps = found.map(({ id, name, url }) => ({ id, name, url }))
     if (this.appsCache.size >= NO_RECORD_MAX) this.appsCache.clear()
     this.appsCache.set(identity.did, { at: Date.now(), apps })
     return apps
@@ -159,7 +196,7 @@ export class AtprotoResolver implements AvatarResolver {
       if (attempt > 0) await this.sleep(this.backoffMs(attempt))
       let res: Response
       try {
-        res = await this.fetch(url, { signal: AbortSignal.timeout(this.timeoutMs) })
+        res = await this.fetch(url, { signal: AbortSignal.timeout(this.timeoutMs), redirect: 'manual' })
       } catch (err) {
         const timeout = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')
         lastStatus = undefined
@@ -167,19 +204,30 @@ export class AtprotoResolver implements AvatarResolver {
         continue
       }
       if (res.status === 404) {
+        discardBody(res)
         this.logBlob(identity, cid, 'not_found', { host, status: 404, attempt })
         throw new BlobError('not_found', 'Blob not found on PDS', 404)
       }
       if (res.status >= 500) {
+        discardBody(res)
         lastStatus = res.status
         this.logBlob(identity, cid, 'server_error', { host, status: res.status, attempt })
         continue
       }
+      // A redirect lands here too: it is never followed.
       if (!res.ok) {
+        discardBody(res)
         this.logBlob(identity, cid, 'client_error', { host, status: res.status, attempt })
         throw new BlobError('upstream', `PDS returned ${res.status}`, res.status)
       }
-      const bytes = new Uint8Array(await res.arrayBuffer())
+      let bytes: Uint8Array
+      try {
+        bytes = await readCapped(res, PDS_BLOB_MAX_BYTES)
+      } catch (err) {
+        if (!(err instanceof BodyTooLargeError)) throw err
+        this.logBlob(identity, cid, 'too_large', { host, status: res.status, attempt })
+        throw new BlobError('upstream', 'blob is over the size cap')
+      }
       if (!bytesMatchCid(bytes, cid)) {
         this.logBlob(identity, cid, 'cid_mismatch', { host, attempt })
         throw new BlobError('upstream', 'blob bytes do not match CID')

@@ -2,15 +2,30 @@ import Link from 'next/link'
 import { BackLink, EmptyState, Notices, PageHeader, PageMain, Section } from '../../../../components/Page'
 import { Button } from '../../../../components/Button'
 import { SignedInAs } from '../../../../components/SignedInAs'
-import { requireDid } from '../../../../lib/auth'
+import { currentDid, requireDid } from '../../../../lib/auth'
 import { canManageMembership } from '../../../../lib/orgs/roles'
 import { getOrganization, listAudit, listMembers, memberRole, orgLicense } from '../../../../lib/orgs/store'
 import { getPool } from '../../../../lib/store'
 import { changeOrgRole, removeOrgMember } from '../actions'
 import { AddMemberForm } from './AddMemberForm'
 
-
-export const metadata = { title: 'Organization' }
+/**
+ * The tab title matches the h1: the organization's name for its members, "Organization" for everyone else. It repeats
+ * the page's membership check so the name never reaches someone outside the organization, and it never redirects.
+ */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<{ title: string }> {
+  const fallback = { title: 'Organization' }
+  try {
+    const { id } = await params
+    const did = await currentDid()
+    const pool = getPool()
+    if (!did || !pool || !(await memberRole(pool, id, did))) return fallback
+    const org = await getOrganization(pool, id)
+    return org ? { title: org.name } : fallback
+  } catch {
+    return fallback
+  }
+}
 
 export default async function OrgPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; done?: string }> }) {
   const { id } = await params
