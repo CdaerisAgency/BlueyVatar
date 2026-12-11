@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { emailHash } from '@blueyvatar/core'
+import { emailHash, imageSig } from '@blueyvatar/core'
 import { createApp } from '../app.js'
 import { PUBLIC_VISIBILITY } from '../store.js'
-import { DID, img, setup, setupDeps } from '../test/harness.js'
+import { CID, DID, img, SECRET, setup, setupDeps } from '../test/harness.js'
 
 describe('security and errors', () => {
   it('sends retry-after on 429 and no x-cache-status on /img', async () => {
@@ -32,6 +32,27 @@ describe('security and errors', () => {
     expect((await app.request('/u/alice.test?d=404')).status).toBe(404)
     expect((await app.request('/u/alice.test', { headers: { 'x-api-key': 'sk_test' } })).status).toBe(302)
     expect((await app.request('/profile/alice.test')).status).toBe(404)
+  })
+
+  it('answers a malformed percent-encoded /img DID with a 4xx, not a 500', async () => {
+    const { app } = setup()
+    const res = await app.request(`/img/%25zz/${CID}/AAAAAAAAAAAAAAAAAAAAAA/80.png`)
+    expect(res.status).toBeGreaterThanOrEqual(400)
+    expect(res.status).toBeLessThan(500)
+  })
+
+  it('verifies an img signature for a did:web whose port is percent-encoded', async () => {
+    const { app } = setup()
+    const sig = imageSig(SECRET, 'did:web:localhost%3A3000', CID, '80.png')
+    const res = await app.request(`/img/did%3Aweb%3Alocalhost%253A3000/${CID}/${sig}/80.png`)
+    expect(res.status).not.toBe(403)
+    expect(res.status).toBeLessThan(500)
+  })
+
+  it('applies a publishable key domain list to the x-api-key header', async () => {
+    const { app } = setup()
+    expect((await app.request('/u/alice.test', { headers: { 'x-api-key': 'pk_test', origin: 'https://evil.test' } })).status).toBe(403)
+    expect((await app.request('/u/alice.test', { headers: { 'x-api-key': 'pk_test', origin: 'https://app.example.com' } })).status).toBe(302)
   })
 
   it('limits an IPv6 client per /64, not per address', async () => {
