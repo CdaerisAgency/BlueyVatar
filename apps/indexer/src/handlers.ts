@@ -63,13 +63,13 @@ export async function handleRecord(raw: RecordEvt, db: IndexWrites): Promise<voi
   const del = evt.action === 'delete'
   switch (evt.collection) {
     case COLLECTIONS.image: {
-      if (del || !evt.record) {
+      // A delete, or an update with no valid image, removes the indexed row so the old image stops serving.
+      const blob = del || !evt.record ? null : readBlobRef(getPath(evt.record, 'image'))
+      if (del || !evt.record || !blob) {
         const cid = await db.deleteImage(evt.did, evt.rkey)
         await db.purgeImages(evt.did, cid ? [cid] : undefined)
         return
       }
-      const blob = readBlobRef(getPath(evt.record, 'image'))
-      if (!blob) return
       await db.upsertImage({
         did: evt.did,
         rkey: evt.rkey,

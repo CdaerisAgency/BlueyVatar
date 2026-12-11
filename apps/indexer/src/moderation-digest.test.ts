@@ -29,7 +29,7 @@ describe.skipIf(!url)('moderation digest', () => {
   })
   beforeEach(async () => {
     send.mockClear()
-    await pool.query('DELETE FROM moderation_digest_runs; DELETE FROM case_signals; DELETE FROM review_cases; DELETE FROM reports; DELETE FROM upload_scan_events; DELETE FROM notice_emails')
+    await pool.query('DELETE FROM moderation_digest_recipients; DELETE FROM moderation_digest_runs; DELETE FROM case_signals; DELETE FROM review_cases; DELETE FROM reports; DELETE FROM upload_scan_events; DELETE FROM notice_emails')
   })
   const report = (did: string, reason: string, at: Date) =>
     pool.query("INSERT INTO reports (target_did, source, reason, ip_hash, reporter_contact, created_at) VALUES ($1, 'avatar', $2, 'h', 'reporter@secret.test', $3)", [did, reason, at])
@@ -83,6 +83,15 @@ describe.skipIf(!url)('moderation digest', () => {
     send.mockRejectedValueOnce(new Error('down'))
     expect(await runModerationDigest(pool, sender, ENV, NOW)).toBe('failed')
     expect(await runModerationDigest(pool, sender, ENV, NOW)).toBe('sent')
+  })
+
+  it('mails each recipient once when a later address fails, and retries only the unsent ones', async () => {
+    await report('did:plc:one', 'spam', ago(1))
+    const env = { ...ENV, MODERATION_DIGEST_TO: 'a@example.test, b@example.test' }
+    send.mockImplementationOnce(async () => {}).mockRejectedValueOnce(new Error('down'))
+    expect(await runModerationDigest(pool, sender, env, NOW)).toBe('failed')
+    expect(await runModerationDigest(pool, sender, env, NOW)).toBe('sent')
+    expect(send.mock.calls.map((c) => c[0].to)).toEqual(['a@example.test', 'b@example.test', 'b@example.test'])
   })
 
   it('defaults to the first admin account that has an email on file', async () => {

@@ -3,6 +3,7 @@ import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { effectsSwitch } from '../effects-switch.js'
 import { scheduleSwitch } from '../schedule-switch.js'
+import { errors, log } from '../obs.js'
 
 const NOW = new Date('2026-11-14T12:00:00Z')
 const fakePool = (dids: string[]) => ({ query: vi.fn(async () => ({ rows: dids.map((did) => ({ did })) })) }) as unknown as pg.Pool
@@ -37,6 +38,18 @@ describe.each([
     })
     expect(await job.run(fakePool(['did:plc:a', 'did:plc:b']), { EFFECTS_TICK_SECRET: 's' }, f as unknown as typeof fetch, NOW)).toEqual({ due: 2, called: 0, failed: 2 })
   })
+
+  it('reports refusals once per run, not once per account', async () => {
+    const warn = vi.spyOn(log, 'warn')
+    const capture = vi.spyOn(errors, 'captureException')
+    const f = vi.fn(async () => new Response('no', { status: 401 }))
+    expect(await job.run(fakePool(['did:plc:a', 'did:plc:b', 'did:plc:c']), { EFFECTS_TICK_SECRET: 's' }, f as unknown as typeof fetch, NOW)).toEqual({ due: 3, called: 0, failed: 3 })
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(capture).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+    capture.mockRestore()
+  })
+
   it('asks for a bounded batch even when nothing is due', async () => {
     const pool = fakePool([])
     await job.run(pool, { EFFECTS_TICK_SECRET: 's' }, vi.fn() as unknown as typeof fetch, NOW)

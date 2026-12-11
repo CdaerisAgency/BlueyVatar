@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { emailSender, type EmailSender } from '@blueyvatar/core/verification'
 import { buildDigest, digestIsQuiet, formatDigest, slaHours } from '@blueyvatar/core/moderation'
 import { EMAIL_RE } from '@blueyvatar/core/patterns'
@@ -30,7 +31,8 @@ type DigestRun = 'early' | 'already' | 'no_recipient' | 'quiet' | 'sent' | 'fail
 /**
  * Sends the daily moderation digest at most once per UTC day, from MODERATION_DIGEST_HOUR_UTC (default 13) on. A row in
  * moderation_digest_runs claims the day, so a restart or a second instance does not send twice. When every figure is zero the
- * email is skipped unless MODERATION_DIGEST_ALWAYS is set to 1 or true. A failed send releases the day so the next check retries.
+ * email is skipped unless MODERATION_DIGEST_ALWAYS is set to 1 or true. A failed send releases the day so the next check retries, and
+ * recipients already mailed that day are skipped.
  */
 export async function runModerationDigest(pool: pg.Pool, sender: EmailSender, env: Env = process.env, now: Date = new Date()): Promise<DigestRun> {
   const hour = Number(env.MODERATION_DIGEST_HOUR_UTC ?? 13)
@@ -47,7 +49,13 @@ export async function runModerationDigest(pool: pg.Pool, sender: EmailSender, en
       return 'no_recipient'
     }
     const mail = formatDigest(digest, publicUrl(env))
-    for (const a of to) await sender.send({ to: a, ...mail })
+    const mailed = new Set((await pool.query<{ recipient_key: string }>('SELECT recipient_key FROM moderation_digest_recipients WHERE run_day = $1', [day])).rows.map((r) => r.recipient_key))
+    for (const a of to) {
+      const key = createHash('sha256').update(a.toLowerCase()).digest('hex')
+      if (mailed.has(key)) continue
+      await sender.send({ to: a, ...mail })
+      await pool.query('INSERT INTO moderation_digest_recipients (run_day, recipient_key) VALUES ($1, $2)', [day, key])
+    }
     await pool.query('UPDATE moderation_digest_runs SET sent = true WHERE run_day = $1', [day])
     return 'sent'
   } catch (err) {

@@ -33,6 +33,14 @@ describe('indexer handlers', () => {
     await put(undefined)
     expect(db.upsertImage).toHaveBeenLastCalledWith(expect.objectContaining({ crop: null }))
   })
+
+  it('removes the indexed row when an update has no valid image, so the old image stops serving', async () => {
+    const db = { ...fakeDb(), deleteImage: vi.fn(async () => 'bafyold') } as unknown as IndexWrites
+    await handleRecord({ did: 'did:plc:a', collection: 'com.blueyvatar.image', rkey: 'bad', action: 'update', record: { image: 'not-a-blob', createdAt: '2026-11-03T00:00:00Z' } }, db)
+    expect(db.upsertImage).not.toHaveBeenCalled()
+    expect(db.deleteImage).toHaveBeenCalledWith('did:plc:a', 'bad')
+    expect(db.purgeImages).toHaveBeenCalledWith('did:plc:a', ['bafyold'])
+  })
   it('indexes purpose, caption, and sort, and treats a missing purpose as avatar', async () => {
     const db = fakeDb()
     const image = { $type: 'blob', ref: { $link: 'bafygal' }, mimeType: 'image/png', size: 100 }
