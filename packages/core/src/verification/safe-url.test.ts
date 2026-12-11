@@ -29,12 +29,17 @@ describe('isPrivateIp', () => {
     '64:ff9b::7f00:1',
     '2002:7f00:1::1',
     '2001:0:4136:e378:8000:63bf:3fff:fdd2',
+    'fec0::1',
+    '4000::1',
+    '64:ff9b::808:808',
+    '2002:808:808::1',
+    '::808:808',
     'not-an-ip',
   ])('treats %s as private', (ip) => {
     expect(isPrivateIp(ip)).toBe(true)
   })
 
-  it.each(['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111'])('treats %s as public', (ip) => {
+  it.each(['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111', '2a00:1450:4001::1', '::ffff:8.8.8.8'])('treats %s as public', (ip) => {
     expect(isPrivateIp(ip)).toBe(false)
   })
 })

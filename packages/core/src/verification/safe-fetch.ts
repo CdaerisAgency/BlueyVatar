@@ -1,5 +1,6 @@
 import { lookup as dnsLookup, type LookupAddress } from 'node:dns'
 import type { IncomingHttpHeaders } from 'node:http'
+import type { LookupFunction } from 'node:net'
 import { request } from 'node:https'
 import { isPrivateIp, parseSafeHttpsUrl } from './safe-url.js'
 
@@ -9,18 +10,16 @@ export type Resolver = (hostname: string, cb: (err: Error | null, addresses: Loo
 
 const systemResolver: Resolver = (hostname, cb) => dnsLookup(hostname, { all: true, verbatim: true }, cb)
 
-type LookupCb = (err: Error | null, address?: string | LookupAddress[], family?: number) => void
-
 /**
  * A dns.lookup replacement for https.request. The address that was checked is the address
  * the socket connects to, so DNS rebinding cannot swap in a private address afterward.
  */
-export function guardedLookup(resolve: Resolver = systemResolver) {
-  return (hostname: string, options: { all?: boolean }, cb: LookupCb): void => {
+export function guardedLookup(resolve: Resolver = systemResolver): LookupFunction {
+  return (hostname, options, cb) => {
     resolve(hostname, (err, addrs) => {
-      if (err) return cb(err)
+      if (err) return cb(err, [])
       if (addrs.length === 0 || addrs.some((a) => isPrivateIp(a.address))) {
-        return cb(new SafeFetchError('That host resolves to a private or unusable address.'))
+        return cb(new SafeFetchError('That host resolves to a private or unusable address.'), [])
       }
       if (options?.all) return cb(null, addrs)
       cb(null, addrs[0]!.address, addrs[0]!.family)
@@ -48,7 +47,7 @@ function once(url: URL, o: SafeFetchOptions): Promise<{ status: number; headers:
       {
         method: o.method ?? 'GET',
         headers: { 'user-agent': 'blueyvatar-verifier/1.0 (+https://blueyvatar.com)', accept: 'text/html,application/json;q=0.9,*/*;q=0.1', ...o.headers },
-        lookup: guardedLookup(o.resolver) as never,
+        lookup: guardedLookup(o.resolver),
         signal: AbortSignal.timeout(o.timeoutMs ?? 8000),
       },
       (res) => {

@@ -47,20 +47,21 @@ export function isPrivateIp(ip: string): boolean {
   const kind = isIP(ip)
   if (kind === 4) return privateV4(ip)
   if (kind !== 6) return true
-  const g = expandV6(ip) as number[] | null
+  const g = expandV6(ip)
   if (!g) return true
-  const [g0, g1, g2, g5, g6, g7] = [g[0]!, g[1]!, g[2]!, g[5]!, g[6]!, g[7]!]
+  const [g0, g1, g2, g3, g4, g5, g6, g7] = g as [number, number, number, number, number, number, number, number]
   const embedded = (hi: number, lo: number) => privateV4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)
-  if (g.every((x) => x === 0) || (g.slice(0, 7).every((x) => x === 0) && g7 === 1)) return true // :: and ::1
-  if (g.slice(0, 5).every((x) => x === 0) && (g5 === 0xffff || g5 === 0)) return embedded(g6, g7) // mapped and compatible
-  if (g0 === 0x64 && g1 === 0xff9b && g.slice(2, 6).every((x) => x === 0)) return embedded(g6, g7) // NAT64
-  if (g0 === 0x2002) return embedded(g1, g2) // 6to4
-  if ((g0 & 0xfe00) === 0xfc00) return true // unique local
-  if ((g0 & 0xffc0) === 0xfe80) return true // link-local
-  if ((g0 & 0xff00) === 0xff00) return true // multicast
-  if (g0 === 0x2001 && g1 === 0x0db8) return true // documentation
+  if (g.every((x) => x === 0)) return true // ::
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) return true // ::1 and IPv4-compatible
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff) return embedded(g6, g7) // IPv4-mapped
+  if (g0 === 0x64 && g1 === 0xff9b) return true // NAT64
+  if (g0 === 0x2002) return true // 6to4
   if (g0 === 0x2001 && g1 === 0) return true // Teredo
-  return false
+  if (g0 === 0x2001 && g1 === 0x0db8) return true // documentation
+  if ((g0 & 0xfe00) === 0xfc00) return true // unique local
+  if ((g0 & 0xffc0) === 0xfe80 || (g0 & 0xffc0) === 0xfec0) return true // link-local and site-local
+  if ((g0 & 0xff00) === 0xff00) return true // multicast
+  return (g0 & 0xe000) !== 0x2000 // only 2000::/3 is global unicast
 }
 
 const LABEL = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)$/
