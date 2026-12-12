@@ -64,12 +64,12 @@ function sessionSecret(): string {
   return g.__bvDevSecret
 }
 
-/** The signed-in DID and the id of this browser's session row (null for a cookie issued before sessions were tracked). */
-export async function currentSession(): Promise<{ did: string; sid: string | null } | null> {
+/** The signed-in DID and the id of this browser's session row. */
+export async function currentSession(): Promise<{ did: string; sid: string } | null> {
   const jar = await cookies()
   const c = parseSession(jar.get(COOKIE_NAME)?.value, sessionSecret(), Date.now())
   if (!c) return null
-  return (await getStore().sessions.valid(c.did, c.sid, c.issuedAt)) ? { did: c.did, sid: c.sid } : null
+  return (await getStore().sessions.valid(c.did, c.sid)) ? { did: c.did, sid: c.sid } : null
 }
 
 export async function currentDid(): Promise<string | null> {
