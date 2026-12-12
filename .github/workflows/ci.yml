@@ -66,6 +66,10 @@ jobs:
       - name: Knip
         run: pnpm knip
 
+      # The staging QA tools in testing/ and the plan they run. Plain node, no database.
+      - name: Staging QA tool tests
+        run: pnpm qa:test
+
       - name: Apply migrations
         run: pnpm db:migrate
         env:
