@@ -87,7 +87,7 @@ describe.skipIf(!url)('account data export and deletion', () => {
     await q("INSERT INTO api_keys (key_hash, prefix, license_id, kind) VALUES ($1, 'bv_pk', $2, 'publishable')", [hash.replace(/^./, 'e'), `lic_${tag}`])
     await q("INSERT INTO usage_counters (license_id, meter, period_start, count) VALUES ($1, 'transform', '2026-11-01', 3)", [`lic_${tag}`])
     await q("INSERT INTO billing_customers (did, license_id, stripe_customer_id) VALUES ($1, $2, $3)", [did, `lic_${tag}`, `cus_${tag}`])
-    await q("INSERT INTO subscriptions (stripe_subscription_id, stripe_customer_id, did, license_id, price_id, tier, status, last_event_at) VALUES ($1, $2, $3, $4, 'price', 'pro', 'active', now())", [`sub_${tag}`, `cus_${tag}`, did, `lic_${tag}`])
+    await q("INSERT INTO subscriptions (stripe_subscription_id, stripe_customer_id, did, license_id, price_id, tier, status, last_event_at) VALUES ($1, $2, $3, $4, 'price', 'plus', 'active', now())", [`sub_${tag}`, `cus_${tag}`, did, `lic_${tag}`])
     await q("INSERT INTO stripe_events (event_id, type) VALUES ($1, 'x')", [`evt_${tag}`])
     await q("INSERT INTO sitemap_label_checks (did, listed) VALUES ($1, true)", [did])
     await q("INSERT INTO bug_report_screenshots (id, did, image, issue_number) VALUES ($1, $2, $3, 5)", [`shot${tag}`.padEnd(24, 'x'), did, Buffer.from(`jpegbytes-${tag}`)])
@@ -238,7 +238,7 @@ describe.skipIf(!url)('account data export and deletion', () => {
 
   it('ignores late Stripe events for a deleted account until a new checkout', async () => {
     const store = postgresBillingStore(pool)
-    const env = { STRIPE_PRICE_PRO: 'price_pro' }
+    const env = { STRIPE_PRICE_PLUS: 'price_pro' }
     const sub = { id: 'sub_a', customer: 'cus_a', status: 'canceled', metadata: { did: A }, items: { data: [{ price: { id: 'price_pro' }, current_period_end: 1 }] } }
     const evt = (type: string, object: unknown) => ({ id: `evt_${type}`, type, created: 1_900_000_000, data: { object } }) as never
     await store.process('late1', 'customer.subscription.updated', async (tx) => {

@@ -173,9 +173,6 @@ describe.skipIf(!url)('postgres stores', () => {
     expect(await index.hasPlusSubscription(did, new Date(t0.getTime() + 8 * day))).toBe(false)
     await put('canceled', null)
     expect(await index.hasPlusSubscription(did, t0)).toBe(false)
-    // The retired 'pro' name is Plus now, so an active 'pro' subscription still counts.
-    await put('active', null, 'pro')
-    expect(await index.hasPlusSubscription(did, t0)).toBe(true)
   })
 
   it('keeps gallery images out of avatar reads and orders them by sort, unset last, then newest', async () => {
@@ -213,17 +210,27 @@ describe.skipIf(!url)('postgres stores', () => {
     expect(await licenses.findKey(raw)).toBeNull()
   })
 
-  it('still reads an old pro license as Plus, and migration 0036 renames it and runs twice', async () => {
+  it('migration 0036 runs twice, and 0051 converts a stored pro license to plus and then rejects pro', async () => {
     const licenses = new PgLicenseStore(pool)
-    // 'pro' stays allowed by the constraint during the transition (rolling deploys), and reads as Plus.
+    const migrate = (f: string) => readFileSync(new URL(`../../../db/migrations/${f}.sql`, import.meta.url), 'utf8')
+    // 0036 re-allows 'pro' for old instances that still write it during a rolling deploy.
+    await pool.query(migrate('0036_license_tier_plus'))
+    await pool.query(migrate('0036_license_tier_plus'))
     await pool.query(`INSERT INTO licenses (license_id, owner, tier) VALUES ('lic_old_pro', 'did:plc:oldpro', 'pro')`)
     await pool.query(`INSERT INTO api_keys (key_hash, prefix, license_id, kind) VALUES ($1, 'sk_old', 'lic_old_pro', 'secret')`, [hashApiKey('sk_oldpro_1')])
+    // Old instances still mirror 'pro' subscriptions before 0051, so the test re-allows it on subscriptions too.
+    await pool.query(`ALTER TABLE subscriptions DROP CONSTRAINT subscriptions_tier_check`)
+    await pool.query(`ALTER TABLE subscriptions ADD CONSTRAINT subscriptions_tier_check CHECK (tier IN ('pro', 'business', 'plus'))`)
+    await pool.query(`INSERT INTO subscriptions (stripe_subscription_id, stripe_customer_id, did, license_id, price_id, tier, status, last_event_at) VALUES ('sub_old_pro', 'cus_old_pro', 'did:plc:oldpro', 'lic_old_pro', 'price', 'pro', 'active', now())`)
     expect((await licenses.findKey('sk_oldpro_1'))?.license).toMatchObject({ licenseId: 'lic_old_pro', tier: 'plus' })
-    await pool.query(readFileSync(new URL('../../../db/migrations/0036_license_tier_plus.sql', import.meta.url), 'utf8'))
-    await pool.query(readFileSync(new URL('../../../db/migrations/0036_license_tier_plus.sql', import.meta.url), 'utf8'))
+    await pool.query(migrate('0051_retire_pro_tier'))
     expect((await pool.query(`SELECT tier FROM licenses WHERE license_id = 'lic_old_pro'`)).rows[0].tier).toBe('plus')
+    expect((await pool.query(`SELECT tier FROM subscriptions WHERE stripe_subscription_id = 'sub_old_pro'`)).rows[0].tier).toBe('plus')
     expect((await licenses.findKey('sk_oldpro_1'))?.license).toMatchObject({ tier: 'plus' })
+    await expect(pool.query(`INSERT INTO licenses (license_id, owner, tier) VALUES ('lic_bad', 'did:plc:bad', 'pro')`)).rejects.toThrow()
     await expect(pool.query(`INSERT INTO licenses (license_id, owner, tier) VALUES ('lic_bad', 'did:plc:bad', 'gold')`)).rejects.toThrow()
+    await expect(pool.query(`INSERT INTO subscriptions (stripe_subscription_id, stripe_customer_id, did, license_id, price_id, tier, status, last_event_at) VALUES ('sub_bad', 'cus_bad', 'did:plc:oldpro', 'lic_old_pro', 'price', 'pro', 'active', now())`)).rejects.toThrow(/subscriptions_tier_check/)
+    await pool.query(`DELETE FROM subscriptions WHERE stripe_subscription_id = 'sub_old_pro'`)
     await pool.query(`DELETE FROM licenses WHERE license_id = 'lic_old_pro'`)
   })
 
