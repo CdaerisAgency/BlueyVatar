@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { deviceHint } from './device'
 import { avatarUrl, imgSnippet, markdownSnippet } from './avatar-snippets'
@@ -34,11 +35,12 @@ describe('safeNext', () => {
 describe('session cookie with session ids', () => {
   it('round-trips a DID that contains dots', () => {
     const c = signSession(DID, 'k', 1000, SID)
-    expect(parseSession(c, 'k', 2000)).toEqual({ did: DID, sid: SID, issuedAt: 1000 })
+    expect(parseSession(c, 'k', 2000)).toEqual({ did: DID, sid: SID })
   })
-  it('still reads cookies issued without a session id', () => {
-    const c = signSession(DID, 'k', 1000)
-    expect(parseSession(c, 'k', 2000)).toEqual({ did: DID, sid: null, issuedAt: 1000 })
+  it('rejects a correctly signed cookie that has no session id (the format issued before sessions were tracked)', () => {
+    const body = `${DID}.${1000 + SESSION_TTL_MS}`
+    const old = `${body}.${createHmac('sha256', 'k').update(body).digest('base64url')}`
+    expect(parseSession(old, 'k', 2000)).toBeNull()
   })
   it('rejects tampering, a wrong key, and expiry', () => {
     const c = signSession(DID, 'k', 1000, SID)
@@ -56,19 +58,19 @@ describe('web sessions (memory store)', () => {
     now += 1000
     const b = await s.create(DID, 'Safari on iOS')
     expect((await s.list(DID)).map((x) => x.id)).toEqual([b, a])
-    expect(await s.valid(DID, a, now)).toBe(true)
-    expect(await s.valid('did:plc:other', a, now)).toBe(false)
-    expect(await s.valid(DID, 'sMissing', now)).toBe(false)
+    expect(await s.valid(DID, a)).toBe(true)
+    expect(await s.valid('did:plc:other', a)).toBe(false)
+    expect(await s.valid(DID, 'sMissing')).toBe(false)
   })
   it('refreshes last use at most once per touch interval', async () => {
     let now = 1_000_000
     const s = memoryStore(() => now).sessions
     const a = await s.create(DID, 'x')
     now += SESSION_TOUCH_MS - 1
-    await s.valid(DID, a, now)
+    await s.valid(DID, a)
     expect((await s.list(DID))[0]!.lastUsedAt.getTime()).toBe(1_000_000)
     now += 1
-    await s.valid(DID, a, now)
+    await s.valid(DID, a)
     expect((await s.list(DID))[0]!.lastUsedAt.getTime()).toBe(now)
   })
   it('revokes one session only for its owner', async () => {
@@ -76,24 +78,19 @@ describe('web sessions (memory store)', () => {
     const a = await s.create(DID, 'x')
     expect(await s.revoke('did:plc:other', a)).toBe(false)
     expect(await s.revoke(DID, a)).toBe(true)
-    expect(await s.valid(DID, a, Date.now())).toBe(false)
+    expect(await s.valid(DID, a)).toBe(false)
   })
-  it('sign out everywhere ends tracked and older cookies but not new sign-ins', async () => {
-    let now = 5_000
-    const s = memoryStore(() => now).sessions
+  it('sign out everywhere ends every session of the account but not other accounts or new sign-ins', async () => {
+    const s = memoryStore().sessions
     const a = await s.create(DID, 'x')
     await s.create(DID, 'y')
     const other = await s.create('did:plc:other', 'z')
-    now = 6_000
     expect(await s.revokeAll(DID)).toBe(2)
     expect(await s.list(DID)).toEqual([])
-    expect(await s.valid(DID, a, 5_000)).toBe(false)
-    expect(await s.valid(DID, null, 5_500)).toBe(false)
-    expect(await s.valid('did:plc:other', other, 5_000)).toBe(true)
-    now = 7_000
+    expect(await s.valid(DID, a)).toBe(false)
+    expect(await s.valid('did:plc:other', other)).toBe(true)
     const fresh = await s.create(DID, 'w')
-    expect(await s.valid(DID, fresh, 7_000)).toBe(true)
-    expect(await s.valid(DID, null, 7_000)).toBe(true)
+    expect(await s.valid(DID, fresh)).toBe(true)
   })
 })
 
