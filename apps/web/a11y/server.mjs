@@ -3,15 +3,30 @@ import { spawn } from 'node:child_process'
 import { createHmac } from 'node:crypto'
 import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
+import pg from 'pg'
 
 export const webRoot = fileURLToPath(new URL('..', import.meta.url))
 const SECRET = 'a11y-session-secret'
 export const DID = 'did:plc:a11yseeded000000000000'
+/** The session row startWeb seeds; cookies must name a live row. Format: s plus 22 base64url characters. */
+const SID = 'sa11ysession00000000000'
 
-/** Same format as lib/session-cookie.ts: did.expiresAtMs.hmac (base64url). */
+/** Same format as lib/session-cookie.ts: did.expiresAtMs.sid.hmac (base64url). */
 export function sessionCookie(now = Date.now()) {
-  const body = `${DID}.${now + 3_600_000}`
+  const body = `${DID}.${now + 3_600_000}.${SID}`
   return `${body}.${createHmac('sha256', SECRET).update(body).digest('base64url')}`
+}
+
+async function seedSession(url) {
+  const pool = new pg.Pool({ connectionString: url, max: 1 })
+  try {
+    await pool.query(
+      `INSERT INTO web_session (id, did, device) VALUES ($1, $2, 'a11y') ON CONFLICT (id) DO UPDATE SET did = EXCLUDED.did, last_used_at = now()`,
+      [SID, DID],
+    )
+  } finally {
+    await pool.end()
+  }
 }
 
 const PROFILE = {
@@ -49,6 +64,7 @@ export function startDelivery(port) {
 export async function startWeb(port, deliveryPort) {
   // The web app refuses to start in production mode without a database (F-110).
   if (!process.env.TEST_DATABASE_URL) throw new Error('TEST_DATABASE_URL is not set: the accessibility checks need a migrated Postgres database')
+  await seedSession(process.env.TEST_DATABASE_URL)
   const child = spawn('pnpm', ['exec', 'next', 'start', '-p', String(port)], {
     cwd: webRoot,
     env: {

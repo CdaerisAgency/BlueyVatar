@@ -1,6 +1,23 @@
 import { createServer, type Server } from 'node:http'
+import pg from 'pg'
+import { E2E_DID, E2E_SID } from './signed-in'
 
 const STUB_PORT = Number(process.env.E2E_STUB_PORT ?? 3101)
+
+/** The session row the signed-in cookie names (session cookies must carry the id of a live row). */
+async function seedSession(): Promise<void> {
+  const url = process.env.E2E_DATABASE_URL ?? process.env.TEST_DATABASE_URL
+  if (!url) throw new Error('E2E_DATABASE_URL or TEST_DATABASE_URL must point at a migrated database')
+  const pool = new pg.Pool({ connectionString: url, max: 1 })
+  try {
+    await pool.query(
+      `INSERT INTO web_session (id, did, device) VALUES ($1, $2, 'e2e') ON CONFLICT (id) DO UPDATE SET did = EXCLUDED.did, last_used_at = now()`,
+      [E2E_SID, E2E_DID],
+    )
+  } finally {
+    await pool.end()
+  }
+}
 
 /** The seeded profile the delivery stub serves. */
 export const SEEDED = {
@@ -12,6 +29,7 @@ export const SEEDED = {
 
 /** Stands in for the delivery API: /profile/{handle} for the seeded account, 404 for anything else. */
 export default async function globalSetup(): Promise<() => Promise<void>> {
+  await seedSession()
   const server: Server = createServer((req, res) => {
     const m = /^\/profile\/([^/?]+)/.exec(req.url ?? '')
     if (m && decodeURIComponent(m[1]!).toLowerCase() === SEEDED.handle) {
