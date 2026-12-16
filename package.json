@@ -17,6 +17,8 @@
     "tap:live": "bash tools/tap-live.sh",
     "tap:live:local": "bash tools/tap-live.sh --local",
     "smoke": "node --experimental-strip-types tools/smoke/smoke.ts",
+    "qa": "node testing/tools/qa-v1.mjs",
+    "qa:test": "node --test \"testing/tools/test/*.test.mjs\"",
     "e2e": "pnpm --filter @blueyvatar/web e2e",
     "db:migrate": "pnpm --filter @blueyvatar/migrate migrate",
     "lex:install": "lex install --lexicons ./lexicons/vendor",

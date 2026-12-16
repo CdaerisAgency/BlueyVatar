@@ -1,0 +1,4 @@
+issue	state	rows	field	summary	fixed_by
+#419	fixed	^S06-01$	^canonical host$	A canonical link on staging names another host than staging	PR #431
+#420	fixed	^S0[35]-	^loadMs max$	A page takes more than 10 seconds to load	PR #426
+#423	fixed	^S03-	^title$	An account page title is not its h1 followed by the site name	PR #425 and PR #430
