@@ -4,7 +4,7 @@ import {
   BLUESKY_PROFILE_ADAPTER, LabelView, detectAtprotoAppsForRepo, activeAdapters, getPath, isHandle, ratingFromLabels, readBlobRef, selfLabelValues,
   type Candidate, type ProfileAdapter, type Rating, type SubjectLabel,
 } from '@blueyvatar/core'
-import { BodyTooLargeError, PDS_BLOB_MAX_BYTES, PDS_JSON_MAX_BYTES, discardBody, guardedFetch, readCapped, readJsonCapped } from '@blueyvatar/core/untrusted-fetch'
+import { BodyTooLargeError, PDS_BLOB_MAX_BYTES, PDS_JSON_MAX_BYTES, discardBody, fetchFollowingRedirects, guardedFetch, readCapped, readJsonCapped } from '@blueyvatar/core/untrusted-fetch'
 import { bytesMatchCid } from './cid.js'
 import { imageUri } from './label-block.js'
 import { BlobError, ByteLru, NegativeCache, normalizePdsEndpoint, parseMb } from './blob.js'
@@ -230,7 +230,9 @@ export class AtprotoResolver implements AvatarResolver {
       if (attempt > 0) await this.sleep(this.backoffMs(attempt))
       let res: Response
       try {
-        res = await this.fetch(url, { signal: AbortSignal.timeout(this.timeoutMs), redirect: 'manual' })
+        // The Bluesky PDS answers getBlob with a 307 to its blob store, so a safe redirect is followed (core:
+        // fetchFollowingRedirects). The bytes are checked against the CID below, wherever they came from.
+        res = await fetchFollowingRedirects(this.fetch, url, { signal: AbortSignal.timeout(this.timeoutMs) })
       } catch (err) {
         const timeout = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')
         lastStatus = undefined
@@ -248,7 +250,7 @@ export class AtprotoResolver implements AvatarResolver {
         this.logBlob(identity, cid, 'server_error', { host, status: res.status, attempt })
         continue
       }
-      // A redirect lands here too: it is never followed.
+      // A redirect that was not followed (unsafe target, or too many hops) lands here too.
       if (!res.ok) {
         discardBody(res)
         this.logBlob(identity, cid, 'client_error', { host, status: res.status, attempt })
