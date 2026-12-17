@@ -13,6 +13,9 @@ const { runOutRow } = await import("../run-out-v1.mjs");
 const { newestResults, recordJudged, settle } = await import("../store-v1.mjs");
 const { validatePlan } = await import("../validate-plan-v4.mjs");
 const browser = await import("../browser-v1.mjs");
+const { runOut } = await import("../run-out-v1.mjs");
+const { scanFiles } = await import("../scan-v1.mjs");
+const { CID, DID, ENC_DID, HASH, SIGS } = await import("./fixtures.mjs");
 
 const HANDLE = "qa.example.test";
 const rows = new Map(planRows().rows.map((r) => [r.id, r]));
@@ -133,10 +136,10 @@ test("a failure no issue explains is a candidate; the same wrong value on two ro
 
 test("a step that answers 502 gives one finding, and no signed path or hash reaches the evidence", async () => {
     const run = await start("--tier", "core", ...withHandle);
-    const sig = "59cr2zI7mQtN3KXFcF1QQAxyz";
+    const sig = SIGS[0];
     const v = await runOutRow(run, rows.get("S04-03"), (url) =>
         url.pathname.startsWith("/u/")
-            ? new Response(null, { status: 302, headers: { location: `/img/did%3Aplc%3Aabcdefghijklmnopqrstuvwx/bafkreiecym5hn4dh7ljk552uzj4bfx/${sig}/96.png` } })
+            ? new Response(null, { status: 302, headers: { location: `/img/${ENC_DID}/${CID}/${sig}/96.png` } })
             : new Response("<title>502: Bad gateway</title>", { status: 502, headers: { "content-type": "text/html", "cache-control": "no-store" } }),
     );
     assert.equal(v.lines.filter((l) => l.status === "fail").length, 4);
@@ -145,18 +148,18 @@ test("a step that answers 502 gives one finding, and no signed path or hash reac
     assert.equal(f.expected, "status = 200");
     assert.match(f.actual, /^502\. Also failed, as a result: content-type starts image\/.*image size.*cache-control/);
     const saved = readFileSync(join(run.evidence, v.evidence), "utf8") + readFileSync(join(run.dir, "results.tsv"), "utf8") + readFileSync(join(run.dir, "findings.tsv"), "utf8");
-    assert.ok(!saved.includes(sig) && !saved.includes("bafkrei"), "a signed image path was saved");
+    assert.ok(!saved.includes(sig) && !saved.includes(CID), "a signed image path was saved");
     assert.match(saved, /302 \/u\/\S+ -> 502 \/img\/…\/…\/…\/96\.png/);
 });
 
 test("Console entries are saved with URLs cut to host and short path", async () => {
     const run = await start("--tier", "smoke", ...withHandle);
-    const signed = "https://img-staging.blueyvatar.com/img/did%3Aplc%3Aabcdefghijklmnopqrstuvwx/bafkreiecym5hn4dh7ljk552uzj4bfx/NVfdEBiZpmjrN6IVp3LVawxyz/512.webp?v=1";
+    const signed = `https://img-staging.blueyvatar.com/img/${ENC_DID}/${CID}/${SIGS[0]}/512.webp?v=1`;
     const reading = load3("/account");
     reading[0].console = { base: 0, entries: [{ seq: 1, text: `GET ${signed}: net::ERR_BLOCKED_BY_ORB`, location: signed }, { seq: 2, text: "GET https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092: net::ERR_NAME_NOT_RESOLVED" }] };
     const v = recordJudged(run, rows.get("S03-01"), reading);
     const saved = readFileSync(join(run.evidence, v.evidence), "utf8") + readFileSync(join(run.dir, "results.tsv"), "utf8") + readFileSync(join(run.dir, "checks.tsv"), "utf8");
-    assert.ok(!saved.includes("NVfdEBiZ") && !saved.includes("?v=1") && !saved.includes("abcdefghijklmnop"), "a signed image path was saved");
+    assert.ok(!saved.includes(SIGS[0]) && !saved.includes("?v=1") && !saved.includes(ENC_DID), "a signed image path was saved");
     assert.match(saved, /img-staging\.blueyvatar\.com\/img\/…\/…\/…\/512\.webp: net::ERR_BLOCKED_BY_ORB/);
     // The Cloudflare beacon is still recognized after redaction, so only the image entry counts.
     assert.equal(v.lines.find((l) => l.field === "console count").actual, "1");
@@ -274,4 +277,33 @@ test("runIn runs every signed-in row in plan order and leaves the signed-out row
     assert.deepEqual(["S00-02", "S00-03", "S03-01", "S03-02"].map((id) => done.get(id)?.[3]), ["Pass", "Pass", "Pass", "Pass"]);
     assert.equal(done.has("S01-01"), false);
     assert.match(report, /Signed-in rows are done/);
+});
+
+test("no file a run writes holds a signed path, DID, content id or hash, whatever staging answers", async () => {
+    const run = await start("--tier", "full", "--handle", HANDLE, "--did", DID, "--email-hash", HASH);
+    const signed = (n) => `https://img-staging.blueyvatar.com/img/${ENC_DID}/${CID}/${SIGS[n % 2]}/96.png?v=1`;
+    // Every answer carries identifiers: redirects to signed image paths, a 502 page that quotes its URL, pages that name the DID and a hash.
+    const leaky = async (url) => {
+        if (/^\/(u|avatar)\//.test(url.pathname)) return new Response(null, { status: 302, headers: { location: signed(1) } });
+        if (url.pathname.startsWith("/img/")) return new Response(`<title>502</title><h1>${url.href} failed</h1>`, { status: 502, headers: { "content-type": "text/html" } });
+        const html = `<title>${DID} | BlueyVatar</title><h1>${DID}</h1><h2>${HASH}</h2><link rel="canonical" href="https://staging.blueyvatar.com/p/${ENC_DID}?x=${SIGS[0]}">`;
+        return new Response(html, { status: 200, headers: { "content-type": "text/html", location: signed(0) } });
+    };
+    await runOut(run, { fetchImpl: leaky });
+    // Signed-in rows: readings as the Claude pane path passes them, unredacted, with identifiers in every list.
+    const tab = fakeTab({});
+    const evaluate = tab.evaluate;
+    tab.evaluate = async (script) => {
+        if (script === browser.SCRIPTS.viewer) return { signedIn: true, name: HANDLE, did: ENC_DID };
+        const r = await evaluate(script);
+        if (script !== browser.SCRIPTS.read) return r;
+        return { ...r, title: `${DID}`, canonical: signed(0), slow: [{ ms: 956, path: signed(1) }], clientErrors: [`404 ${signed(0)}`], brokenImages: [signed(1)], serverErrors: [`502 ${signed(0)}`] };
+    };
+    tab.errors = async ({ since } = {}) => ({ entries: since === undefined ? [] : [{ seq: 1, text: `GET ${signed(0)}: net::ERR_BLOCKED_BY_ORB`, location: signed(1) }], nextSeq: 0 });
+    const report = await browser.runIn(tab, { ...noSleep, fetchImpl: leaky });
+    assert.ok(!/(did:plc:|%3A)[a-z]{5}|bafkrei[a-z]|NVfdEBiZ|59cr2zI7|733e386e/.test(report), `the runIn report printed an identifier:\n${report}`);
+    const files = [run.dir, run.evidence].flatMap((d) => readdirSync(d).filter((f) => f !== "run-values.tsv").map((f) => join(d, f)));
+    assert.ok(files.length > 40, "the run wrote its files");
+    assert.deepEqual(scanFiles(files), []);
+    assert.equal(results(run).size, planRows().rows.length);
 });

@@ -106,30 +106,6 @@ export function causes(fails, stepCount) {
     return [...gated, ...own];
 }
 
-/** A path with every segment of 24 or more characters cut to "…": a DID, a content hash, an email hash or an image signature never reaches the evidence. */
-export const shortPath = (path) => path.replace(/\/[^/]{24,}(?=\/|$)/g, "/…");
-/** Every URL in a text as host and short path, with no query or fragment. */
-export const redactUrls = (text) =>
-    String(text).replace(/https?:\/\/[^\s"'<>)]+/g, (match) => {
-        // Punctuation after a URL ("GET <url>: net::ERR_...") stays outside it.
-        const [, u, tail] = match.match(/^(.*?)([:;,.]*)$/);
-        try {
-            const x = new URL(u);
-            return x.host + shortPath(x.pathname) + tail;
-        } catch {
-            return "(url)" + tail;
-        }
-    });
-
-/** The step readings with the URLs in Console entries redacted, as they are saved and judged. The page read already keeps paths only. */
-export function redactReadings(raw) {
-    const entry = (e) => (typeof e === "string" ? redactUrls(e) : { ...e, text: redactUrls(e.text ?? ""), location: redactUrls(e.location ?? "") });
-    return raw.map((r) => {
-        if (!r || typeof r !== "object" || !r.console) return r;
-        const c = Array.isArray(r.console) ? r.console.map(entry) : { ...r.console, entries: (r.console.entries ?? []).map(entry) };
-        return { ...r, console: c };
-    });
-}
 
 /**
  * Console entries that do not count (rule R4): a request the browser pane blocks itself, an entry the pane marks

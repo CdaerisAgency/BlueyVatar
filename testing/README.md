@@ -1,4 +1,4 @@
-# BlueyVatar staging QA (v5)
+# BlueyVatar staging QA (v6)
 
 A step-by-step test of staging (`https://staging.blueyvatar.com` and `https://img-staging.blueyvatar.com`), run by an agent with tools that do the reading and the judging. The plan is a TSV with one test per row. Each row lists machine steps and check lines; the tools fetch or load the pages, compare what they read with the checks, save the readings as evidence and write the results and findings. The agent starts the run, attaches the signed-in browser tab, and reviews the findings.
 
@@ -37,6 +37,8 @@ await qa.runIn(tab);
 | `tools/judge-v1.mjs` | Check lines and the judge; turns page readings into fields; Console exclusions |
 | `tools/store-v1.mjs` | Writes results, checks, findings (one per cause), keys and evidence; records rows that cannot run |
 | `tools/fetch-v4.mjs` | Signed-out request; refuses any non-staging host, also after redirects; reads image pixel sizes |
+| `tools/redact-v1.mjs` | What the tools may write or print: `sanitize` runs on every file they write (except `run-values.tsv`) and everything they print; `findLeaks` is the check |
+| `tools/scan-v1.mjs` | `pnpm -s qa scan`: looks for signed image paths, DIDs, content ids and hashes in a run, every run (`--all`), or the committed files (`--tracked`, run by CI) |
 | `tools/run-out-v1.mjs` | Runs every signed-out row |
 | `tools/browser-v1.mjs` | Page scripts, and the omp relay driver for signed-in rows |
 | `tools/new-run-v4.mjs`, `preflight-v1.mjs`, `show-row-v4.mjs`, `record-v4.mjs`, `summary-v4.mjs`, `validate-plan-v4.mjs` | The other commands |
@@ -58,6 +60,7 @@ pnpm -s qa result <row id> --result 'Plan mismatch' --note '<why>'
 pnpm -s qa finding-update <finding id> --status candidate|known|retracted|duplicate|filed [--issue <N>] --note '<why>'
 pnpm -s qa summary [run id]
 pnpm -s qa validate
+pnpm -s qa scan [run id] | --all | --tracked
 pnpm qa:test
 ```
 
@@ -121,7 +124,7 @@ To add a row: add a line to the plan, run `pnpm -s qa validate`, and try it with
 ## Lessons from the 2026-12-17 run
 
 - One 502 on an image gave four findings, one per failed check (status, content type, image size, cache lifetime). A failed `status` or `docStatus` is now the cause of the other failed checks on its step: they are listed in that finding's `actual` and get no finding of their own.
-- A Console entry was saved with a full signed image URL. Every URL the tools save (Console entries, redirect chains, final URLs, `location`) is now cut to host and path, with no query and with path segments of 24 or more characters replaced by `…`.
+- A Console entry was saved with a full signed image URL, and so were the fetch fields (`final url`, `location`, `redirect chain`). The first fix (PR #463) cut path segments of 24 or more characters and missed the 22-character image signature. Now one function (`tools/redact-v1.mjs`) cleans everything the tools write or print: no query, the three identifier segments of an `/img` path cut by shape, identifier-like segments cut, and DIDs, content ids and SHA-256 hashes cut anywhere. The tests run a whole plan against made-up answers full of real-shaped identifiers and fail on any leak in any written file; `summary` warns about leaks in a run's files; CI scans the committed files under `testing/`.
 
 ## What changed in the plan on 2026-12-11
 
@@ -144,5 +147,5 @@ To add a row: add a line to the plan, run `pnpm -s qa validate`, and try it with
 
 - An exact host allowlist instead of a domain suffix: a `*.fly.dev` or `*.blueyvatar.com` rule would admit production.
 - Read only by default. Capabilities `writes`, `outside-send`, `origin-secret`, `admin` and `email-hash` start `missing`; only a person turns one on at `new-run`, and `writes` also needs `--disposable-account`.
-- Paths only, never a query, and long path segments cut to `…`: the page read, the Console entries and the fetch fields, so no signed image link, DID or email hash lands in evidence.
+- Nothing the tools write or print holds a query, a signed image path, a DID, a content id or a SHA-256 hash (`tools/redact-v1.mjs`). The tests check every file a whole run writes, and CI runs `pnpm -s qa scan --tracked`. `run-values.tsv` keeps the run's own keys (the QA DID, the hashes rows use) and is never scanned or pasted.
 - The agent never signs in, and the tools stop the run when the tab leaves staging or shows a sign-in page.

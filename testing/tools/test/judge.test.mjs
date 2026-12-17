@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { causes, flattenStep, judge, parseCheck, rawProblems, redactUrls, signature } from "../judge-v1.mjs";
+import { causes, flattenStep, judge, parseCheck, rawProblems, signature } from "../judge-v1.mjs";
 import { imageSize } from "../fetch-v4.mjs";
 
 const staging = (h) => h === "staging.blueyvatar.com";
@@ -16,11 +16,6 @@ test("a failed status is the cause of the other failed checks on its step, and o
     assert.deepEqual(groups, [["status = 200", ["content-type starts image/", "all:title = q"]], ["2:title = z", []]]);
     // Without a failed status every failed check is its own cause (a wrong title and a slow load stay two findings).
     assert.equal(causes(judge(["title = a", "loadMs max <= 1"], [fields({ title: "b", "loadMs max": "9" })]).lines, 1).length, 2);
-});
-
-test("URLs in text keep host and short path only", () => {
-    assert.equal(redactUrls("GET https://img-staging.blueyvatar.com/img/did%3Aplc%3Aabcdefghijklmnopqrstuvwx/96.png?sig=abc: failed"), "GET img-staging.blueyvatar.com/img/…/96.png: failed");
-    assert.equal(redactUrls("no url here"), "no url here");
 });
 
 test("a check line splits at the first operator, so values may hold operators and separators", () => {

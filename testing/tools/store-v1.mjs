@@ -3,10 +3,12 @@
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { FINDING_COLUMNS, FINDING_STATUS, TIERS, dataSteps, fail, filler, findingStates, isStagingHost, iso, knownIssues, planRows, rowChecks, rowSteps, tsv } from "./lib-v4.mjs";
-import { causes, flattenStep, judge, rawProblems, redactReadings, signature } from "./judge-v1.mjs";
+import { causes, flattenStep, judge, rawProblems, signature } from "./judge-v1.mjs";
+import { sanitize } from "./redact-v1.mjs";
 
 const clean = (s) => String(s ?? "").replace(/[\t\r\n]+/g, " ").trim();
-const append = (run, file, cells) => appendFileSync(join(run.dir, file), cells.map(clean).join("\t") + "\n");
+// run-values.tsv holds the run's own keys (the QA DID, the hashes rows fill in), so it is the one file written as is.
+const append = (run, file, cells) => appendFileSync(join(run.dir, file), cells.map((c) => (file === "run-values.tsv" ? clean(c) : sanitize(clean(c)))).join("\t") + "\n");
 
 /** Newest results.tsv line per row id. */
 export function newestResults(dir) {
@@ -59,7 +61,7 @@ export function saveEvidence(run, name, content) {
     mkdirSync(run.evidence, { recursive: true });
     let file = basename(name);
     for (let n = 2; existsSync(join(run.evidence, file)); n++) file = basename(name).replace(/(\.[^.]*)?$/, (ext) => `-${n}${ext}`);
-    writeFileSync(join(run.evidence, file), content);
+    writeFileSync(join(run.evidence, file), sanitize(content));
     return file;
 }
 
@@ -123,14 +125,12 @@ function readingOf(lines, flats) {
  * checks.tsv line per check, findings for failed checks, and the result line. Refuses readings that do not fit
  * the row's steps. Returns the verdict.
  */
-export function recordJudged(run, row, input) {
+export function recordJudged(run, row, raw) {
     const fill = filler(run.values);
     const steps = dataSteps(rowSteps(row, fill));
-    if (!Array.isArray(input) || input.length !== steps.length) fail(`REFUSED: ${row.id} needs readings for ${steps.length} step(s) (${steps.map((s) => s.op).join(", ")}), got ${Array.isArray(input) ? input.length : "no list"}.`);
-    const problem = rawProblems(steps, input, isStagingHost);
+    if (!Array.isArray(raw) || raw.length !== steps.length) fail(`REFUSED: ${row.id} needs readings for ${steps.length} step(s) (${steps.map((s) => s.op).join(", ")}), got ${Array.isArray(raw) ? raw.length : "no list"}.`);
+    const problem = rawProblems(steps, raw, isStagingHost);
     if (problem) fail(`REFUSED: ${row.id}: ${problem}`);
-    // Console entries carry full URLs, signed image paths among them. They are redacted before anything is saved.
-    const raw = redactReadings(input);
     const flats = raw.map(flattenStep);
     const verdict = judge(rowChecks(row, fill), flats);
     const evidence = saveEvidence(run, `${row.id}-read.json`, JSON.stringify(raw, null, 2) + "\n");
@@ -153,7 +153,7 @@ export function recordJudged(run, row, input) {
 /** One line per verdict, for tool output. */
 export function verdictText(v) {
     const bad = v.lines.filter((l) => l.status !== "ok");
-    return [`${v.id}  ${v.result}${v.findings.length ? "  " + v.findings.join(" ") : ""}`, ...bad.map((l) => `    ${l.status.toUpperCase()} ${l.text}  (read ${l.actual})`)].join("\n");
+    return sanitize([`${v.id}  ${v.result}${v.findings.length ? "  " + v.findings.join(" ") : ""}`, ...bad.map((l) => `    ${l.status.toUpperCase()} ${l.text}  (read ${l.actual})`)].join("\n"));
 }
 
 /** The manager's change to a finding: appends a full copy of its line with the new status, note and issue. */
