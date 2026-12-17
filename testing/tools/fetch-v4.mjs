@@ -2,7 +2,7 @@
 // Refuses any host outside the staging allowlist, before and after redirects.
 // Usage: pnpm -s qa fetch <url> [--follow] [--timeout <seconds>] [--line '<exact line>']
 import { STAGING_HOSTS, isStagingHost, sha256 } from "./lib-v4.mjs";
-import { LIST_SEP } from "./judge-v1.mjs";
+import { LIST_SEP, shortPath } from "./judge-v1.mjs";
 
 const HEADERS = ["cache-control", "x-robots-tag", "x-frame-options", "content-security-policy", "access-control-allow-origin"];
 const JSON_KEYS = ["status", "error", "code", "signedIn", "handle", "did", "version", "type", "width", "height"];
@@ -52,7 +52,7 @@ export async function fetchOut(url, { follow = false, timeout, line, fetchImpl =
             return { fields, error: true };
         }
         const loc = res.headers.get("location");
-        hops.push(`${res.status} ${current.pathname}`);
+        hops.push(`${res.status} ${shortPath(current.pathname)}`);
         if (!follow || res.status < 300 || res.status >= 400 || !loc) break;
         current = new URL(loc, current);
     }
@@ -62,10 +62,11 @@ export async function fetchOut(url, { follow = false, timeout, line, fetchImpl =
     set("time ms", Math.round(performance.now() - t0));
     set("content-type", type);
     set("bytes", body.length);
-    if (res.headers.get("location")) set("location", new URL(res.headers.get("location"), current).href.replace(/[?#].*$/, ""));
-    set("final url", current.href.replace(/[?#].*$/, ""));
+    // Paths are shortened (judge-v1: shortPath), so a signed image path or a hash never reaches a reading or the evidence.
+    if (res.headers.get("location")) set("location", (({ origin, pathname }) => origin + shortPath(pathname))(new URL(res.headers.get("location"), current)));
+    set("final url", current.origin + shortPath(current.pathname));
     set("final host", current.host);
-    set("final path", current.pathname);
+    set("final path", shortPath(current.pathname));
     set("redirect chain", hops.join(" -> "));
     for (const h of HEADERS) set(h, res.headers.get(h));
     const text = body.toString("utf8");

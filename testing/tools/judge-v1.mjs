@@ -83,6 +83,54 @@ export function judge(checkTexts, steps) {
  */
 export const signature = (line) => (line.op === "=" && line.step !== "all" ? `${line.field} = -> ${line.actual}` : `${line.field} ${line.op} ${line.value}`.trim());
 
+/** Fields that say whether a step got an answer at all. When one fails, the step's other failed checks follow from it. */
+const GATES = ["status", "docStatus"];
+const stepsOf = (line, count) => (line.step === "all" ? Array.from({ length: count }, (_, i) => i + 1) : [line.step]);
+
+/**
+ * Groups a row's failed checks by cause. A failed status (`status` or `docStatus`) is the cause of every other
+ * failed check on the same step: a 502 page also has the wrong content type, no image size and another cache
+ * lifetime. Those checks ride along with it as `follows`; every other failed check is a cause of its own.
+ */
+export function causes(fails, stepCount) {
+    const gates = fails.filter((l) => GATES.includes(l.field));
+    const gated = gates.map((line) => ({ line, follows: [] }));
+    const own = [];
+    for (const line of fails) {
+        if (gates.includes(line)) continue;
+        const mine = stepsOf(line, stepCount);
+        const cause = gated.find((c) => stepsOf(c.line, stepCount).some((s) => mine.includes(s)));
+        if (cause) cause.follows.push(line);
+        else own.push({ line, follows: [] });
+    }
+    return [...gated, ...own];
+}
+
+/** A path with every segment of 24 or more characters cut to "…": a DID, a content hash, an email hash or an image signature never reaches the evidence. */
+export const shortPath = (path) => path.replace(/\/[^/]{24,}(?=\/|$)/g, "/…");
+/** Every URL in a text as host and short path, with no query or fragment. */
+export const redactUrls = (text) =>
+    String(text).replace(/https?:\/\/[^\s"'<>)]+/g, (match) => {
+        // Punctuation after a URL ("GET <url>: net::ERR_...") stays outside it.
+        const [, u, tail] = match.match(/^(.*?)([:;,.]*)$/);
+        try {
+            const x = new URL(u);
+            return x.host + shortPath(x.pathname) + tail;
+        } catch {
+            return "(url)" + tail;
+        }
+    });
+
+/** The step readings with the URLs in Console entries redacted, as they are saved and judged. The page read already keeps paths only. */
+export function redactReadings(raw) {
+    const entry = (e) => (typeof e === "string" ? redactUrls(e) : { ...e, text: redactUrls(e.text ?? ""), location: redactUrls(e.location ?? "") });
+    return raw.map((r) => {
+        if (!r || typeof r !== "object" || !r.console) return r;
+        const c = Array.isArray(r.console) ? r.console.map(entry) : { ...r.console, entries: (r.console.entries ?? []).map(entry) };
+        return { ...r, console: c };
+    });
+}
+
 /**
  * Console entries that do not count (rule R4): a request the browser pane blocks itself, an entry the pane marks
  * as from an earlier page load, and the Cloudflare Insights beacon when the tester's DNS or a blocker stops it.

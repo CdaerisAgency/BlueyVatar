@@ -1,12 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { flattenStep, judge, parseCheck, rawProblems, signature } from "../judge-v1.mjs";
+import { causes, flattenStep, judge, parseCheck, rawProblems, redactUrls, signature } from "../judge-v1.mjs";
 import { imageSize } from "../fetch-v4.mjs";
 
 const staging = (h) => h === "staging.blueyvatar.com";
 const fields = (o) => new Map(Object.entries(o));
 const load = (o = {}) => ({ readyState: "complete", host: "staging.blueyvatar.com", path: "/account", title: "Overview | BlueyVatar", h1: ["Overview"], h2: [], loadMs: 500, ttfbMs: 120, docStatus: 200, navPath: "/account", redirects: 0, serverErrors: [], clientErrors: [], brokenImages: [], slow: [{ ms: 90, path: "/_next/x.js" }], innerWidth: 1280, overflowPx: -15, canonical: null, ...o });
 const statuses = (checks, steps) => judge(checks, steps).lines.map((l) => l.status);
+
+test("a failed status is the cause of the other failed checks on its step, and only its step", () => {
+    const steps = [fields({ status: "502", "content-type": "text/html", title: "x" }), fields({ status: "200", title: "y" })];
+    const fails = judge(["status = 200", "content-type starts image/", "2:title = z", "all:title = q"], steps).lines.filter((l) => l.status === "fail");
+    const groups = causes(fails, 2).map((c) => [c.line.text, c.follows.map((l) => l.text)]);
+    // `all:` touches the failed step, so it follows from the 502; step 2's own title is a cause of its own.
+    assert.deepEqual(groups, [["status = 200", ["content-type starts image/", "all:title = q"]], ["2:title = z", []]]);
+    // Without a failed status every failed check is its own cause (a wrong title and a slow load stay two findings).
+    assert.equal(causes(judge(["title = a", "loadMs max <= 1"], [fields({ title: "b", "loadMs max": "9" })]).lines, 1).length, 2);
+});
+
+test("URLs in text keep host and short path only", () => {
+    assert.equal(redactUrls("GET https://img-staging.blueyvatar.com/img/did%3Aplc%3Aabcdefghijklmnopqrstuvwx/96.png?sig=abc: failed"), "GET img-staging.blueyvatar.com/img/…/96.png: failed");
+    assert.equal(redactUrls("no url here"), "no url here");
+});
 
 test("a check line splits at the first operator, so values may hold operators and separators", () => {
     assert.deepEqual({ ...parseCheck("title = API docs | BlueyVatar"), text: undefined }, { text: undefined, warn: false, step: 1, field: "title", op: "=", value: "API docs | BlueyVatar" });

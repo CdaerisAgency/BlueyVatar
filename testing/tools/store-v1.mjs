@@ -3,7 +3,7 @@
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { FINDING_COLUMNS, FINDING_STATUS, TIERS, dataSteps, fail, filler, findingStates, isStagingHost, iso, knownIssues, planRows, rowChecks, rowSteps, tsv } from "./lib-v4.mjs";
-import { flattenStep, judge, rawProblems, signature } from "./judge-v1.mjs";
+import { causes, flattenStep, judge, rawProblems, redactReadings, signature } from "./judge-v1.mjs";
 
 const clean = (s) => String(s ?? "").replace(/[\t\r\n]+/g, " ").trim();
 const append = (run, file, cells) => appendFileSync(join(run.dir, file), cells.map(clean).join("\t") + "\n");
@@ -64,15 +64,16 @@ export function saveEvidence(run, name, content) {
 }
 
 /**
- * Attaches each failed check to a finding and returns the finding ids. One finding per cause: a failure joins the
- * finding in this run with the same signature (its row is added to the finding's rows), and a failure that
- * rules/known-issues-v1.tsv maps to an issue joins that issue's finding. An open issue gives status `known`; an
- * issue closed as fixed gives a candidate marked REGRESSION.
+ * Attaches each cause of failure to a finding and returns the finding ids. A row's failed checks are first grouped
+ * by cause (judge: causes), so a step that answered 502 gives one finding, not one per check. One finding per cause
+ * across the run: a cause joins the finding in this run with the same signature (its row is added to the finding's
+ * rows), and a cause that rules/known-issues-v1.tsv maps to an issue joins that issue's finding. An open issue gives
+ * status `known`; an issue closed as fixed gives a candidate marked REGRESSION.
  */
 function attachFindings(run, row, fails, evidence, steps) {
     const known = knownIssues();
     const ids = new Set();
-    for (const line of fails) {
+    for (const { line, follows } of causes(fails, steps.length)) {
         const issue = known.find((k) => k.rows.test(row.id) && k.field.test(line.field));
         const sig = issue ? `issue ${issue.issue}` : signature(line);
         const states = findingStates(run.dir);
@@ -87,7 +88,7 @@ function attachFindings(run, row, fails, evidence, steps) {
                 summary: issue ? issue.summary : `${line.field}: expected ${line.op} ${line.value}`.trim() + `, read ${line.actual}`,
                 steps_to_reproduce: steps.map((s, i) => `${i + 1}. ${s.op}${s.url ? " " + s.url : ""}`).join(" "),
                 expected: line.text,
-                actual: line.actual,
+                actual: line.actual + (follows.length ? `. Also failed, as a result: ${follows.map((l) => `${l.text} (read ${l.actual})`).join("; ")}` : ""),
                 frames: evidence,
                 needs_root_cause: "yes",
                 copy_only: "no",
@@ -122,12 +123,14 @@ function readingOf(lines, flats) {
  * checks.tsv line per check, findings for failed checks, and the result line. Refuses readings that do not fit
  * the row's steps. Returns the verdict.
  */
-export function recordJudged(run, row, raw) {
+export function recordJudged(run, row, input) {
     const fill = filler(run.values);
     const steps = dataSteps(rowSteps(row, fill));
-    if (!Array.isArray(raw) || raw.length !== steps.length) fail(`REFUSED: ${row.id} needs readings for ${steps.length} step(s) (${steps.map((s) => s.op).join(", ")}), got ${Array.isArray(raw) ? raw.length : "no list"}.`);
-    const problem = rawProblems(steps, raw, isStagingHost);
+    if (!Array.isArray(input) || input.length !== steps.length) fail(`REFUSED: ${row.id} needs readings for ${steps.length} step(s) (${steps.map((s) => s.op).join(", ")}), got ${Array.isArray(input) ? input.length : "no list"}.`);
+    const problem = rawProblems(steps, input, isStagingHost);
     if (problem) fail(`REFUSED: ${row.id}: ${problem}`);
+    // Console entries carry full URLs, signed image paths among them. They are redacted before anything is saved.
+    const raw = redactReadings(input);
     const flats = raw.map(flattenStep);
     const verdict = judge(rowChecks(row, fill), flats);
     const evidence = saveEvidence(run, `${row.id}-read.json`, JSON.stringify(raw, null, 2) + "\n");
