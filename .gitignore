@@ -9,3 +9,5 @@ coverage/
 apps/web/lib/docs.generated.ts
 test-results/
 playwright-report/
+# Worktrees that agent sessions create; their files are copies of the repository.
+.claude/worktrees/
