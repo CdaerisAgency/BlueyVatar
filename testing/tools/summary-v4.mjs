@@ -1,11 +1,12 @@
 // Prints a run: counts per result, rows that did not pass with the checks that failed, failed checks grouped by
 // field, warnings, the account page titles, and the findings (one per cause, newest state of each).
 // Usage: pnpm -s qa summary [run id]      Older runs (made with earlier tools) stay readable.
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fail, findingStates, loadRun, planRows, staleReason, stopReason, tsv } from "./lib-v4.mjs";
 import { parseCheck } from "./judge-v1.mjs";
 import { newestResults } from "./store-v1.mjs";
+import { scanFiles } from "./scan-v1.mjs";
 
 export default function main(argv) {
     const run = loadRun(argv.find((a) => !a.startsWith("--"))) ?? fail("no such run");
@@ -67,5 +68,9 @@ export default function main(argv) {
         for (const c of retracted) console.log(show(c));
     }
     if (stopReason(run)) console.log(`\nRUN STOPPED: ${stopReason(run)}`);
+    // Files written by older tools can hold signed image paths, DIDs or hashes (README, lessons of 2026-12-17).
+    const files = [run.dir, run.evidence].filter(existsSync).flatMap((d) => readdirSync(d).filter((f) => f !== "run-values.tsv").map((f) => join(d, f)));
+    const leaks = scanFiles(files);
+    if (leaks.length) console.log(`\nWARNING: ${leaks.length} line(s) in this run's files hold a signed path, DID, content id or hash. Never paste them anywhere. List them: pnpm -s qa scan ${run.id}`);
     return 0;
 }

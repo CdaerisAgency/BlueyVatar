@@ -12,19 +12,20 @@
 /* global document, location, window -- pageRead, viewer, hosts and header run in the browser page, not in node */
 import { QA, STAGING_HOSTS, fail, filler, isStagingHost, planRows, requireRun, rowSteps, stopReason } from "./lib-v4.mjs";
 import { buildFingerprint } from "./fetch-v4.mjs";
+import { redactPath } from "./redact-v1.mjs";
 import { recordJudged, setKey, settle, verdictText } from "./store-v1.mjs";
 
 /**
  * Runs in the page. Reads what a row judges, from the page and its performance entries. Paths only, never a
- * query, and a long path segment (a DID, a signed image path) is cut to "…", so no signed link is saved.
+ * query, cut by redact-v1's redactPath (passed in, so the page and node cut paths the same way).
  */
-function pageRead(hosts) {
+function pageRead(hosts, redactPath) {
     const nav = performance.getEntriesByType("navigation")[0];
     const res = performance.getEntriesByType("resource");
     const short = (name) => {
         try {
             const u = new URL(name, location.href);
-            return (u.host === location.host ? "" : u.host) + u.pathname.replace(/\/[^/]{24,}(?=\/|$)/g, "/…");
+            return (u.host === location.host ? "" : u.host) + redactPath(u.pathname);
         } catch {
             return "(unreadable url)";
         }
@@ -78,7 +79,7 @@ async function header() {
 
 /** Page scripts as expressions, for `tab.evaluate` and for the pane's `javascript_tool`. */
 export const SCRIPTS = {
-    read: `(${pageRead})(${JSON.stringify(STAGING_HOSTS)})`,
+    read: `(${pageRead})(${JSON.stringify(STAGING_HOSTS)}, ${redactPath})`,
     viewer: `(${viewer})()`,
     hosts: `(${hosts})()`,
     header: `(${header})()`,

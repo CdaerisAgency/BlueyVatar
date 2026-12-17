@@ -19,11 +19,12 @@ const COMMANDS = {
     "clear-stop": ["record-v4.mjs", "user: lift a stop: --reason '<why>'"],
     summary: ["summary-v4.mjs", "print a run: [run id]"],
     validate: ["validate-plan-v4.mjs", "check the plan and the docs"],
+    scan: ["scan-v1.mjs", "look for signed paths, DIDs and hashes the tools must not write: [run id] | --all | --tracked"],
     fetch: ["fetch-v4.mjs", "one signed-out request: <url> [--follow]"],
     "page-script": ["browser-v1.mjs", "print a page script for the Claude pane: read|viewer|hosts|header"],
 };
 // These tools take their arguments without the command word; the others dispatch on it.
-const BARE = ["preflight", "new-run", "run-out", "summary", "validate", "fetch", "page-script"];
+const BARE = ["preflight", "new-run", "run-out", "summary", "validate", "fetch", "page-script", "scan"];
 
 // Git Bash on Windows rewrites an argument that starts with "/" into "C:/Program Files/Git/...". Undo it.
 const [cmd, ...rest] = process.argv.slice(2).map((a) => a.replace(/^[A-Za-z]:\/Program Files\/Git(?=\/)/, ""));
