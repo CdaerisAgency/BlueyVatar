@@ -28,4 +28,19 @@ describe('fetchReviewBlob', () => {
     // The stream reads one chunk ahead of the reader, so allow two chunks of slack past the 12 MiB cap.
     expect(pulled.n).toBeLessThanOrEqual(16 * MIB)
   })
+
+  it('follows the PDS redirect to its blob store, and never one to a private address', async () => {
+    const seen: string[] = []
+    const at = (location: string) => (async (url: string | URL) => {
+      seen.push(new URL(String(url)).host)
+      if (String(url).startsWith('https://plc.directory/')) return Response.json({ service: [{ id: '#atproto_pds', serviceEndpoint: 'https://pds.example.com' }] })
+      if (new URL(String(url)).host === 'pds.example.com') return new Response(null, { status: 307, headers: { location } })
+      return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } })
+    }) as typeof fetch
+    expect(await fetchReviewBlob('did:plc:abc', 'bafyblob', at('https://blobs.example.net/blocks/x'))).toEqual({ bytes: new Uint8Array([1, 2, 3]), type: 'image/jpeg' })
+    expect(seen).toEqual(['plc.directory', 'pds.example.com', 'blobs.example.net'])
+    seen.length = 0
+    expect(await fetchReviewBlob('did:plc:abc', 'bafyblob', at('http://169.254.169.254/latest/meta-data/'))).toBeNull()
+    expect(seen).toEqual(['plc.directory', 'pds.example.com'])
+  })
 })

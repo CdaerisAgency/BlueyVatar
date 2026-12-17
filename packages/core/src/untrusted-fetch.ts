@@ -84,6 +84,34 @@ export function discardBody(res: Response): void {
   res.body?.cancel().catch(() => {})
 }
 
+/** Redirects `fetchFollowingRedirects` takes. The Bluesky PDS needs one: getBlob answers 307 to its blob store. */
+export const MAX_REDIRECTS = 3
+const REDIRECT = new Set([301, 302, 303, 307, 308])
+
+/**
+ * GET that follows up to `maxRedirects` redirects. Each hop goes through `f`, so with `guardedFetch` every hop is a
+ * public https URL reached at a public address. A Location that is not a public https URL is never requested: that
+ * redirect comes back as is, like one past the limit, and the caller treats it as an error. Use it only for reads
+ * whose answer is checked on arrival (a blob against its CID); records and describeRepo never follow a redirect.
+ */
+export async function fetchFollowingRedirects(f: typeof globalThis.fetch, url: string | URL, init: RequestInit = {}, maxRedirects = MAX_REDIRECTS): Promise<Response> {
+  let current = new URL(url)
+  for (let hop = 0; ; hop++) {
+    const res = await f(current, { ...init, redirect: 'manual' })
+    const location = res.headers.get('location')
+    if (!REDIRECT.has(res.status) || !location || hop === maxRedirects) return res
+    let next: URL
+    try {
+      next = new URL(location, current)
+    } catch {
+      return res
+    }
+    if (!parseSafeHttpsUrl(next.href)) return res
+    discardBody(res)
+    current = next
+  }
+}
+
 /** Reads a body of at most `maxBytes`. Past the cap the stream is cancelled and BodyTooLargeError is thrown. */
 export async function readCapped(res: Response, maxBytes: number): Promise<Uint8Array> {
   if (Number(res.headers.get('content-length')) > maxBytes) {

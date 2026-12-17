@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BodyTooLargeError, UntrustedFetchError, guardedFetch, readCapped, readJsonCapped } from './untrusted-fetch.js'
+import { BodyTooLargeError, UntrustedFetchError, fetchFollowingRedirects, guardedFetch, readCapped, readJsonCapped } from './untrusted-fetch.js'
 
 const stream = (chunks: number[]) => {
   let i = 0
@@ -49,5 +49,34 @@ describe('guardedFetch', () => {
   it.each(['10.1.2.3', '169.254.169.254', '127.0.0.1', '::1', 'fd00::1'])('refuses a host that resolves to %s', async (address) => {
     const f = guardedFetch({ resolver: (_h, cb) => cb(null, [{ address, family: address.includes(':') ? 6 : 4 }]) })
     await expect(f('https://pds.example.com/xrpc/x')).rejects.toThrow(/private/)
+  })
+})
+
+describe('fetchFollowingRedirects', () => {
+  const hops = (...responses: Response[]) => {
+    const urls: string[] = []
+    let i = 0
+    const f = (async (url: URL, init?: RequestInit) => {
+      urls.push(`${url} ${init?.redirect}`)
+      return responses[Math.min(i++, responses.length - 1)]!
+    }) as unknown as typeof fetch
+    return { f, urls }
+  }
+  const to = (location: string, status = 307) => new Response(null, { status, headers: { location } })
+
+  it('follows a redirect to a public https URL, relative ones too, asking every hop not to follow by itself', async () => {
+    const { f, urls } = hops(to('https://blobs.example.net/a'), to('/b', 302), new Response('ok'))
+    expect(await (await fetchFollowingRedirects(f, 'https://pds.example.com/x')).text()).toBe('ok')
+    expect(urls).toEqual(['https://pds.example.com/x manual', 'https://blobs.example.net/a manual', 'https://blobs.example.net/b manual'])
+  })
+  it.each(['http://blobs.example.net/a', 'https://127.0.0.1/a', 'https://localhost/a', 'https://pds.internal/a', 'https://u:p@blobs.example.net/a'])('returns the redirect to %s unfollowed', async (location) => {
+    const { f, urls } = hops(to(location), new Response('never'))
+    expect((await fetchFollowingRedirects(f, 'https://pds.example.com/x')).status).toBe(307)
+    expect(urls).toHaveLength(1)
+  })
+  it('returns the redirect past the limit', async () => {
+    const { f, urls } = hops(to('https://blobs.example.net/a'))
+    expect((await fetchFollowingRedirects(f, 'https://pds.example.com/x', {}, 2)).status).toBe(307)
+    expect(urls).toHaveLength(3)
   })
 })
