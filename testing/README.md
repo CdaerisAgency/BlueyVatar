@@ -1,4 +1,4 @@
-# BlueyVatar staging QA (v4)
+# BlueyVatar staging QA (v5)
 
 A step-by-step test of staging (`https://staging.blueyvatar.com` and `https://img-staging.blueyvatar.com`), run by an agent with tools that do the reading and the judging. The plan is a TSV with one test per row. Each row lists machine steps and check lines; the tools fetch or load the pages, compare what they read with the checks, save the readings as evidence and write the results and findings. The agent starts the run, attaches the signed-in browser tab, and reviews the findings.
 
@@ -118,6 +118,11 @@ To add a row: add a line to the plan, run `pnpm -s qa validate`, and try it with
 - The plan changed five days after the run, and the run then looked incomplete (52 of 67). A run belongs to the plan file it started with and takes no results once that file changes.
 - S06-02 only re-read the titles other rows recorded and added a duplicate finding. It is gone; `summary` lists the account page titles.
 
+## Lessons from the 2026-12-17 run
+
+- One 502 on an image gave four findings, one per failed check (status, content type, image size, cache lifetime). A failed `status` or `docStatus` is now the cause of the other failed checks on its step: they are listed in that finding's `actual` and get no finding of their own.
+- A Console entry was saved with a full signed image URL. Every URL the tools save (Console entries, redirect chains, final URLs, `location`) is now cut to host and path, with no query and with path segments of 24 or more characters replaced by `…`.
+
 ## What changed in the plan on 2026-12-11
 
 - **Rows expect the fixes on main:** canonical links name the staging host (S06-01, PR #431); every account page has its own title (S03 rows, PR #425 and PR #430); account pages load in time (PR #426); the header does not show Sign in to a signed-in person (S03-17, PR #429). Issues #419, #420 and #423 are in the known-issue map as fixed.
@@ -139,5 +144,5 @@ To add a row: add a line to the plan, run `pnpm -s qa validate`, and try it with
 
 - An exact host allowlist instead of a domain suffix: a `*.fly.dev` or `*.blueyvatar.com` rule would admit production.
 - Read only by default. Capabilities `writes`, `outside-send`, `origin-secret`, `admin` and `email-hash` start `missing`; only a person turns one on at `new-run`, and `writes` also needs `--disposable-account`.
-- The page read saves paths only, never a query, and cuts long path segments, so no signed image link or DID lands in evidence.
+- Paths only, never a query, and long path segments cut to `…`: the page read, the Console entries and the fetch fields, so no signed image link, DID or email hash lands in evidence.
 - The agent never signs in, and the tools stop the run when the tab leaves staging or shows a sign-in page.

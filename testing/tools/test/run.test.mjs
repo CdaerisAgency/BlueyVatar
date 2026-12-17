@@ -126,8 +126,40 @@ test("a failure no issue explains is a candidate; the same wrong value on two ro
     assert.equal(status.length, 1);
     assert.equal(status[0].test_id, "S01-08;S01-09");
     assert.equal(status[0].status, "candidate");
-    // Both rows also read the same wrong h1 (the error page's), which is one more cause, not two.
-    assert.equal(findings(run).length, 2);
+    // The wrong h1 on the error page follows from the 500: it rides along with the status finding, not one of its own.
+    assert.equal(findings(run).length, 1);
+    assert.match(status[0].actual, /Also failed, as a result: h1 = Privacy \(read Server error\)/);
+});
+
+test("a step that answers 502 gives one finding, and no signed path or hash reaches the evidence", async () => {
+    const run = await start("--tier", "core", ...withHandle);
+    const sig = "59cr2zI7mQtN3KXFcF1QQAxyz";
+    const v = await runOutRow(run, rows.get("S04-03"), (url) =>
+        url.pathname.startsWith("/u/")
+            ? new Response(null, { status: 302, headers: { location: `/img/did%3Aplc%3Aabcdefghijklmnopqrstuvwx/bafkreiecym5hn4dh7ljk552uzj4bfx/${sig}/96.png` } })
+            : new Response("<title>502: Bad gateway</title>", { status: 502, headers: { "content-type": "text/html", "cache-control": "no-store" } }),
+    );
+    assert.equal(v.lines.filter((l) => l.status === "fail").length, 4);
+    assert.equal(v.findings.length, 1);
+    const [f] = findings(run);
+    assert.equal(f.expected, "status = 200");
+    assert.match(f.actual, /^502\. Also failed, as a result: content-type starts image\/.*image size.*cache-control/);
+    const saved = readFileSync(join(run.evidence, v.evidence), "utf8") + readFileSync(join(run.dir, "results.tsv"), "utf8") + readFileSync(join(run.dir, "findings.tsv"), "utf8");
+    assert.ok(!saved.includes(sig) && !saved.includes("bafkrei"), "a signed image path was saved");
+    assert.match(saved, /302 \/u\/\S+ -> 502 \/img\/…\/…\/…\/96\.png/);
+});
+
+test("Console entries are saved with URLs cut to host and short path", async () => {
+    const run = await start("--tier", "smoke", ...withHandle);
+    const signed = "https://img-staging.blueyvatar.com/img/did%3Aplc%3Aabcdefghijklmnopqrstuvwx/bafkreiecym5hn4dh7ljk552uzj4bfx/NVfdEBiZpmjrN6IVp3LVawxyz/512.webp?v=1";
+    const reading = load3("/account");
+    reading[0].console = { base: 0, entries: [{ seq: 1, text: `GET ${signed}: net::ERR_BLOCKED_BY_ORB`, location: signed }, { seq: 2, text: "GET https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092: net::ERR_NAME_NOT_RESOLVED" }] };
+    const v = recordJudged(run, rows.get("S03-01"), reading);
+    const saved = readFileSync(join(run.evidence, v.evidence), "utf8") + readFileSync(join(run.dir, "results.tsv"), "utf8") + readFileSync(join(run.dir, "checks.tsv"), "utf8");
+    assert.ok(!saved.includes("NVfdEBiZ") && !saved.includes("?v=1") && !saved.includes("abcdefghijklmnop"), "a signed image path was saved");
+    assert.match(saved, /img-staging\.blueyvatar\.com\/img\/…\/…\/…\/512\.webp: net::ERR_BLOCKED_BY_ORB/);
+    // The Cloudflare beacon is still recognized after redaction, so only the image entry counts.
+    assert.equal(v.lines.find((l) => l.field === "console count").actual, "1");
 });
 
 test("a row with two failed checks reports both", async () => {
