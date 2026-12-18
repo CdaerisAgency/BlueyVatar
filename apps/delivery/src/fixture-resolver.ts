@@ -60,7 +60,10 @@ export function isFixtureIdentifier(identifier: { kind: 'did' | 'handle'; value:
 /** Looks up a seeded account by DID or lowercase handle. */
 export type FixtureRepoLookup = (identifier: { kind: 'did' | 'handle'; value: string }) => Promise<{ did: string; handle: string | null } | null>
 
-/** Repo lookup backed by the repos table. */
+/**
+ * Repo lookup backed by the repos table.
+ * @public Also imported by tools/loadtest/src/local-server.mjs from the built dist/ output, which knip can trace to this file only after a build.
+ */
 export function pgFixtureRepos(pool: pg.Pool): FixtureRepoLookup {
   return async ({ kind, value }) => {
     const sql = kind === 'did' ? 'SELECT did, handle FROM repos WHERE did = $1' : 'SELECT did, handle FROM repos WHERE lower(handle) = $1'
@@ -160,6 +163,7 @@ export class FixtureResolver implements AvatarResolver {
 /**
  * Synthetic 1024 x 1024 noise JPEG, about the size of a typical uploaded avatar original.
  * Made in a forked worker so sharp is never loaded into the delivery process itself.
+ * @public Also imported from the built dist/ output by tools/loadtest/src/local-server.mjs and fixture-image.sandbox.test.ts, which knip can trace to this file only after a build.
  */
 export function syntheticOriginal(): Promise<Uint8Array> {
   const workerPath = fileURLToPath(new URL('./fixture-image-worker.js', import.meta.url))

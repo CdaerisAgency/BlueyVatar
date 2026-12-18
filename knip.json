@@ -11,7 +11,9 @@
       "entry": [
         "tools/check-test-db.mjs",
         "tools/check-test-db.test.mjs",
-        "tools/changelog/fold.mjs"
+        "tools/changelog/fold.mjs",
+        "testing/tools/*.mjs",
+        "testing/tools/test/*.test.mjs"
       ]
     },
     "apps/web": {
