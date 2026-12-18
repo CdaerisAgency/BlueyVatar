@@ -66,6 +66,15 @@ jobs:
       - name: Knip
         run: pnpm knip
 
+      # The staging QA tools in testing/ and the plan they run. Plain node, no database.
+      - name: Staging QA tool tests
+        run: pnpm qa:test
+
+      # No committed QA file may hold a signed image path, a DID, a content id or a hash. The tests check that the
+      # tools never write one; this checks that none was committed (for example evidence added with git add -f).
+      - name: Staging QA leak scan
+        run: pnpm -s qa scan --tracked
+
       - name: Apply migrations
         run: pnpm db:migrate
         env:

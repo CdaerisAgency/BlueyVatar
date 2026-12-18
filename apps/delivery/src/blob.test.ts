@@ -157,11 +157,26 @@ describe('caches', () => {
 describe('getBlob safety (F-100, F-101)', () => {
   const endless = () => new Response(new ReadableStream<Uint8Array>({ pull(c) { c.enqueue(new Uint8Array(64 * 1024)) } }))
 
-  it('treats a redirect as an upstream error, without retry or following it', async () => {
+  it('refuses a redirect to an unsafe address: no request to it, no retry', async () => {
     const { resolver, urls, logs } = setup([new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/' } })])
     await expect(resolver.getBlob(ident('https://pds.test'), cid)).rejects.toMatchObject({ kind: 'upstream', status: 302 })
     expect(urls).toHaveLength(1)
     expect(logs.at(-1)!.outcome).toBe('client_error')
+  })
+
+  // The Bluesky PDS answers getBlob with a 307 to its blob store (seen on staging, 2026-12-17).
+  it('follows the PDS redirect to its blob store and checks the bytes there against the CID', async () => {
+    const { resolver, urls } = setup([new Response(null, { status: 307, headers: { location: 'https://blobs.example.net/blocks/x' } }), ok()])
+    expect(await resolver.getBlob(ident('https://pds.test'), cid)).toEqual(bytes)
+    expect(urls.map((u) => new URL(u).host)).toEqual(['pds.test', 'blobs.example.net'])
+    const wrong = setup([new Response(null, { status: 307, headers: { location: 'https://blobs.example.net/blocks/x' } }), new Response(new Uint8Array([9]))])
+    await expect(wrong.resolver.getBlob(ident('https://pds.test'), cid)).rejects.toMatchObject({ kind: 'upstream' })
+  })
+
+  it('stops after three redirects', async () => {
+    const { resolver, urls } = setup([new Response(null, { status: 307, headers: { location: '/again' } })], { maxRetries: 0 })
+    await expect(resolver.getBlob(ident('https://pds.test'), cid)).rejects.toMatchObject({ kind: 'upstream', status: 307 })
+    expect(urls).toHaveLength(4)
   })
 
   it('stops reading a blob body that never ends', async () => {
