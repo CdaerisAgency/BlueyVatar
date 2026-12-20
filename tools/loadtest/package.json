@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@blueyvatar/core": "workspace:*",
-    "@hono/node-server": "2.1.11",
+    "@hono/node-server": "2.1.13",
     "pg": "8.23.1"
   }
 }
