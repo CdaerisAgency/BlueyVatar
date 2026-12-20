@@ -18,30 +18,30 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@atproto/jwk-jose": "0.2.5",
-    "@atproto/oauth-client-node": "0.5.22",
+    "@atproto/jwk-jose": "0.3.0",
+    "@atproto/oauth-client-node": "0.6.0",
     "@blueyvatar/avatar": "workspace:*",
     "@blueyvatar/core": "workspace:*",
     "@blueyvatar/hovercards": "workspace:*",
     "@tailwindcss/postcss": "4.3.5",
-    "marked": "18.4.0",
-    "next": "16.4.6",
+    "marked": "18.4.2",
+    "next": "16.5.3",
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sharp": "0.35.6",
-    "stripe": "23.2.0",
+    "stripe": "23.3.0",
     "tailwindcss": "4.3.5",
-    "tldts": "7.6.4"
+    "tldts": "7.6.9"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.0",
     "@types/pg": "8.23.1",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
-    "playwright": "1.65.2",
+    "playwright": "1.66.0",
     "vitest": "5.1.2"
   }
 }
