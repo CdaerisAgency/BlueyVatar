@@ -12,6 +12,13 @@ export const PUBLIC_URL = siteUrl()
 export const PERMISSION_SET_NSID = 'com.blueyvatar.authFull'
 
 /**
+ * Where "Create your handle" sends a person with no atproto account: Bluesky's server, which lists `create` in
+ * `prompt_values_supported` (https://bsky.social/.well-known/oauth-authorization-server), so account creation ends
+ * with the normal OAuth callback. Issue #247 tracks hosting our own server for this.
+ */
+export const CREATE_ACCOUNT_SERVER = 'https://bsky.social'
+
+/**
  * Switches the requested scope from three `repo:` scopes to `include:<permission set>`. Off by
  * default: an `include:` scope fails at the authorization server until the set is published and
  * `_lexicon.blueyvatar.com` resolves (https://atproto.com/specs/permission, "Resolution and Caching").
