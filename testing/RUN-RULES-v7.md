@@ -1,12 +1,12 @@
-# Run rules (v6)
+# Run rules (v7)
 
-Read this file once at the start of a run. Procedures named `PROC-...` are in `testing/PROCEDURES-v5.md`. Rule texts `R1` to `R10` are printed with the first row of each suite (`pnpm -s qa show <row id> --full` prints them again).
+Read this file once at the start of a run. Procedures named `PROC-...` are in `testing/PROCEDURES-v6.md`. Rule texts `R1` to `R10` are printed with the first row of each suite (`pnpm -s qa show <row id> --full` prints them again).
 
 ## 1. Words used in rows
 
 - **Run folder**: `testing/results/<run-id>/`. The run id is in `testing/results/current-run.txt`. Evidence is in `testing/evidence/<run-id>/`.
 - **Key `X`**: the newest line of `run-values.tsv` whose `key` column is exactly `X` (`pnpm -s qa get 'X'`).
-- **Row**: one line of `testing/test-plan-v5.tsv`. Never read the TSV directly: `pnpm -s qa show <row id>`.
+- **Row**: one line of `testing/test-plan-v6.tsv`. Never read the TSV directly: `pnpm -s qa show <row id>`.
 - **Session**: `out` rows are fetched signed out by `run-out`. `in` rows run in the one browser tab that a person signed in as the QA account.
 - **Step**: one line of a row's steps. `fetch <url>` (signed out), `load1 <url>` (one page load), `load3 <url>` (three loads; `--phone` at phone width), `viewer` (who is signed in), `hosts` (hosts of links and images), `header` (the header's signed-in state), or a sentence you do by hand.
 - **Check**: one line the tool judges, `<field> <op> <value>`, for example `title = Pricing | BlueyVatar` or `loadMs max <= 10000`. `2:` in front reads the field from step 2; `all:` from every step; `warn` marks a line that is reported and does not fail the row. The ops are `=`, `!=`, `contains`, `lacks`, `starts`, `ends`, `matches`, `<=`, `>=`, `has`, `has not` (one entry of a list), `is empty`, `is absent`, `is present`.
@@ -21,6 +21,7 @@ Read this file once at the start of a run. Procedures named `PROC-...` are in `t
 5. Never file a GitHub issue. Never change code, git state, Fly, Cloudflare, Stripe, Infisical or database data. Never run `fly` or `infisical`.
 6. Keep exactly one browser tab on staging: the relay tab the manager attached, or the pane tab. Never open, adopt or navigate any other tab.
 7. Never press a control that sends anything outside staging (bug report, email, appeal, payment) unless the row requires `outside-send` and that key is `present`.
+8. Admin rows (suite S08) need key `cap:admin` to be `present`. A person signs the tab in as the QA account, then enters the one-time code at `/admin/login`. An agent never types the code and never opens `/admin/login` to sign in. The admin session lasts 30 minutes; after it ends, an admin row lands on `/admin/login`. The `/admin` home page runs a moderation sync on every load (`apps/web/app/admin/page.tsx:17`), a write the app makes that no row can avoid.
 
 ## 3. The loop
 
@@ -30,7 +31,7 @@ The tools do the rows. Your part is small:
 2. Signed-in rows: `await qa.runIn(tab)` with omp's browser (PROC-OMP). With the Claude pane, repeat: `pnpm -s qa next`, do the row's steps with PROC-PANE, `pnpm -s qa judge <row id> --json-file <file>`.
 3. Do only what a step says, and open only the URL a step prints. A path you saw in a menu, a link, a title or another row is not a step: never open it. The tool refuses readings of a page the step does not print.
 4. Pass readings unchanged. Never shorten, fix, count or filter what a script returned.
-5. Do not retry a failed step to get a better reading. A row is run again only by the manager's re-check (RUNBOOK-v6.md).
+5. Do not retry a failed step to get a better reading. A row is run again only by the manager's re-check (RUNBOOK-v7.md).
 6. Do not end your reply until `pnpm -s qa next` prints `ALL ROWS HAVE A RESULT` or `RUN STOPPED`.
 
 `pnpm -s qa next` records rows that cannot run before it prints a row: a row above the run's tier (`Not run`), a row whose capability is missing (`Not available`), a row whose dependency did not pass (`Blocked`).
@@ -56,6 +57,7 @@ The tools do the rows. Your part is small:
 | Browser tools fail twice in a row | record key `Run stopped` = `browser unavailable` (PROC-KEY, id of the row) | No |
 | A fetch is `REFUSED` (a redirect left staging) | it is a reading; the tool judges the row | Yes |
 | A step's screen differs from the step | row `Plan mismatch` | Yes |
+| The tab shows `/admin/login` where an admin row did not expect it (the admin session ended) | key `Run stopped` = `admin session ended` (PROC-KEY). The omp helper does not stop on this yet: the agent checks the tab's path after each S08 row | No |
 
 The omp helper records the first two by itself. With the pane, record the key with PROC-KEY. After a stop, `pnpm -s qa next` prints `RUN STOPPED`: tell the user why and give the run id. The user clears a mistaken stop with `pnpm -s qa clear-stop --reason '<why>'`.
 

@@ -1,4 +1,4 @@
-# Procedures (v5)
+# Procedures (v6)
 
 Run every command from the repository root (the folder that holds `testing/`). Every command is `pnpm -s qa <command>`; `pnpm -s qa` alone lists them.
 
@@ -34,7 +34,7 @@ await qa.runIn(tab);       // every signed-in row without a result, in plan orde
 5. `runIn` also stops at a row that is done by hand (suite S07) and names it: do PROC-BY-HAND, then call `runIn` again.
 6. If the tools changed since the module was imported, start a fresh eval kernel so the new code is loaded.
 
-If a call fails because the tab is gone, follow "If the relay tab drops" in `RUNBOOK-v6.md`.
+If a call fails because the tab is gone, follow "If the relay tab drops" in `RUNBOOK-v7.md`.
 
 ## PROC-PANE
 
@@ -72,6 +72,26 @@ A row whose steps are sentences (suite S07) changes the QA account. It is printe
 5. If a control a step names is not on the page, record `Plan mismatch` with PROC-RESULT and say in the note what state the account is in.
 
 Never read, copy or save a secret the page shows.
+
+## PROC-ADMIN-READ
+
+The admin rows (suite S08) are judged by the tools for status, title, h1, load times and Console. The judge reads no page text, so the personal-data and CSV checks are done by hand, once per run, after `runIn` has judged the S08 rows. Read only: never click, type or submit.
+
+1. For each S08 row with a result (`pnpm -s qa list S08`), print its URL with `pnpm -s qa show <row id>`. Navigate the signed-in tab to that URL, let it finish, and run this JavaScript in the tab unchanged:
+
+```js
+(() => { const t = document.body.innerText; const n = (re) => (t.match(re) || []).length; return { path: location.pathname, email: n(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/g), email_enc: n(/email_enc/g), hex64: n(/\b[0-9a-f]{64}\b/gi) }; })()
+```
+
+2. Write the result to a file and save it: `pnpm -s qa save '<row id>-pii.txt' --file <file>`.
+3. On `/admin/usage` (row S08-05), run this once in the same tab. It reads the CSV export for period 2026-11 and prints counts and the first line only:
+
+```js
+(async () => { const r = await fetch('/admin/usage/export?period=2026-11', { credentials: 'same-origin' }); const s = await r.text(); const lines = s.split(/\r?\n/); const n = (re) => (s.match(re) || []).length; return { status: r.status, contentType: r.headers.get('content-type'), header: lines[0], lines: lines.filter(Boolean).length, email: n(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/g), email_enc: n(/email_enc/g), hex64: n(/\b[0-9a-f]{64}\b/gi) }; })()
+```
+
+4. Save it: `pnpm -s qa save 'S08-05-csv.txt' --file <file>`. Never save the CSV body or the page text.
+5. A pass has every count at 0 on every S08 page, status 200, a content type that starts with `text/csv`, and this header line: `license_id,tier,status,period,origin_resolution,profile_json,included_volume,included_per`. Anything else: `pnpm -s qa result <row id> --result 'Needs review' --note '<which count or field, and its value>'`. A person decides what the reading means.
 
 ## PROC-TWO-READS
 
