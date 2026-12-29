@@ -7,7 +7,7 @@ export const PAGE_SIZE = 50
 export const EVENT_LIMIT = 100
 export const ENDING_SOON_DAYS = 30
 /** A period that ended this long ago with no later Stripe update reads as possibly stale. A day allows for webhook delay. */
-export const STALE_AFTER_MS = DAY_MS
+const STALE_AFTER_MS = DAY_MS
 
 /**
  * The event types the webhook handles (`HANDLED_EVENTS` in apps/web/lib/billing/webhook.ts). Only these reach
