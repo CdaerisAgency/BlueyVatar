@@ -7,23 +7,23 @@ import type pg from 'pg'
 
 type Q = Pick<pg.Pool, 'query'>
 
-export interface RepoRow { handle: string | null; active: boolean; status: string | null; updated_at: Date }
-export interface LicenseRow { tier: string; status: string; grace_ends_at: Date | null }
-export interface SubscriptionRow { tier: string; status: string; current_period_end: Date | null; cancel_at_period_end: boolean; past_due_since: Date | null }
-export interface ContentRow { images: number; blocked: number; claims: number; verified: number; failed: number; revoked: number }
-export interface SessionRow { count: number; last_used_at: Date | null; device: string | null }
-export interface PrefsRow { usage_alerts: boolean; billing_notices: boolean; offer_notices: boolean }
-export interface VisibilityRow { keyed_only: boolean; domain_allowlist: string[]; hidden_profile: boolean; email_lookup_opt_out: boolean }
-export interface DomainRow { hostname: string; status: string; verified_at: Date | null }
-export interface KeyStateRow { kind: 'secret' | 'publishable'; state: 'active' | 'expired' | 'revoked'; n: number }
-export interface OrgRow { name: string; role: string }
-export interface ActionCountRow { action: string; n: number; last_at: Date }
-export interface ReportCountRow { open: number; total: number }
+interface RepoRow { handle: string | null; active: boolean; status: string | null; updated_at: Date }
+interface LicenseRow { tier: string; status: string; grace_ends_at: Date | null }
+interface SubscriptionRow { tier: string; status: string; current_period_end: Date | null; cancel_at_period_end: boolean; past_due_since: Date | null }
+interface ContentRow { images: number; blocked: number; claims: number; verified: number; failed: number; revoked: number }
+interface SessionRow { count: number; last_used_at: Date | null; device: string | null }
+interface PrefsRow { usage_alerts: boolean; billing_notices: boolean; offer_notices: boolean }
+interface VisibilityRow { keyed_only: boolean; domain_allowlist: string[]; hidden_profile: boolean; email_lookup_opt_out: boolean }
+interface DomainRow { hostname: string; status: string; verified_at: Date | null }
+interface KeyStateRow { kind: 'secret' | 'publishable'; state: 'active' | 'expired' | 'revoked'; n: number }
+interface OrgRow { name: string; role: string }
+interface ActionCountRow { action: string; n: number; last_at: Date }
+interface ReportCountRow { open: number; total: number }
 
-export interface KeyCounts { active: number; expired: number; revoked: number }
-export type KeySummary = Record<'secret' | 'publishable', KeyCounts>
+interface KeyCounts { active: number; expired: number; revoked: number }
+type KeySummary = Record<'secret' | 'publishable', KeyCounts>
 
-export interface AccountDetail {
+interface AccountDetail {
   did: string
   repo: RepoRow | null
   license: LicenseRow | null

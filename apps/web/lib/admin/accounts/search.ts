@@ -7,22 +7,22 @@ import { TIERS, type Tier } from '@blueyvatar/core/tiers'
 export const PAGE_SIZE = 50
 export const MAX_PAGE = 100
 export const LICENSE_STATUSES = ['active', 'past_due', 'suspended', 'canceled'] as const
-export type LicenseStatus = (typeof LICENSE_STATUSES)[number]
+type LicenseStatus = (typeof LICENSE_STATUSES)[number]
 
 const HANDLE_RE = /^[a-z0-9.-]+$/
 
-export interface AccountFilter {
+interface AccountFilter {
   /** Handle prefix (lowercase, no leading @). Exact handles match too. */
   handlePrefix?: string
   tier?: Tier
   status?: LicenseStatus
 }
 
-export type ParsedSearch =
+type ParsedSearch =
   | { kind: 'did'; did: string }
   | { kind: 'list'; filter: AccountFilter; page: number; searching: boolean; error?: string }
 
-export interface SearchInput {
+interface SearchInput {
   q?: string
   tier?: string
   status?: string
@@ -66,7 +66,7 @@ export function parsePage(raw: string | undefined): number | null {
   return n > MAX_PAGE ? null : n
 }
 
-export interface ListQuery {
+interface ListQuery {
   text: string
   values: unknown[]
 }
@@ -109,7 +109,7 @@ export function buildAccountListQuery(filter: AccountFilter, page: number): List
   return { text, values }
 }
 
-export interface AccountListRow {
+interface AccountListRow {
   did: string
   handle: string | null
   active: boolean
