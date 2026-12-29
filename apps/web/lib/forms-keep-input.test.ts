@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { runAddDomain, type DomainDeps } from './domain-form'
 import { runImport, type ImportDeps } from './import-form'
-import { runLogin, type LoginDeps } from './login-form'
+import { HANDLE_NOT_FOUND, runCreateHandle, runLogin, type CreateHandleDeps, type LoginDeps } from './login-form'
 import { runAddMember, runCreateOrg, type AddMemberDeps, type CreateOrgDeps } from './orgs/forms'
 import { runReport, type ReportDeps } from './report-form'
 
@@ -32,10 +32,45 @@ describe('login', () => {
     expect(a.values?.handle).toBe('a.example.com')
     const b = await runLogin(form({ handle: 'a.example.com' }), '/account', deps({ start: async () => ({ ok: false }) }))
     expect(b.formError).toMatch(/Could not start/)
+    expect(b.notFound).toBeUndefined()
     expect(b.values?.handle).toBe('a.example.com')
+  })
+  it('reports a handle with no account on the field, offers to create one, and counts the failure', async () => {
+    const d = deps({ start: async () => ({ ok: false, notFound: true }) })
+    const r = await runLogin(form({ handle: 'nobody.example.com' }), '/account', d)
+    expect(r.notFound).toBe(true)
+    expect(r.errors?.handle).toBe(HANDLE_NOT_FOUND)
+    expect(r.formError).toBeUndefined()
+    expect(r.values?.handle).toBe('nobody.example.com')
+    expect(d.failed).toHaveBeenCalledOnce()
   })
   it('redirects on success', async () => {
     expect((await runLogin(form({ handle: ' @A.Example.com ' }), '/account', deps())).redirectTo).toBe('https://pds.example/authorize')
+  })
+})
+
+describe('create handle', () => {
+  const deps = (over: Partial<CreateHandleDeps> = {}): CreateHandleDeps => ({
+    blocked: async () => null,
+    remember: vi.fn(async () => {}),
+    start: async () => ({ ok: true, url: 'https://bsky.social/oauth/authorize?prompt=create' }),
+    ...over,
+  })
+  it('redirects to account creation after remembering where to return', async () => {
+    const d = deps()
+    expect((await runCreateHandle(d)).redirectTo).toBe('https://bsky.social/oauth/authorize?prompt=create')
+    expect(d.remember).toHaveBeenCalledOnce()
+  })
+  it('stops on the sign-in rate limit without starting', async () => {
+    const start = vi.fn(async () => ({ ok: true as const, url: 'x' }))
+    const r = await runCreateHandle(deps({ blocked: async () => 'Too many tries.', start }))
+    expect(r.formError).toBe('Too many tries.')
+    expect(start).not.toHaveBeenCalled()
+  })
+  it('reports a failure to reach the server', async () => {
+    const r = await runCreateHandle(deps({ start: async () => ({ ok: false }) }))
+    expect(r.formError).toMatch(/bsky\.social/)
+    expect(r.redirectTo).toBeUndefined()
   })
 })
 
