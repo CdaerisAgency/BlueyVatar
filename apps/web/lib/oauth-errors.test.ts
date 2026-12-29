@@ -50,6 +50,18 @@ describe('isUnknownHandle', () => {
     expect(isUnknownHandle(err)).toBe(true)
   })
 
+  it('is true for an error thrown by another bundled copy of the library', () => {
+    // What the client cached by a different server chunk throws: same shape, different class objects.
+    class OtherIdentityResolverError extends Error {
+      override name = 'IdentityResolverError'
+    }
+    class OtherOAuthResolverError extends Error {}
+    const err = new OtherOAuthResolverError('Failed to resolve identity: nobody.example.com', {
+      cause: new OtherIdentityResolverError('Handle "nobody.example.com" does not resolve to a DID'),
+    })
+    expect(isUnknownHandle(err)).toBe(true)
+  })
+
   it('is false when the DID lookup fails, so the general message stays', async () => {
     const err = await authorizeError(client(async () => DID, async () => { throw new TypeError('fetch failed') }), 'alice.example.com')
     expect(err).toBeInstanceOf(Error)
