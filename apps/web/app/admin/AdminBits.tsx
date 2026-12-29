@@ -11,6 +11,10 @@ export function AdminNav({ did }: { did?: string }) {
     <nav aria-label="Admin" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-0">
       <a href="/admin" className="inline-flex min-h-11 items-center">Home</a>
       {QUEUES.filter((q) => q.name !== 'child_safety' || !did || canViewChildSafety(did)).map((q) => <a key={q.name} href={`/admin/queue/${q.name}`} className="inline-flex min-h-11 items-center">{q.label}</a>)}
+      <a href="/admin/accounts" className="inline-flex min-h-11 items-center">Accounts</a>
+      <a href="/admin/usage" className="inline-flex min-h-11 items-center">Usage</a>
+      <a href="/admin/subscriptions" className="inline-flex min-h-11 items-center">Subscriptions</a>
+      <a href="/admin/subscriptions/events" className="inline-flex min-h-11 items-center">Webhook events</a>
       <a href="/admin/effects" className="inline-flex min-h-11 items-center">Free effects</a>
       <a href="/admin/settings" className="inline-flex min-h-11 items-center">Settings</a>
       <a href="/admin/audit" className="inline-flex min-h-11 items-center">Audit log</a>
