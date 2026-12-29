@@ -4,6 +4,8 @@ import { PageMain } from '../../../components/Page'
 import { getPool } from '../../../lib/pool'
 import { requestResetAction } from './actions'
 
+export const metadata = { title: 'Admin password reset' }
+
 export default async function AdminForgotPage({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   const pool = getPool()
   if (!pool) return notFound()

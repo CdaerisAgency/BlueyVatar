@@ -6,7 +6,7 @@ import type { Q } from '../audit-log'
  * Recovery codes: 10 per admin, 10 characters each, shown as two groups of five. The alphabet leaves out 0, 1, I and O
  * so a code read aloud or copied by hand stays unambiguous. 32 symbols, so each byte maps with no bias.
  */
-export const RECOVERY_COUNT = 10
+const RECOVERY_COUNT = 10
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const CODE_LEN = 10
 

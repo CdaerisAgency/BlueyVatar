@@ -6,6 +6,8 @@ import { pendingToken } from '../../../../lib/admin/guard'
 import { readPendingSignIn } from '../../../../lib/admin/session'
 import { cancelSignInAction, codeStepAction } from '../actions'
 
+export const metadata = { title: 'Admin sign-in code' }
+
 export default async function AdminCodePage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const pool = getPool()
   if (!pool) return notFound()

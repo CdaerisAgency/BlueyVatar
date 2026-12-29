@@ -15,6 +15,8 @@ import {
   setRoleAction,
 } from './actions'
 
+export const metadata = { title: 'Admins' }
+
 export default async function AdminsPage({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   const { admin, pool } = await requireOwner()
   const { msg } = await searchParams

@@ -6,6 +6,8 @@ import { adminToken } from '../../../lib/admin/guard'
 import { readAdminSession } from '../../../lib/admin/session'
 import { passwordStepAction } from './actions'
 
+export const metadata = { title: 'Admin sign-in' }
+
 export default async function AdminLoginPage({ searchParams }: { searchParams: Promise<{ error?: string; msg?: string }> }) {
   const pool = getPool()
   if (!pool) return notFound()

@@ -9,7 +9,8 @@
     "typecheck": "tsc -p tsconfig.test.json --noEmit",
     "migrate": "tsc -p tsconfig.json && node dist/cli.js",
     "start": "node dist/cli.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "admin-emergency": "node admin-emergency.mjs"
   },
   "dependencies": {
     "pg": "8.23.1"

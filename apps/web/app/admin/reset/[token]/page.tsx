@@ -6,6 +6,8 @@ import { PASSWORD_MIN } from '../../../../lib/admin/config'
 import { loadReset } from '../../../../lib/admin/resets'
 import { resetPasswordAction } from './actions'
 
+export const metadata = { title: 'Set a new admin password' }
+
 export default async function AdminResetPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ error?: string }> }) {
   const pool = getPool()
   if (!pool) return notFound()

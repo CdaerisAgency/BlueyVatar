@@ -22,7 +22,7 @@ export function base32Decode(input: string): Buffer {
   return Buffer.from(out)
 }
 
-export function base32Encode(buf: Buffer): string {
+function base32Encode(buf: Buffer): string {
   let bits = 0
   let value = 0
   let out = ''

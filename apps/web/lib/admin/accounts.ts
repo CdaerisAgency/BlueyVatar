@@ -12,7 +12,7 @@ export type Result<T = void> = { ok: true; value: T } | { ok: false; message: st
 export const ok = <T>(value: T): Result<T> => ({ ok: true, value })
 export const fail = (message: string): Result<never> => ({ ok: false, message })
 
-export const LAST_OWNER = 'At least one owner must stay active. Make another admin an owner first.'
+const LAST_OWNER = 'At least one owner must stay active. Make another admin an owner first.'
 
 export type AdminRecord = {
   id: number

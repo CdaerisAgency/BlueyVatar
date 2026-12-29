@@ -8,6 +8,8 @@ import { PASSWORD_MIN } from '../../../../lib/admin/config'
 import { inviteOtpauth, loadInvite } from '../../../../lib/admin/invites'
 import { acceptInviteAction, setInviteePasswordAction } from './actions'
 
+export const metadata = { title: 'Admin account setup' }
+
 export default async function AdminInvitePage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ error?: string }> }) {
   const pool = getPool()
   if (!pool) return notFound()
