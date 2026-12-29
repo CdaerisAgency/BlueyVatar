@@ -5,7 +5,8 @@
 //
 // create-owner works only while no active owner exists. It prints a sign-up link valid for 24 hours.
 // reset-owner clears the owner's authenticator and recovery codes, ends their sessions, and prints a
-// one-hour password reset link. After the password step the owner sets up a new authenticator.
+// 24-hour setup link, the same kind an owner sends from the Admins page. The owner chooses a new password
+// on that link and scans a new authenticator. In the app, an owner cannot reset their own authenticator; use this command.
 // The link is printed once, to this terminal, and is never stored in plain text.
 import { createHash, randomBytes } from 'node:crypto'
 import pg from 'pg'
@@ -13,7 +14,6 @@ import pg from 'pg'
 // Mirrors DEFAULT_SITE_URL in apps/web/lib/site.ts, used when PUBLIC_URL is unset or not an http(s) URL.
 const DEFAULT_SITE_URL = 'https://blueyvatar.com'
 const INVITE_TTL_MS = 24 * 60 * 60 * 1000
-const RESET_TTL_MS = 60 * 60 * 1000
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const USAGE = 'usage: node tools/migrate/admin-emergency.mjs create-owner|reset-owner <email>'
 
@@ -71,13 +71,17 @@ async function resetOwner(c, now) {
   await c.query('DELETE FROM admin_pending_signins WHERE admin_id = $1', [owner.id])
   await c.query('UPDATE admin_sessions SET revoked_at = $2 WHERE admin_id = $1 AND revoked_at IS NULL', [owner.id, now])
   await c.query('DELETE FROM admin_password_resets WHERE admin_id = $1', [owner.id])
+  await c.query(
+    'UPDATE admin_invites SET revoked_at = $2, password_hash = NULL, totp_candidate_enc = NULL WHERE email = $1 AND used_at IS NULL AND revoked_at IS NULL',
+    [email, now],
+  )
   const token = newToken()
   await c.query(
-    'INSERT INTO admin_password_resets (token_hash, admin_id, created_at, expires_at) VALUES ($1, $2, $3, $4)',
-    [hashToken(token), owner.id, now, new Date(now.getTime() + RESET_TTL_MS)],
+    "INSERT INTO admin_invites (token_hash, email, role, invited_by, admin_id, created_at, expires_at) VALUES ($1, $2, 'owner', 'cli', $3, $4, $5)",
+    [hashToken(token), email, owner.id, now, new Date(now.getTime() + INVITE_TTL_MS)],
   )
   await audit(c, { adminId: owner.id }, now)
-  return { ok: true, path: `/admin/reset/${token}`, note: 'Password reset link, valid for one hour. The authenticator and recovery codes are cleared.' }
+  return { ok: true, path: `/admin/invite/${token}`, note: 'Setup link, valid for 24 hours. The authenticator and recovery codes are cleared' }
 }
 
 const pool = new pg.Pool({ connectionString: url, max: 1 })

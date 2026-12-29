@@ -1,4 +1,3 @@
-import { decryptJson } from '@blueyvatar/core/verification'
 import type pg from 'pg'
 import { recordAction, type Q } from '../audit-log'
 import { looksLikeEmail } from '../mask'
@@ -6,7 +5,7 @@ import { inTx } from '../tx'
 import { adminActor, type AdminRole } from './config'
 import { hashPassword, passwordProblem, verifyPassword } from './passwords'
 import { newRecoveryCodes, storeRecoveryCodes } from './recovery'
-import { CODE_MISMATCH, consumeTotp } from './second-factor'
+import { authenticatorSecret, checkSecondFactor, CODE_MISMATCH } from './second-factor'
 import { clearPendingSignIns, revokeAdminSessions } from './session'
 
 export type Result<T = void> = { ok: true; value: T } | { ok: false; message: string }
@@ -14,8 +13,6 @@ export const ok = <T>(value: T): Result<T> => ({ ok: true, value })
 export const fail = (message: string): Result<never> => ({ ok: false, message })
 
 export const LAST_OWNER = 'At least one owner must stay active. Make another admin an owner first.'
-
-export const ENROLL_INVALID = 'This sign-in is no longer valid. Sign in again.'
 
 export type AdminRecord = {
   id: number
@@ -70,22 +67,6 @@ async function otherActiveOwners(q: Q, exceptId: number): Promise<number> {
   return rows[0]!.n
 }
 
-/**
- * Enrolls the authenticator for an admin who has none yet (a new admin, or one an owner reset). Checks the first code, stores the
- * candidate secret and issues recovery codes in one transaction. A wrong code rolls everything back.
- */
-export async function enrollAuthenticator(pool: pg.Pool, adminId: number, candidateEnc: string, code: string, now = new Date()): Promise<Result<string[]>> {
-  return inTx<Result<string[]>>(pool, async (c, abort) => {
-    const admin = await activeById(c, adminId)
-    if (!admin || admin.totpSecretEnc) return abort(fail(ENROLL_INVALID))
-    if (!(await consumeTotp(c, adminId, decryptJson<string>(candidateEnc), code, now))) return abort(fail(CODE_MISMATCH))
-    await c.query('UPDATE admin_accounts SET totp_secret_enc = $2 WHERE id = $1', [adminId, candidateEnc])
-    const codes = newRecoveryCodes()
-    await storeRecoveryCodes(c, adminId, codes)
-    return ok(codes)
-  }, { lock: 'admin_accounts' })
-}
-
 // Owner-only changes below. Each runs under the admin_accounts lock, so the last-owner count sees one state.
 
 export async function setRole(pool: pg.Pool, ownerId: number, targetId: number, role: AdminRole): Promise<Result> {
@@ -111,21 +92,10 @@ export async function setChildSafety(pool: pg.Pool, ownerId: number, targetId: n
   }, { lock: 'admin_accounts' })
 }
 
-/** Clears another admin's authenticator and recovery codes. They enroll again at their next sign-in. */
-export async function resetAuthenticator(pool: pg.Pool, ownerId: number, targetId: number): Promise<Result> {
-  if (targetId === ownerId) return fail('Change your own authenticator from your account page.')
-  return inTx<Result>(pool, async (c, abort) => {
-    if (!(await activeById(c, targetId))) return abort(fail('That admin account no longer exists.'))
-    await c.query('UPDATE admin_accounts SET totp_secret_enc = NULL WHERE id = $1', [targetId])
-    await c.query('DELETE FROM admin_recovery_codes WHERE admin_id = $1', [targetId])
-    await clearPendingSignIns(c, targetId)
-    await revokeAdminSessions(c, targetId, null)
-    await recordAction(c, adminActor(ownerId), 'admin_authenticator_reset', { detail: { adminId: targetId } })
-    return ok(undefined)
-  }, { lock: 'admin_accounts' })
-}
-
-/** Soft delete. Clears the password and authenticator so nothing about the account can sign in again. */
+/**
+ * Soft delete. Clears the password and authenticator so nothing about the account can sign in again, and revokes any
+ * open invite or setup link for it.
+ */
 export async function removeAdmin(pool: pg.Pool, ownerId: number, targetId: number): Promise<Result> {
   return inTx<Result>(pool, async (c, abort) => {
     const target = await activeById(c, targetId)
@@ -136,6 +106,10 @@ export async function removeAdmin(pool: pg.Pool, ownerId: number, targetId: numb
       [targetId, adminActor(ownerId)],
     )
     await c.query('DELETE FROM admin_recovery_codes WHERE admin_id = $1', [targetId])
+    await c.query(
+      'UPDATE admin_invites SET revoked_at = now(), password_hash = NULL, totp_candidate_enc = NULL WHERE admin_id = $1 AND used_at IS NULL AND revoked_at IS NULL',
+      [targetId],
+    )
     await clearPendingSignIns(c, targetId)
     await revokeAdminSessions(c, targetId, null)
     await recordAction(c, adminActor(ownerId), 'admin_remove', { detail: { adminId: targetId } })
@@ -160,12 +134,26 @@ export async function changePassword(pool: pg.Pool, adminId: number, current: st
   return ok(undefined)
 }
 
-/** Replaces the admin's recovery codes. Returns the new codes once; only their keyed hashes are stored. */
-export async function regenerateRecoveryCodes(pool: pg.Pool, adminId: number): Promise<string[]> {
-  const codes = newRecoveryCodes()
+/** Ends every session for the admin, the current one included. */
+export async function signOutEverywhere(pool: pg.Pool, adminId: number): Promise<void> {
   await inTx(pool, async (c) => {
+    await revokeAdminSessions(c, adminId, null)
+    await recordAction(c, adminActor(adminId), 'admin_sign_out_all', {})
+  })
+}
+
+/**
+ * Replaces the admin's recovery codes after a current authenticator or recovery code. Returns the new codes once; only
+ * their keyed hashes are stored.
+ */
+export async function regenerateRecoveryCodes(pool: pg.Pool, adminId: number, code: string, now = new Date()): Promise<Result<string[]>> {
+  return inTx<Result<string[]>>(pool, async (c, abort) => {
+    const admin = await activeById(c, adminId)
+    if (!admin) return abort(fail('That admin account no longer exists.'))
+    if (!(await checkSecondFactor(c, adminId, authenticatorSecret(admin.totpSecretEnc), code, now))) return abort(fail(CODE_MISMATCH))
+    const codes = newRecoveryCodes()
     await storeRecoveryCodes(c, adminId, codes)
     await recordAction(c, adminActor(adminId), 'admin_recovery_regenerate', {})
+    return ok(codes)
   })
-  return codes
 }

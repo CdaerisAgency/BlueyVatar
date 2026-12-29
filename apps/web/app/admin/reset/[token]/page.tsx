@@ -23,13 +23,14 @@ export default async function AdminResetPage({ params, searchParams }: { params:
   return (
     <PageMain narrow>
       <h1>Choose a new password</h1>
-      <p>Set a new password for {reset.email}. You will still need your authenticator app or a recovery code to sign in.</p>
+      <p>Set a new password for {reset.email}. To finish, enter your current authenticator code or a recovery code.</p>
       {error && <p role="alert">{error}</p>}
       <form action={resetPasswordAction}>
         <input type="hidden" name="token" value={token} />
         <label>New password <input name="password" type="password" autoComplete="new-password" minLength={PASSWORD_MIN} required /></label>
         <label>Repeat new password <input name="confirm" type="password" autoComplete="new-password" minLength={PASSWORD_MIN} required /></label>
         <p>At least {PASSWORD_MIN} characters.</p>
+        <label>Authenticator code or recovery code <input name="code" autoComplete="one-time-code" required /></label>
         <Button type="submit" variant="primary">Save new password</Button>
       </form>
     </PageMain>

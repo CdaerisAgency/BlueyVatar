@@ -17,7 +17,7 @@ describe('admin discovery and limits', () => {
     expect(BUCKETS['appeal.ip'].limit).toBeGreaterThan(0)
   })
   it('admin sign-in has failure lockouts and action limits', () => {
-    for (const b of ['adminLogin.did', 'adminLogin.ip', 'adminFail.did', 'adminFail.ip', 'adminAction.did', 'adminAction.ip'] as const) expect(BUCKETS[b].limit).toBeGreaterThan(0)
-    expect(BUCKETS['adminFail.did'].limit).toBeLessThanOrEqual(5)
+    for (const b of ['adminLogin.account', 'adminLogin.ip', 'adminFail.account', 'adminFail.ip', 'adminAction.account', 'adminAction.ip', 'adminReset.account', 'adminReset.ip'] as const) expect(BUCKETS[b].limit).toBeGreaterThan(0)
+    expect(BUCKETS['adminFail.account'].limit).toBeLessThanOrEqual(5)
   })
 })

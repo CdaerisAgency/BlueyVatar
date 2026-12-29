@@ -3,10 +3,10 @@
 import type { AdminSession } from '../../../lib/admin/session'
 import { PUBLIC_URL } from '../../../lib/oauth'
 import { ADMIN_ROLES, type AdminRole } from '../../../lib/admin/config'
-import type { InviteFormState } from '../../../lib/admin/admin-form-state'
+import type { InviteFormState, ResetLinkState } from '../../../lib/admin/admin-form-state'
 import { STEP_UP_NEEDED, to } from '../../../lib/admin/form-helpers'
-import { removeAdmin, resetAuthenticator, setChildSafety, setRole } from '../../../lib/admin/accounts'
-import { createInvite, revokeInvite } from '../../../lib/admin/invites'
+import { removeAdmin, setChildSafety, setRole } from '../../../lib/admin/accounts'
+import { createInvite, resetAuthenticator, revokeInvite } from '../../../lib/admin/invites'
 import { sendAdminMail } from '../../../lib/admin/mail'
 import { requireOwner } from '../../../lib/admin/guard'
 import { steppedUpRecently } from '../../../lib/admin/session'
@@ -33,6 +33,7 @@ export async function createInviteAction(_prev: InviteFormState, form: FormData)
   const email = String(form.get('email') ?? '')
   const role = String(form.get('role') ?? '')
   const values = { email, role }
+  if (!steppedUpRecently(admin)) return { values, formError: STEP_UP_NEEDED }
   if (!isRole(role)) return { values, errors: { role: 'Choose a role.' } }
   const result = await createInvite(pool, admin.id, email, role)
   if (!result.ok) return { values, errors: { email: result.message } }
@@ -47,6 +48,7 @@ export async function createInviteAction(_prev: InviteFormState, form: FormData)
 
 export async function revokeInviteAction(form: FormData): Promise<void> {
   const { admin, pool } = await requireOwner()
+  requireStepUp(admin)
   const id = Number(form.get('invite'))
   if (!Number.isSafeInteger(id)) return to(ADMINS, 'msg', 'Unknown invite.')
   const result = await revokeInvite(pool, admin.id, id)
@@ -72,15 +74,24 @@ export async function setChildSafetyAction(form: FormData): Promise<void> {
   return to(ADMINS, 'msg', result.ok ? 'Child-safety access saved.' : result.message)
 }
 
-/** Clears an admin's authenticator and ends their sessions. They enroll again at the next sign-in. */
-export async function resetAuthenticatorAction(form: FormData): Promise<void> {
+/**
+ * Clears an admin's authenticator and recovery codes, ends their sessions, and returns a setup link. The admin cannot
+ * sign in until they use that link. The link is also emailed to them.
+ */
+export async function resetAuthenticatorAction(_prev: ResetLinkState, form: FormData): Promise<ResetLinkState> {
   const { admin, pool } = await requireOwner()
-  requireStepUp(admin)
+  if (!steppedUpRecently(admin)) return { formError: STEP_UP_NEEDED }
   const id = targetId(form)
-  if (id === null) return to(ADMINS, 'msg', 'Unknown admin.')
-  if (id === admin.id) return to(ADMINS, 'msg', 'Use a recovery code to sign in, or ask another owner to reset your authenticator.')
+  if (id === null) return { formError: 'Unknown admin.' }
   const result = await resetAuthenticator(pool, admin.id, id)
-  return to(ADMINS, 'msg', result.ok ? 'Authenticator reset. The admin will set up a new one at sign-in.' : result.message)
+  if (!result.ok) return { formError: result.message }
+  const link = `${PUBLIC_URL}/admin/invite/${encodeURIComponent(result.value.token)}`
+  const mailed = await sendAdminMail(
+    result.value.email,
+    'Set up your BlueyVatar admin authenticator again',
+    `An owner reset your BlueyVatar admin authenticator. Your old authenticator app and recovery codes no longer work, and your sessions have ended.\n\nOpen this link within 24 hours to choose a password and set up a new authenticator app:\n\n${link}\n\nIf you did not expect this, contact an owner.`,
+  )
+  return { link, mailed }
 }
 
 export async function removeAdminAction(form: FormData): Promise<void> {

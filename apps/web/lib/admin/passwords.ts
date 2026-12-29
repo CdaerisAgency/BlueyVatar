@@ -11,9 +11,7 @@ const SALT_BYTES = 16
 const OPTIONS: ScryptOptions = { N: COST.N, r: COST.r, p: COST.p, maxmem: 256 * 1024 * 1024 }
 
 function derive(password: string, salt: Buffer, opts: ScryptOptions, keylen: number): Promise<Buffer> {
-  const { promise, resolve, reject } = Promise.withResolvers<Buffer>()
-  scrypt(password, salt, keylen, opts, (err, key) => (err ? reject(err) : resolve(key)))
-  return promise
+  return new Promise((resolve, reject) => scrypt(password, salt, keylen, opts, (err, key) => (err ? reject(err) : resolve(key))))
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -35,14 +33,15 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return timingSafeEqual(got, want)
 }
 
-let dummy: Promise<string> | null = null
 /**
- * Runs a real verification when no account matches, so a wrong email takes as long as a wrong password.
- * The result is ignored.
+ * A fixed hash of a random password that no one knows, with the same cost as a real one. verifyAbsent checks against it
+ * so a wrong email takes as long as a wrong password, and no lazy setup is needed.
  */
+const ABSENT_HASH = '$scrypt$ln=17,r=8,p=1$Lzg2qMXc+A3be92ESOlrMQ==$Ia18oJ3OgPf7sbdNfv9q0Y6zbe/Gt18vRxiV575RcL4='
+
+/** Runs a real verification when no account matches. The result is ignored. */
 export async function verifyAbsent(password: string): Promise<void> {
-  dummy ??= hashPassword(randomBytes(16).toString('base64url'))
-  await verifyPassword(password, await dummy)
+  await verifyPassword(password, ABSENT_HASH)
 }
 
 /** Null when the password is acceptable for the account, else the reason to show. */

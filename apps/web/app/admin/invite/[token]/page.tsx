@@ -16,17 +16,21 @@ export default async function AdminInvitePage({ params, searchParams }: { params
   if (!invite) {
     return (
       <PageMain narrow>
-        <h1>This invite no longer works</h1>
-        <p>Ask an owner for a new invite.</p>
+        <h1>This link no longer works</h1>
+        <p>Ask an owner for a new invite or setup link.</p>
       </PageMain>
     )
   }
   const { error } = await searchParams
+  const heading = invite.setup ? 'Set up your admin sign-in again' : 'Set up your admin account'
+  const why = invite.setup
+    ? 'An owner reset your authenticator, so your old one no longer works.'
+    : `This invite is for ${invite.email}.`
   if (!invite.hasPassword) {
     return (
       <PageMain narrow>
-        <h1>Set up your admin account</h1>
-        <p>This invite is for {invite.email}. Choose a password first. The next step sets up your authenticator app.</p>
+        <h1>{heading}</h1>
+        <p>{why} Choose a password first. The next step sets up your authenticator app.</p>
         {error && <p role="alert">{error}</p>}
         <form action={setInviteePasswordAction}>
           <input type="hidden" name="token" value={token} />

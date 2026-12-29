@@ -5,7 +5,7 @@ import { requireOwner } from '../../../lib/admin/guard'
 import { listOpenInvites } from '../../../lib/admin/invites'
 import { steppedUpRecently } from '../../../lib/admin/session'
 import { AdminPage, StepUpPanel, fmt } from '../AdminBits'
-import { InviteForm } from '../AdminForms'
+import { InviteForm, ResetAuthenticator } from '../AdminForms'
 import {
   createInviteAction,
   removeAdminAction,
@@ -63,12 +63,7 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
                 <td>{a.hasAuthenticator ? 'Set up' : 'Not set up yet'}</td>
                 <td>{a.lastSignInAt ? fmt(a.lastSignInAt) : 'Never'}</td>
                 <td>
-                  {!self && a.hasAuthenticator && (
-                    <form action={resetAuthenticatorAction}>
-                      <input type="hidden" name="admin" value={a.id} />
-                      <Button type="submit">Reset authenticator</Button>
-                    </form>
-                  )}
+                  {!self && <ResetAuthenticator adminId={a.id} email={a.email} action={resetAuthenticatorAction} />}
                   {!self && (
                     <form action={removeAdminAction}>
                       <input type="hidden" name="admin" value={a.id} />
@@ -90,6 +85,7 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
           <thead>
             <tr>
               <th>Email</th>
+              <th>Kind</th>
               <th>Role</th>
               <th>Expires</th>
               <th>Actions</th>
@@ -99,6 +95,7 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
             {invites.map((i) => (
               <tr key={i.id}>
                 <td>{i.email}</td>
+                <td>{i.setup ? 'Authenticator reset' : 'New admin'}</td>
                 <td>{i.role}</td>
                 <td>{fmt(i.expiresAt)}</td>
                 <td>

@@ -1,10 +1,10 @@
 'use server'
 
+import { redirect } from 'next/navigation'
 import type { CodeStepState } from '../../../lib/admin/admin-form-state'
-import { changePassword, regenerateRecoveryCodes } from '../../../lib/admin/accounts'
-import { countSignInFailure, signInLocked, STEP_UP_NEEDED, to } from '../../../lib/admin/form-helpers'
-import { adminToken, requireAdmin } from '../../../lib/admin/guard'
-import { steppedUpRecently } from '../../../lib/admin/session'
+import { changePassword, regenerateRecoveryCodes, signOutEverywhere } from '../../../lib/admin/accounts'
+import { countSignInFailure, signInLocked, to } from '../../../lib/admin/form-helpers'
+import { adminToken, clearAdminCookie, requireAdmin } from '../../../lib/admin/guard'
 
 const PROFILE = '/admin/profile'
 
@@ -24,9 +24,21 @@ export async function changePasswordAction(form: FormData): Promise<void> {
   return to(PROFILE, 'msg', 'Password changed. Your other sessions were signed out.')
 }
 
-/** Replaces the recovery codes. Requires a recent step-up; the old codes stop working. */
-export async function regenerateCodesAction(_prev: CodeStepState, _form: FormData): Promise<CodeStepState> {
+/** Ends every session for this admin, this browser included, then sends them to sign in again. */
+export async function signOutEverywhereAction(): Promise<void> {
   const { admin, pool } = await requireAdmin()
-  if (!steppedUpRecently(admin)) return { formError: STEP_UP_NEEDED }
-  return { codes: await regenerateRecoveryCodes(pool, admin.id) }
+  await signOutEverywhere(pool, admin.id)
+  await clearAdminCookie()
+  return redirect('/admin/login?msg=' + encodeURIComponent('You were signed out everywhere.'))
+}
+
+/**
+ * Replaces the recovery codes. Needs a current authenticator code or an unused recovery code, so a stolen session
+ * alone cannot mint new codes. The old codes stop working.
+ */
+export async function regenerateCodesAction(_prev: CodeStepState, form: FormData): Promise<CodeStepState> {
+  const { admin, pool } = await requireAdmin()
+  const result = await regenerateRecoveryCodes(pool, admin.id, String(form.get('code') ?? ''))
+  if (!result.ok) return { errors: { code: result.message } }
+  return { codes: result.value }
 }

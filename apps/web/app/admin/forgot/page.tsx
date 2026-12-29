@@ -11,7 +11,7 @@ export default async function AdminForgotPage({ searchParams }: { searchParams: 
   return (
     <PageMain narrow>
       <h1>Reset your admin password</h1>
-      <p>Enter the email on your admin account. If an account uses it, we will send a link to choose a new password.</p>
+      <p>Enter the email on your admin account. If an account uses it, we will send a link to choose a new password. Finishing the reset also needs your current authenticator code or a recovery code. If you have no authenticator set up, ask an owner for a setup link.</p>
       {msg && <p role="status">{msg}</p>}
       <form action={requestResetAction}>
         <label>Email <input name="email" type="email" autoComplete="username" required /></label>

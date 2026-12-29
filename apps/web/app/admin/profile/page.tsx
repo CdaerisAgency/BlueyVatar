@@ -1,10 +1,9 @@
 import { Button } from '../../../components/Button'
 import { PASSWORD_MIN } from '../../../lib/admin/config'
 import { requireAdmin } from '../../../lib/admin/guard'
-import { steppedUpRecently } from '../../../lib/admin/session'
-import { AdminPage, StepUpPanel } from '../AdminBits'
+import { AdminPage } from '../AdminBits'
 import { RegenerateCodes } from '../AdminForms'
-import { changePasswordAction, regenerateCodesAction } from './actions'
+import { changePasswordAction, regenerateCodesAction, signOutEverywhereAction } from './actions'
 
 export default async function AdminProfilePage({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   const { admin } = await requireAdmin()
@@ -23,9 +22,14 @@ export default async function AdminProfilePage({ searchParams }: { searchParams:
       </form>
 
       <h2>Recovery codes</h2>
-      <p>Each recovery code works once, in place of an authenticator code. Making new codes ends the old ones.</p>
-      {!steppedUpRecently(admin) && <StepUpPanel back="/admin/profile" />}
+      <p>Each recovery code works once, in place of an authenticator code. Making new codes needs your current authenticator code or a recovery code, and ends the old ones.</p>
       <RegenerateCodes action={regenerateCodesAction} />
+
+      <h2>Sign out everywhere</h2>
+      <p>Ends every admin session for this account, including this browser.</p>
+      <form action={signOutEverywhereAction}>
+        <Button type="submit">Sign out everywhere</Button>
+      </form>
     </AdminPage>
   )
 }

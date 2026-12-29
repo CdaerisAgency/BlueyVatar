@@ -11,7 +11,6 @@ export default async function AdminCodePage({ searchParams }: { searchParams: Pr
   if (!pool) return notFound()
   const pending = await readPendingSignIn(pool, await pendingToken())
   if (!pending) return redirect('/admin/login')
-  if (pending.candidateEnc) return redirect('/admin/login/enroll')
   const { error } = await searchParams
   return (
     <PageMain narrow>

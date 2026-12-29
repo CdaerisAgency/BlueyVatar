@@ -5,18 +5,18 @@ import { recordAction, type Q } from '../audit-log'
 import { getCase } from './review-queue'
 
 export type Wellness = { blurPx: number; grayscale: boolean }
-export async function getWellness(q: Q, did: string): Promise<Wellness> {
-  const { rows } = await q.query<{ blur_px: number; grayscale: boolean }>('SELECT blur_px, grayscale FROM reviewer_prefs WHERE did = $1', [did])
+export async function getWellness(q: Q, actor: string): Promise<Wellness> {
+  const { rows } = await q.query<{ blur_px: number; grayscale: boolean }>('SELECT blur_px, grayscale FROM reviewer_prefs WHERE actor = $1', [actor])
   return rows[0] ? { blurPx: rows[0].blur_px, grayscale: rows[0].grayscale } : { ...WELLNESS_DEFAULTS }
 }
 
-export async function saveWellness(q: Q, did: string, w: { blurPx: unknown; grayscale: unknown }): Promise<Wellness> {
+export async function saveWellness(q: Q, actor: string, w: { blurPx: unknown; grayscale: unknown }): Promise<Wellness> {
   const blur = Math.min(MAX_BLUR_PX, Math.max(0, Math.round(Number(w.blurPx))))
   const out = { blurPx: Number.isFinite(blur) ? blur : WELLNESS_DEFAULTS.blurPx, grayscale: w.grayscale === true || w.grayscale === 'on' }
   await q.query(
-    `INSERT INTO reviewer_prefs (did, blur_px, grayscale) VALUES ($1, $2, $3)
-     ON CONFLICT (did) DO UPDATE SET blur_px = EXCLUDED.blur_px, grayscale = EXCLUDED.grayscale, updated_at = now()`,
-    [did, out.blurPx, out.grayscale],
+    `INSERT INTO reviewer_prefs (actor, blur_px, grayscale) VALUES ($1, $2, $3)
+     ON CONFLICT (actor) DO UPDATE SET blur_px = EXCLUDED.blur_px, grayscale = EXCLUDED.grayscale, updated_at = now()`,
+    [actor, out.blurPx, out.grayscale],
   )
   return out
 }

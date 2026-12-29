@@ -8,6 +8,7 @@ export type AdminAction =
   | 'effect_offer_create' | 'effect_offer_change' | 'effect_offer_end' | 'settings_change' | 'asset_change'
   | 'admin_invite' | 'admin_invite_accept' | 'admin_invite_revoke' | 'admin_role_change' | 'admin_child_safety_change'
   | 'admin_authenticator_reset' | 'admin_password_change' | 'admin_password_reset' | 'admin_recovery_regenerate' | 'admin_remove' | 'admin_emergency'
+  | 'admin_sign_out_all'
 
 /** Extra audit fields from the review portal (migration 0031): the case, the policy cited, values behind the action, and a notice record. */
 export type AuditMeta = { caseId?: number | null; policy?: string | null; detail?: Record<string, unknown> | null; noticeTemplate?: string | null; noticeResult?: string | null }

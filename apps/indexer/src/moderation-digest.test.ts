@@ -93,15 +93,15 @@ describe.skipIf(!url)('moderation digest', () => {
     expect(send.mock.calls.map((c) => c[0].to)).toEqual(['a@example.test', 'b@example.test', 'b@example.test'])
   })
 
-  it('defaults to the first active owner', async () => {
+  it('defaults to all active owners, in id order', async () => {
     await pool.query(`INSERT INTO admin_accounts (email, role, created_by, deleted_at) VALUES ('gone@example.test', 'owner', 'cli', now())`)
     await pool.query(`INSERT INTO admin_accounts (email, role, created_by) VALUES ('staff@example.test', 'admin', 'cli')`)
     await pool.query(`INSERT INTO admin_accounts (email, role, created_by) VALUES ('first-owner@example.test', 'owner', 'cli'), ('second-owner@example.test', 'owner', 'cli')`)
-    expect(await digestRecipients(pool, {})).toEqual(['first-owner@example.test'])
+    expect(await digestRecipients(pool, {})).toEqual(['first-owner@example.test', 'second-owner@example.test'])
     expect(await digestRecipients(pool, { MODERATION_DIGEST_TO: 'a@example.test, b@example.test, nope' })).toEqual(['a@example.test', 'b@example.test'])
     await report('did:plc:one', 'spam', ago(1))
     expect(await runModerationDigest(pool, sender, { PUBLIC_URL: ENV.PUBLIC_URL }, NOW)).toBe('sent')
-    expect(send.mock.calls[0]![0].to).toBe('first-owner@example.test')
+    expect(send.mock.calls.map((c) => c[0].to)).toEqual(['first-owner@example.test', 'second-owner@example.test'])
   })
 
   it('does not send without a recipient', async () => {

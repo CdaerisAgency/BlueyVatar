@@ -16,8 +16,8 @@ type Env = Record<string, string | undefined>
 export async function digestRecipients(pool: Pick<pg.Pool, 'query'>, env: Env = process.env): Promise<string[]> {
   const set = (env.MODERATION_DIGEST_TO ?? '').split(/[\s,]+/).filter((a) => EMAIL_RE.test(a))
   if (set.length) return set
-  const { rows } = await pool.query<{ email: string }>(`SELECT email FROM admin_accounts WHERE role = 'owner' AND deleted_at IS NULL ORDER BY id LIMIT 1`)
-  return rows.length ? [rows[0].email] : []
+  const { rows } = await pool.query<{ email: string }>(`SELECT email FROM admin_accounts WHERE role = 'owner' AND deleted_at IS NULL ORDER BY id`)
+  return rows.map((r) => r.email)
 }
 
 type DigestRun = 'early' | 'already' | 'no_recipient' | 'quiet' | 'sent' | 'failed'

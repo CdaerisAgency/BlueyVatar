@@ -1,8 +1,9 @@
 -- Admin accounts in the database (issue #483). Replaces the ADMIN_DIDS / ADMIN_TOTP_SECRET allow-list.
 -- admin_accounts: one row per admin. Email, scrypt password hash, per-admin TOTP secret (encrypted), role, child-safety flag.
 --   Soft delete via deleted_at. Only owners and admins are valid roles.
--- admin_invites: sign-up links. Token is stored as SHA256 only. The row keeps the password hash and the candidate TOTP secret
---   until the invitee confirms the first code.
+-- admin_invites: sign-up and setup links. Token is stored as SHA256 only. admin_id is set on a setup link for an
+--   existing account (after an owner resets its authenticator); it is null for a new account. The row keeps the password
+--   hash and candidate TOTP secret until the invitee confirms the first code. Using or revoking the link clears both.
 -- admin_recovery_codes: 10 one-time codes per admin, stored as keyed HMAC.
 -- admin_password_resets: one-hour reset links, token stored as SHA256.
 -- admin_pending_signins: between the password step and the code step. Single use, five minutes.
@@ -36,6 +37,7 @@ CREATE TABLE admin_invites (
   email            text NOT NULL CHECK (email = lower(email) AND email <> ''),
   role             text NOT NULL CHECK (role IN ('owner', 'admin')),
   invited_by       text NOT NULL,
+  admin_id           bigint REFERENCES admin_accounts (id) ON DELETE CASCADE,
   created_at       timestamptz NOT NULL DEFAULT now(),
   expires_at       timestamptz NOT NULL,
   password_hash    text,
@@ -66,7 +68,6 @@ CREATE INDEX admin_password_resets_admin_idx ON admin_password_resets (admin_id)
 CREATE TABLE admin_pending_signins (
   token_hash         char(64) PRIMARY KEY CHECK (token_hash ~ '^[0-9a-f]{64}$'),
   admin_id           bigint NOT NULL REFERENCES admin_accounts (id) ON DELETE CASCADE,
-  totp_candidate_enc text,
   created_at         timestamptz NOT NULL DEFAULT now(),
   expires_at         timestamptz NOT NULL
 );
@@ -96,6 +97,6 @@ ALTER TABLE admin_actions ADD CONSTRAINT admin_actions_action_check CHECK (actio
    'effect_offer_create', 'effect_offer_change', 'effect_offer_end', 'settings_change', 'asset_change',
    'admin_invite', 'admin_invite_accept', 'admin_invite_revoke', 'admin_role_change', 'admin_child_safety_change',
    'admin_authenticator_reset', 'admin_password_change', 'admin_password_reset', 'admin_recovery_regenerate',
-   'admin_remove', 'admin_emergency'));
+   'admin_remove', 'admin_emergency', 'admin_sign_out_all'));
 
 COMMIT;

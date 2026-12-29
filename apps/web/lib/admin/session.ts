@@ -57,25 +57,24 @@ export async function recordSignIn(q: Q, adminId: number, now = new Date()): Pro
 }
 
 /**
- * The state between the password step and the code step. `candidateEnc` is set when the admin still has to enroll an
- * authenticator; the encrypted secret is then the one shown as the QR code and confirmed with the first code.
+ * The state between the password step and the code step. Single use; it ends after the pending TTL.
  */
-export async function startPendingSignIn(q: Q, adminId: number, candidateEnc: string | null, now = new Date()): Promise<string> {
+export async function startPendingSignIn(q: Q, adminId: number, now = new Date()): Promise<string> {
   const token = newToken()
   await q.query('DELETE FROM admin_pending_signins WHERE admin_id = $1 OR expires_at <= $2', [adminId, now])
   await q.query(
-    'INSERT INTO admin_pending_signins (token_hash, admin_id, totp_candidate_enc, created_at, expires_at) VALUES ($1, $2, $3, $4, $5)',
-    [hashToken(token), adminId, candidateEnc, now, new Date(now.getTime() + ADMIN_PENDING_TTL_MS)],
+    'INSERT INTO admin_pending_signins (token_hash, admin_id, created_at, expires_at) VALUES ($1, $2, $3, $4)',
+    [hashToken(token), adminId, now, new Date(now.getTime() + ADMIN_PENDING_TTL_MS)],
   )
   return token
 }
 
-export type PendingSignIn = { adminId: number; candidateEnc: string | null }
+export type PendingSignIn = { adminId: number }
 
 export async function readPendingSignIn(q: Q, token: string | undefined, now = new Date()): Promise<PendingSignIn | null> {
   if (!token) return null
   const { rows } = await q.query<PendingSignIn>(
-    'SELECT admin_id::int AS "adminId", totp_candidate_enc AS "candidateEnc" FROM admin_pending_signins WHERE token_hash = $1 AND expires_at > $2',
+    'SELECT admin_id::int AS "adminId" FROM admin_pending_signins WHERE token_hash = $1 AND expires_at > $2',
     [hashToken(token), now],
   )
   return rows[0] ?? null
