@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS, type SiteSettings } from '@blueyvatar/core/settings'
 /** Most rows one export returns. The SQL LIMIT and this constant are the same number. */
 export const EXPORT_ROW_CAP = 10_000
 
-export const EXPORT_HEADER = [
+const EXPORT_HEADER = [
   'license_id',
   'tier',
   'status',

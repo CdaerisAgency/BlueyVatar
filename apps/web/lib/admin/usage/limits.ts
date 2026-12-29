@@ -6,7 +6,7 @@ import { DEFAULT_SETTINGS, type SiteSettings } from '@blueyvatar/core/settings'
  * (site_settings) and so matches what the delivery service enforces and alerts on.
  */
 
-export type Basis = 'month' | 'day'
+type Basis = 'month' | 'day'
 
 export interface UsageLimit {
   basis: Basis
@@ -32,7 +32,7 @@ export function thresholdReached(count: number, limit: UsageLimit): AlertThresho
   return null
 }
 
-export function percentOf(count: number, limit: UsageLimit): number {
+function percentOf(count: number, limit: UsageLimit): number {
   return (count / limit.volume) * 100
 }
 

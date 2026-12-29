@@ -14,24 +14,24 @@ import { floorFor, limitFor, nearLimit, type AlertThreshold, type LicenseUsage, 
 export type Q = Pick<pg.Pool, 'query'>
 
 /** Meters written per license. transform and bytes_delivered are only written per DID (see SERVICE_METERS). */
-export const LICENSE_METERS = ['origin_resolution', 'profile_json'] as const
+const LICENSE_METERS = ['origin_resolution', 'profile_json'] as const
 /** Meters written per DID in service_usage_counters. */
-export const SERVICE_METERS = ['transform', 'bytes_delivered'] as const
+const SERVICE_METERS = ['transform', 'bytes_delivered'] as const
 export type LicenseMeter = (typeof LICENSE_METERS)[number]
 export type ServiceMeter = (typeof SERVICE_METERS)[number]
-export type Meter = LicenseMeter | ServiceMeter
+type Meter = LicenseMeter | ServiceMeter
 export type Counts = Record<Meter, number>
 
 const METERS: readonly Meter[] = [...LICENSE_METERS, ...SERVICE_METERS]
 const isMeter = (v: string): v is Meter => (METERS as readonly string[]).includes(v)
 
 /** Rows for "top N" tables. Clamped to 1..100 so a bad caller cannot ask for an unbounded result. */
-export const TOP_N = 20
-export const MAX_LIST = 100
+const TOP_N = 20
+const MAX_LIST = 100
 const NEAR_LIMIT_CAP = 500
 const HISTORY_CAP = 100
 
-export const clampLimit = (n: number, max = MAX_LIST): number => Math.min(Math.max(1, Math.floor(n)), max)
+const clampLimit = (n: number, max = MAX_LIST): number => Math.min(Math.max(1, Math.floor(n)), max)
 
 export const zeroCounts = (): Counts => ({ origin_resolution: 0, profile_json: 0, transform: 0, bytes_delivered: 0 })
 
