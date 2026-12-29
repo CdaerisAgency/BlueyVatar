@@ -1,11 +1,11 @@
-# Runbook (v6): how to run the BlueyVatar staging QA plan
+# Runbook (v7): how to run the BlueyVatar staging QA plan
 
 You are the manager of a run, or a tester who a manager started. Follow this file in order. Every command runs from the repository root and starts with `pnpm -s qa`.
 
 ## Before you start (once)
 
-1. Read `testing/RUN-RULES-v6.md` (safety, the loop, the results, stop rules).
-2. Read `testing/PROCEDURES-v5.md`.
+1. Read `testing/RUN-RULES-v7.md` (safety, the loop, the results, stop rules).
+2. Read `testing/PROCEDURES-v6.md`.
 3. Run the preflight and fix what it calls a `PROBLEM`:
 
    ```
@@ -33,6 +33,8 @@ Pass `--build <commit>` when you know which commit staging runs. Staging publish
 
 Capabilities default to read-only. Only the user turns one on, for example `--cap writes=present --disposable-account`. The write rows (suite S07) change the account, so they are for an account made for testing.
 
+The admin rows (suite S08) also need `--cap admin=present`. Pass it only when the user confirms that the QA account is on the staging `ADMIN_DIDS` list and that a person will enter the one-time code at `/admin/login` in the signed-in tab (RUN-RULES section 2, item 8). The admin session lasts 30 minutes.
+
 ## Run rows
 
 1. Signed-out rows, all at once, no browser:
@@ -53,6 +55,8 @@ Capabilities default to read-only. Only the user turns one on, for example `--ca
 
 The two can run at the same time: the signed-out rows touch no tab.
 
+3. Admin rows (suite S08) need PROC-ADMIN-READ after `runIn` has judged them: the PII and CSV readings, by hand, in the same tab.
+
 ### Who drives what
 
 - **Signed-in rows** share one browser tab. One worker at a time drives it. Never start two workers on signed-in rows: they would navigate the same tab and read each other's pages, loads and Console entries.
@@ -68,7 +72,7 @@ Calls fail because the tab was closed or the extension detached. Do this, in ord
 
 ## Resuming
 
-If your context fills, end the session. In a new one: read `RUN-RULES-v6.md` and `PROCEDURES-v5.md` again, then run `pnpm -s qa next`. Every result is in the run folder. Do not start a new run to resume.
+If your context fills, end the session. In a new one: read `RUN-RULES-v7.md` and `PROCEDURES-v6.md` again, then run `pnpm -s qa next`. Every result is in the run folder. Do not start a new run to resume.
 
 `pnpm -s qa list [suite]` lists rows with `[x]` and the result for rows that have one.
 

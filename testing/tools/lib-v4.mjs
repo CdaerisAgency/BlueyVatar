@@ -7,11 +7,11 @@ import { fileURLToPath } from "node:url";
 
 /** testing/ folder, whatever the current directory is. */
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-export const PLAN = join(ROOT, "test-plan-v5.tsv");
+export const PLAN = join(ROOT, "test-plan-v6.tsv");
 export const RULES = join(ROOT, "rules", "rules-v5.tsv");
-export const SUITES = join(ROOT, "rules", "suites-v4.tsv");
+export const SUITES = join(ROOT, "rules", "suites-v5.tsv");
 export const KNOWN = join(ROOT, "rules", "known-issues-v1.tsv");
-export const PROCEDURES = join(ROOT, "PROCEDURES-v5.md");
+export const PROCEDURES = join(ROOT, "PROCEDURES-v6.md");
 /** Local, gitignored settings: { "handle": "...", "emailHash": "..." }. Personal data never goes in the repo. */
 export const LOCAL = join(ROOT, "qa-local.json");
 /** QA_DATA_DIR moves results/ and evidence/ (the tests use it). */
@@ -48,7 +48,7 @@ export const CAPS = {
     writes: "missing", // rows that change the account; only for a disposable QA account
     "outside-send": "missing", // rows whose action sends mail or anything else off staging
     "origin-secret": "missing", // direct calls to the delivery Fly origin need a secret header
-    admin: "missing", // the QA account is not an admin
+    admin: "missing", // the QA account is on ADMIN_DIDS; a person signs in at /admin/login and new-run is given --cap admin=present (suite S08)
     "email-hash": "missing", // new-run was given the hash of an email linked to the QA account
 };
 export const CAP_NAMES = ["none", ...Object.keys(CAPS)];
