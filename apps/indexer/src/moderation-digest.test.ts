@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import pg from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { encryptJson } from '@blueyvatar/core/verification'
 import { digestRecipients, runModerationDigest } from './moderation-digest.js'
 
 const url = process.env.TEST_DATABASE_URL
@@ -29,7 +28,7 @@ describe.skipIf(!url)('moderation digest', () => {
   })
   beforeEach(async () => {
     send.mockClear()
-    await pool.query('DELETE FROM moderation_digest_recipients; DELETE FROM moderation_digest_runs; DELETE FROM case_signals; DELETE FROM review_cases; DELETE FROM reports; DELETE FROM upload_scan_events; DELETE FROM notice_emails')
+    await pool.query('DELETE FROM moderation_digest_recipients; DELETE FROM moderation_digest_runs; DELETE FROM case_signals; DELETE FROM review_cases; DELETE FROM reports; DELETE FROM upload_scan_events; DELETE FROM notice_emails; DELETE FROM admin_accounts')
   })
   const report = (did: string, reason: string, at: Date) =>
     pool.query("INSERT INTO reports (target_did, source, reason, ip_hash, reporter_contact, created_at) VALUES ($1, 'avatar', $2, 'h', 'reporter@secret.test', $3)", [did, reason, at])
@@ -94,19 +93,15 @@ describe.skipIf(!url)('moderation digest', () => {
     expect(send.mock.calls.map((c) => c[0].to)).toEqual(['a@example.test', 'b@example.test', 'b@example.test'])
   })
 
-  it('defaults to the first admin account that has an email on file', async () => {
-    const key = Buffer.alloc(32, 7)
-    process.env.TOKEN_ENCRYPTION_KEY = key.toString('base64')
-    const hash = 'a'.repeat(64)
-    await pool.query('INSERT INTO notice_emails (did, email_hash, email_enc) VALUES ($1, $2, $3)', ['did:plc:admin2', hash, encryptJson('admin@example.test', key)])
-    const env = { ADMIN_DIDS: 'did:plc:admin1 did:plc:admin2' }
-    expect(await digestRecipients(pool, env)).toEqual(['admin@example.test'])
-    expect(await digestRecipients(pool, { ...env, MODERATION_DIGEST_TO: 'a@example.test, b@example.test, nope' })).toEqual(['a@example.test', 'b@example.test'])
-    expect(await digestRecipients(pool, {})).toEqual([])
+  it('defaults to all active owners, in id order', async () => {
+    await pool.query(`INSERT INTO admin_accounts (email, role, created_by, deleted_at) VALUES ('gone@example.test', 'owner', 'cli', now())`)
+    await pool.query(`INSERT INTO admin_accounts (email, role, created_by) VALUES ('staff@example.test', 'admin', 'cli')`)
+    await pool.query(`INSERT INTO admin_accounts (email, role, created_by) VALUES ('first-owner@example.test', 'owner', 'cli'), ('second-owner@example.test', 'owner', 'cli')`)
+    expect(await digestRecipients(pool, {})).toEqual(['first-owner@example.test', 'second-owner@example.test'])
+    expect(await digestRecipients(pool, { MODERATION_DIGEST_TO: 'a@example.test, b@example.test, nope' })).toEqual(['a@example.test', 'b@example.test'])
     await report('did:plc:one', 'spam', ago(1))
-    expect(await runModerationDigest(pool, sender, { ...env, PUBLIC_URL: ENV.PUBLIC_URL }, NOW)).toBe('sent')
-    expect(send.mock.calls[0]![0].to).toBe('admin@example.test')
-    delete process.env.TOKEN_ENCRYPTION_KEY
+    expect(await runModerationDigest(pool, sender, { PUBLIC_URL: ENV.PUBLIC_URL }, NOW)).toBe('sent')
+    expect(send.mock.calls.map((c) => c[0].to)).toEqual(['first-owner@example.test', 'second-owner@example.test'])
   })
 
   it('does not send without a recipient', async () => {

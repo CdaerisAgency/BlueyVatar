@@ -9,6 +9,8 @@ import { decideAppeal } from './appeals'
 import { caseDetail, type CaseDetail } from './case-detail'
 import type { Purge } from '../cache-purge'
 import type { CaseRow } from './review-queue'
+import { adminActor } from './config'
+import type { AdminSession } from './session'
 
 export const CASE_ACTIONS = ['acknowledge', 'remove_image', 'rating_change', 'warn', 'suspend', 'escalate', 'reverse', 'comment', 'tag', 'divert', 'uphold', 'overturn'] as const
 export type CaseAction = (typeof CASE_ACTIONS)[number]
@@ -95,7 +97,8 @@ function scopeText(input: ActionInput, c: CaseRow, cid: string | null): string {
  * statement of reasons is built and checked first: an unfilled placeholder stops the action before anything changes.
  * Cache purges and sending happen after the transaction (the caller does them with the returned outcome).
  */
-export async function performCaseAction(pool: pg.Pool, actor: string, input: ActionInput, ctx: NoticeContext, purgeFn: Purge): Promise<ActionOutcome> {
+export async function performCaseAction(pool: pg.Pool, reviewer: AdminSession, input: ActionInput, ctx: NoticeContext, purgeFn: Purge): Promise<ActionOutcome> {
+  const actor = adminActor(reviewer.id)
   const env = ctx.env ?? process.env
   const now = ctx.now ?? new Date()
   const reason = cleanReason(input.reason)
@@ -105,7 +108,7 @@ export async function performCaseAction(pool: pg.Pool, actor: string, input: Act
   const detail0 = await caseDetail(pool, input.caseId)
   if (!detail0) return { ok: false, error: 'Case not found.' }
   const c0 = detail0.c
-  if (c0.child_safety && !canViewChildSafety(actor, env)) return { ok: false, error: 'Only the child-safety reviewers can act on this case.' }
+  if (c0.child_safety && !canViewChildSafety(reviewer)) return { ok: false, error: 'Only the child-safety reviewers can act on this case.' }
   if (!allowedActions(c0).includes(input.action)) return { ok: false, error: `${ACTION_LABELS[input.action]} is not available for this case.` }
 
   // Inputs and the owner notice are checked before any change.

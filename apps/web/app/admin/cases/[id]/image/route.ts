@@ -12,11 +12,11 @@ const none = () => new Response('Not found', { status: 404, headers: { 'cache-co
  * Never cached.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
-  const { did, pool } = await requireAdmin()
+  const { actor, pool } = await requireAdmin()
   const id = Number((await params).id)
   const cid = new URL(req.url).searchParams.get('cid') ?? ''
   if (!Number.isSafeInteger(id) || !/^[A-Za-z0-9]{10,200}$/.test(cid)) return none()
-  const blob = await revealImage(pool, did, id, cid, fetchReviewBlob)
+  const blob = await revealImage(pool, actor, id, cid, fetchReviewBlob)
   if (!blob) return none()
   return new Response(blob.bytes as BodyInit, {
     headers: {

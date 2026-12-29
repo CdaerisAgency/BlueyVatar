@@ -12,7 +12,7 @@ vi.mock('./blob', () => ({ fetchReviewBlob: vi.fn() }))
 vi.mock('./review-queue', () => ({ getCase: vi.fn() }))
 vi.mock('../../app/admin/actions', () => ({ revealAction: vi.fn(), saveWellnessAction: vi.fn() }))
 
-const REVIEWER = 'did:plc:reviewer'
+const REVIEWER = 'admin:1'
 const CID = 'bafkreiexamplecid123'
 
 function holdCase() {
@@ -41,7 +41,7 @@ describe('reviewer images: every view is logged before bytes are read', () => {
 
   it('answers 404, logs nothing, and reads no bytes for a reviewer who does not hold the case', async () => {
     const pool = auditPool()
-    vi.mocked(requireAdmin).mockResolvedValue({ did: 'did:plc:someoneelse', pool } as never)
+    vi.mocked(requireAdmin).mockResolvedValue({ actor: 'admin:2', pool } as never)
     const res = await GET(request(), { params: Promise.resolve({ id: '7' }) })
     expect(res.status).toBe(404)
     expect(fetchReviewBlob).not.toHaveBeenCalled()
@@ -53,7 +53,7 @@ describe('reviewer images: every view is logged before bytes are read', () => {
       id: 7, child_safety: true, locked_by: REVIEWER, locked_until: new Date(Date.now() + 60_000), subject_did: 'did:plc:owner', subject_cid: CID,
     } as never)
     const pool = auditPool()
-    vi.mocked(requireAdmin).mockResolvedValue({ did: REVIEWER, pool } as never)
+    vi.mocked(requireAdmin).mockResolvedValue({ actor: REVIEWER, pool } as never)
     const res = await GET(request(), { params: Promise.resolve({ id: '7' }) })
     expect(res.status).toBe(404)
     expect(fetchReviewBlob).not.toHaveBeenCalled()
@@ -61,7 +61,7 @@ describe('reviewer images: every view is logged before bytes are read', () => {
 
   it('logs a reveal for each view, before the bytes are fetched, then serves them uncached', async () => {
     const pool = auditPool()
-    vi.mocked(requireAdmin).mockResolvedValue({ did: REVIEWER, pool } as never)
+    vi.mocked(requireAdmin).mockResolvedValue({ actor: REVIEWER, pool } as never)
     for (let i = 0; i < 2; i++) {
       const res = await GET(request(), { params: Promise.resolve({ id: '7' }) })
       expect(res.status).toBe(200)

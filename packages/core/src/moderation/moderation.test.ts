@@ -49,10 +49,10 @@ describe('policies and roles', () => {
     expect(policyList(env).map((p) => p.id)).toEqual(['tos-1', 'tos-2'])
     expect(citePolicy('copyright', env)).toBeNull()
   })
-  it('restricts child safety only when a list is set', () => {
-    expect(canViewChildSafety('did:plc:a', {})).toBe(true)
-    expect(canViewChildSafety('did:plc:a', { MODERATION_CHILD_SAFETY_DIDS: 'did:plc:b did:plc:c' })).toBe(false)
-    expect(canViewChildSafety('did:plc:b', { MODERATION_CHILD_SAFETY_DIDS: 'did:plc:b did:plc:c' })).toBe(true)
+  it('lets owners and flagged admins see the child-safety queue', () => {
+    expect(canViewChildSafety({ role: 'owner', childSafety: false })).toBe(true)
+    expect(canViewChildSafety({ role: 'admin', childSafety: false })).toBe(false)
+    expect(canViewChildSafety({ role: 'admin', childSafety: true })).toBe(true)
   })
 })
 

@@ -22,21 +22,21 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function CasePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string }> }) {
-  const { did, pool } = await requireAdmin()
+  const { admin, actor, pool } = await requireAdmin()
   const id = Number((await params).id)
   const { msg } = await searchParams
   if (!Number.isSafeInteger(id)) return notFound()
   await syncCases(pool)
   const first = await caseDetail(pool, id)
   if (!first) return notFound()
-  if (first.c.child_safety && !canViewChildSafety(did)) return notFound()
-  const mine = await claimCase(pool, id, did)
+  if (first.c.child_safety && !canViewChildSafety(admin)) return notFound()
+  const mine = await claimCase(pool, id, actor)
   const d = mine ? await caseDetail(pool, id) : first
   if (!d) return notFound()
   const { c } = d
   const sla = slaHours()
   const s = slaState(c.opened_at, c.severity, sla, c.resolved_at ?? new Date())
-  const well = mine && !c.child_safety ? await getWellness(pool, did) : null
+  const well = mine && !c.child_safety ? await getWellness(pool, actor) : null
   const allowed = mine ? allowedActions(c) : []
   const has = (a: CaseAction) => allowed.includes(a)
   const cids = c.subject_cid ? [c.subject_cid] : d.images.slice(0, 3).map((i) => i.cid)
@@ -90,7 +90,7 @@ export default async function CasePage({ params, searchParams }: { params: Promi
   const byKind = (k: string) => d.signals.filter((x) => x.kind === k)
   const reportCats = Object.entries(byKind('report').reduce<Record<string, number>>((m, x) => ({ ...m, [x.category]: (m[x.category] ?? 0) + 1 }), {}))
   return (
-    <AdminPage did={did} title={`Case #${c.id}`} msg={msg}>
+    <AdminPage admin={admin} title={`Case #${c.id}`} msg={msg}>
       <section aria-label="Summary">
         <p>
           <strong>{SEVERITY_LABELS[c.severity]}</strong>, {c.status === 'appeal' ? 'appeal' : c.status}{c.child_safety ? ', child safety (restricted)' : ''}. Opened {fmt(c.opened_at)}.

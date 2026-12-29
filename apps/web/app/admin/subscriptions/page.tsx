@@ -21,7 +21,7 @@ export const metadata = { title: 'Subscriptions' }
 const TIERS = ['plus', 'business'] as const
 
 export default async function SubscriptionsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const { did, pool } = await requireAdmin()
+  const { admin, pool } = await requireAdmin()
   const now = new Date()
   const filters = parseFilters(await searchParams)
   const [summaryData, list] = await Promise.all([subscriptionSummaryGroups(pool, now), listSubscriptions(pool, filters, now)])
@@ -30,7 +30,7 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
   const nextHref = list.next ? `/admin/subscriptions?${filtersToQuery(filters, list.next)}` : null
 
   return (
-    <AdminPage did={did} title="Subscriptions">
+    <AdminPage admin={admin} title="Subscriptions">
       <section aria-labelledby="summary-heading">
         <h2 id="summary-heading">Summary</h2>
         <p>Counts exclude deleted accounts. Approximate MRR uses list prices in code (Plus $9, Business $49 per month), not Stripe. It counts active subscriptions only, including those set to cancel at period end until that period ends. It excludes discounts and promotion codes.</p>

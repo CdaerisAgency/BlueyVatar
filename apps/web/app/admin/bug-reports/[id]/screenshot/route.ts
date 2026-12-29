@@ -6,8 +6,7 @@ export const dynamic = 'force-dynamic'
 const none = () => new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } })
 
 /**
- * The screenshot of a bug report (issue #266), linked from the GitHub issue the report filed. requireAdmin answers 404 to anyone who is not
- * on ADMIN_DIDS, and sends an admin without a live admin session (password and TOTP step) to the admin sign-in. Never cached or indexed.
+ * The screenshot of a bug report (issue #266), linked from the GitHub issue the report filed. requireAdmin answers 404 to anyone without a live admin session, and sends them to the admin sign-in (password and authenticator step). Never cached or indexed.
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
   const { pool } = await requireAdmin()

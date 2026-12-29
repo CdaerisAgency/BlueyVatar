@@ -21,7 +21,7 @@ const LICENSE_ID_RE = /^[A-Za-z0-9_-]{1,100}$/
 const count = (n: number) => n.toLocaleString('en-US')
 
 export default async function LicenseUsagePage({ params }: { params: Promise<{ licenseId: string }> }) {
-  const { did, pool } = await requireAdmin()
+  const { admin, pool } = await requireAdmin()
   const { licenseId } = await params
   if (!LICENSE_ID_RE.test(licenseId)) return notFound()
 
@@ -50,7 +50,7 @@ export default async function LicenseUsagePage({ params }: { params: Promise<{ l
   const todayNow = byDay.get(days[0]!)!.origin_resolution
 
   return (
-    <AdminPage did={did} title="License usage">
+    <AdminPage admin={admin} title="License usage">
       <section>
         <h2>License</h2>
         <p><code>{rec.licenseId}</code></p>

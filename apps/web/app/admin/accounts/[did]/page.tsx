@@ -10,13 +10,13 @@ export const metadata = { title: 'Account' }
 
 /** Read-only account view: identity, license, usage counts, sessions, preferences, visibility, keys, orgs, and moderation counts. No email, tokens, or key material. */
 export default async function AccountDetailPage({ params }: { params: Promise<{ did: string }> }) {
-  const { did: me, pool } = await requireAdmin()
+  const { admin, pool } = await requireAdmin()
   const { did } = await params
   if (!DID_RE.test(did)) return notFound()
   const d = await loadAccountDetail(pool, did)
   const handle = d.repo?.handle ?? null
   return (
-    <AdminPage did={me} title="Account">
+    <AdminPage admin={admin} title="Account">
       <p>
         <a href="/admin/accounts">Back to accounts</a> · <a className={buttonClass('secondary')} href={`/admin/account?did=${encodeURIComponent(did)}`}>Open moderation view</a>
       </p>

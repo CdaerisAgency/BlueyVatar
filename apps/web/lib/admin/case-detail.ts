@@ -39,10 +39,13 @@ export async function caseDetail(q: Q, id: number): Promise<CaseDetail | null> {
     one<CaseDetail['blocked'][number]>('SELECT cid, kind, blocked_at FROM blocked_images WHERE did = $1 AND unblocked_at IS NULL ORDER BY blocked_at DESC', [did]),
     one<CaseDetail['overrides'][number]>('SELECT cid, rating, prior_rating FROM rating_overrides WHERE did = $1 AND lifted_at IS NULL', [did]),
     one<NonNullable<CaseDetail['suspension']>>('SELECT reason, suspended_at FROM account_suspensions WHERE did = $1 AND lifted_at IS NULL', [did]),
-    one<CaseDetail['events'][number]>('SELECT id::int AS id, actor, action, reason, policy, created_at, target_cid, notice_template, notice_result, detail FROM admin_actions WHERE case_id = $1 ORDER BY id DESC LIMIT 100', [id]),
+    one<CaseDetail['events'][number]>(
+      `SELECT x.id::int AS id, COALESCE(aa.email, x.actor) AS actor, x.action, x.reason, x.policy, x.created_at, x.target_cid, x.notice_template, x.notice_result, x.detail
+         FROM admin_actions x LEFT JOIN admin_accounts aa ON x.actor = 'admin:' || aa.id WHERE x.case_id = $1 ORDER BY x.id DESC LIMIT 100`, [id]),
     one<NonNullable<CaseDetail['appeal']>>(
-      `SELECT p.id::int AS id, p.statement, a.action, p.action_id::int AS action_id, a.reason AS action_reason, a.actor AS action_by
-         FROM case_signals s JOIN appeals p ON p.id = s.appeal_id JOIN admin_actions a ON a.id = p.action_id WHERE s.case_id = $1`, [id]),
+      `SELECT p.id::int AS id, p.statement, a.action, p.action_id::int AS action_id, a.reason AS action_reason, COALESCE(aa.email, a.actor) AS action_by
+         FROM case_signals s JOIN appeals p ON p.id = s.appeal_id JOIN admin_actions a ON a.id = p.action_id
+         LEFT JOIN admin_accounts aa ON a.actor = 'admin:' || aa.id WHERE s.case_id = $1`, [id]),
     one<{ n: number }>('SELECT count(*)::int AS n FROM admin_actions WHERE target_did = $1', [did]),
   ])
   return {

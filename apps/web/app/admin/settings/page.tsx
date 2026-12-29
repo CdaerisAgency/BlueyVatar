@@ -27,7 +27,7 @@ function current(s: SiteSettings, key: SettingKey): number | ProfileAccess {
 }
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
-  const { did, pool } = await requireAdmin()
+  const { admin, pool } = await requireAdmin()
   const sp = await searchParams
   const [rows, asset] = await Promise.all([listSettingRows(pool), getAssetMeta(pool, OVER_LIMIT_ASSET)])
   const { settings } = parseSettings(rows)
@@ -44,7 +44,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   }))
   const defaultWho = WHO.filter((w) => (accessDef.default as ProfileAccess)[w]).map((w) => COPY.profileAccess.who[w]).join(', ')
   return (
-    <AdminPage did={did} title={COPY.title} msg={sp.msg}>
+    <AdminPage admin={admin} title={COPY.title} msg={sp.msg}>
       <p>{COPY.intro}</p>
       {warnings.length > 0 && (
         <section aria-label="Warnings">

@@ -6,10 +6,10 @@ import { AdminPage, fmt } from '../AdminBits'
 export const metadata = { title: 'Audit log' }
 
 export default async function AuditPage() {
-  const { did, pool } = await requireAdmin()
+  const { admin, pool } = await requireAdmin()
   const rows = await listActions(pool, { limit: 200 })
   return (
-    <AdminPage did={did} title="Audit log">
+    <AdminPage admin={admin} title="Audit log">
       {rows.length === 0 ? <p>No actions yet.</p> : (
         <ul>
           {rows.map((a) => (

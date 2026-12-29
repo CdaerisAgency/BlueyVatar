@@ -11,17 +11,17 @@ export const metadata = { title: 'Moderation' }
 const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : 'none yet')
 
 export default async function AdminHome({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
-  const { did, pool } = await requireAdmin()
+  const { admin, actor, pool } = await requireAdmin()
   const sp = await searchParams
   await syncCases(pool)
   const sla = slaHours()
-  const [counts, m, well] = await Promise.all([queueCounts(pool), moderationMetrics(pool, sla), getWellness(pool, did)])
+  const [counts, m, well] = await Promise.all([queueCounts(pool), moderationMetrics(pool, sla), getWellness(pool, actor)])
   return (
-    <AdminPage did={did} title="Moderation" msg={sp.msg}>
+    <AdminPage admin={admin} title="Moderation" msg={sp.msg}>
       <section aria-label="Queues">
         <h2>Queues</h2>
         <ul>
-          {QUEUES.filter((q) => q.name !== 'child_safety' || canViewChildSafety(did)).map((q) => (
+          {QUEUES.filter((q) => q.name !== 'child_safety' || canViewChildSafety(admin)).map((q) => (
             <li key={q.name}><a href={`/admin/queue/${q.name}`}>{q.label}</a>: {counts[q.name]}</li>
           ))}
         </ul>

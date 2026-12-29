@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 
 /** RFC 6238 time-based one-time codes (SHA-1, 6 digits, 30 second steps), the format every authenticator app reads. */
 const STEP_SEC = 30
@@ -20,6 +20,34 @@ export function base32Decode(input: string): Buffer {
     }
   }
   return Buffer.from(out)
+}
+
+function base32Encode(buf: Buffer): string {
+  let bits = 0
+  let value = 0
+  let out = ''
+  for (const byte of buf) {
+    value = (value << 8) | byte
+    bits += 8
+    while (bits >= 5) {
+      out += ALPHABET[(value >>> (bits - 5)) & 31]
+      bits -= 5
+    }
+  }
+  if (bits > 0) out += ALPHABET[(value << (5 - bits)) & 31]
+  return out
+}
+
+/** A new 160-bit secret, base32 encoded, as authenticator apps expect. */
+export function newTotpSecret(): string {
+  return base32Encode(randomBytes(20))
+}
+
+/** The otpauth:// URI an authenticator app reads from the QR code. The label names the account; the secret is the same string shown as the manual key. */
+export function otpauthUri(opts: { issuer: string; account: string; secret: string }): string {
+  const label = encodeURIComponent(`${opts.issuer}:${opts.account}`)
+  const params = new URLSearchParams({ secret: opts.secret, issuer: opts.issuer, algorithm: 'SHA1', digits: '6', period: String(STEP_SEC) })
+  return `otpauth://totp/${label}?${params.toString()}`
 }
 
 export function stepAt(nowMs: number): number {

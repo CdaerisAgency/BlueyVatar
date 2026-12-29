@@ -6,8 +6,7 @@ export const dynamic = 'force-dynamic'
 const none = () => new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } })
 
 /**
- * Preview of the stored over-limit avatar for the admin settings page. requireAdmin answers 404 to anyone who is not on ADMIN_DIDS
- * and sends an admin without a live admin session to the admin sign-in. Never cached or indexed. The bytes are the re-encoded PNG.
+ * Preview of the stored over-limit avatar for the admin settings page. requireAdmin answers 404 to anyone without a live admin session and sends them to the admin sign-in. Never cached or indexed. The bytes are the re-encoded PNG.
  */
 export async function GET(): Promise<Response> {
   const { pool } = await requireAdmin()

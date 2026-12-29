@@ -15,11 +15,11 @@ export async function generateMetadata({ params }: { params: Promise<{ queue: st
 }
 
 export default async function QueuePage({ params, searchParams }: { params: Promise<{ queue: string }>; searchParams: Promise<{ msg?: string }> }) {
-  const { did, pool } = await requireAdmin()
+  const { admin, actor, pool } = await requireAdmin()
   const { queue } = await params
   if (!isQueue(queue)) return notFound()
   const restricted = queue === 'child_safety'
-  if (restricted && !canViewChildSafety(did)) return notFound()
+  if (restricted && !canViewChildSafety(admin)) return notFound()
   const { msg } = await searchParams
   await syncCases(pool)
   const cases = await listCases(pool, queue)
@@ -27,7 +27,7 @@ export default async function QueuePage({ params, searchParams }: { params: Prom
   const now = new Date()
   const label = QUEUES.find((q) => q.name === queue)!.label
   return (
-    <AdminPage did={did} title={label} msg={msg}>
+    <AdminPage admin={admin} title={label} msg={msg}>
       {restricted && <p role="note">Restricted queue. Images are never shown here. Cases show metadata only.</p>}
       {queue !== 'resolved' && (
         <form action={nextCaseAction}>
@@ -40,7 +40,7 @@ export default async function QueuePage({ params, searchParams }: { params: Prom
         <ul>
           {cases.map((c) => {
             const s = slaState(c.opened_at, c.severity, sla, c.resolved_at ?? now)
-            const mine = c.locked_by === did
+            const mine = c.locked_by === actor
             const locked = c.locked_by && c.locked_until && c.locked_until > now
             return (
               <li key={c.id}>

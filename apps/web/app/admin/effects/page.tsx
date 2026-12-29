@@ -12,13 +12,13 @@ const state = (o: Offer, now: Date) => (o.endedAt ? `ended early ${fmt(o.endedAt
 export const metadata = { title: 'Free effects' }
 
 export default async function EffectOffersPage({ searchParams }: { searchParams: Promise<{ msg?: string; edit?: string }> }) {
-  const { did, pool } = await requireAdmin()
+  const { admin, pool } = await requireAdmin()
   const sp = await searchParams
   const offers = await listOffers(pool)
   const now = new Date()
   const editing = offers.find((o) => String(o.id) === sp.edit && !o.endedAt && o.endsAt > now)
   return (
-    <AdminPage did={did} title="Free effects" msg={sp.msg}>
+    <AdminPage admin={admin} title="Free effects" msg={sp.msg}>
       <p>Make an effect free for a window. An avatar already made with it keeps working after the offer ends. Days are UTC and the last day is included.</p>
       <section aria-label={editing ? 'Change offer' : 'New offer'}>
         <h2>{editing ? `Change offer ${editing.id}` : 'New offer'}</h2>
