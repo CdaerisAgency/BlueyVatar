@@ -1,8 +1,19 @@
 import type pg from 'pg'
 import type { Q } from '../audit-log'
+import { DID_RE } from '@blueyvatar/core/did'
 
-export { DID_RE } from '@blueyvatar/core/did'
+export { DID_RE }
 export const MAX_REASON = 500
+
+/**
+ * The DID in a `[did]` route segment, or null. Next.js passes the segment percent-encoded (`did%3Aplc%3A...`), and
+ * browsers encode a typed `:` the same way, so it is decoded first (#485). Next.js answers 400 for a malformed escape
+ * before the page runs.
+ */
+export function didParam(raw: string): string | null {
+  const did = decodeURIComponent(raw)
+  return DID_RE.test(did) ? did : null
+}
 
 export type Result<T = object> = ({ ok: true; purged: boolean } & T) | { ok: false; error: string }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { testDbUrl, useSchema } from '../testing/pg-schema'
 import { ADMIN_SESSION_TTL_MS } from './config'
-import { accountSummary, blockAll, cleanReason, listActions } from './moderation'
+import { accountSummary, blockAll, cleanReason, didParam, listActions } from './moderation'
 import { recordAction } from '../audit-log'
 import { decideAppeal } from './appeals'
 import { appealableActions, submitAppeal } from '../appeals'
@@ -28,6 +28,18 @@ describe('totp', () => {
     expect(matchStep(b32, codeFor(secret, step - 3), now)).toBeNull()
     expect(matchStep(b32, '12345', now)).toBeNull()
     expect(matchStep(b32, 'abcdef', now)).toBeNull()
+  })
+})
+
+describe('didParam', () => {
+  it('accepts the encoded segment Next.js passes and the raw form', () => {
+    expect(didParam('did%3Aplc%3Aabc123')).toBe('did:plc:abc123')
+    expect(didParam('did:plc:abc123')).toBe('did:plc:abc123')
+    expect(didParam('did%3Aweb%3Aexample.com')).toBe('did:web:example.com')
+  })
+  it('is null for anything that is not a DID', () => {
+    expect(didParam('alice.bsky.social')).toBeNull()
+    expect(didParam('did%3Aplc')).toBeNull()
   })
 })
 
