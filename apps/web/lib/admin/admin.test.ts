@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { testDbUrl, useSchema } from '../testing/pg-schema'
-import { ADMIN_SESSION_TTL_MS, adminDids, adminEnabled, isAdminDid } from './config'
+import { ADMIN_SESSION_TTL_MS } from './config'
 import { accountSummary, blockAll, cleanReason, listActions } from './moderation'
 import { recordAction } from '../audit-log'
 import { decideAppeal } from './appeals'
@@ -8,7 +8,8 @@ import { appealableActions, submitAppeal } from '../appeals'
 import { notifyReporters } from './followup'
 import { encryptJson } from '@blueyvatar/core/verification'
 import { inTx } from '../tx'
-import { consumeTotp, createAdminSession, readAdminSession, revokeAdminSession } from './session'
+import { createAdminSession, readAdminSession, revokeAdminSession } from './session'
+import { consumeTotp } from './second-factor'
 import { base32Decode, codeFor, matchStep, stepAt } from './totp'
 
 describe('totp', () => {
@@ -27,21 +28,6 @@ describe('totp', () => {
     expect(matchStep(b32, codeFor(secret, step - 3), now)).toBeNull()
     expect(matchStep(b32, '12345', now)).toBeNull()
     expect(matchStep(b32, 'abcdef', now)).toBeNull()
-  })
-})
-
-describe('admin config', () => {
-  it('needs both an allowlist and a secret', () => {
-    expect(adminEnabled({})).toBe(false)
-    expect(adminEnabled({ ADMIN_DIDS: 'did:plc:a' })).toBe(false)
-    expect(adminEnabled({ ADMIN_DIDS: 'did:plc:a', ADMIN_TOTP_SECRET: 'X' })).toBe(true)
-  })
-  it('parses the allowlist and ignores junk', () => {
-    const env = { ADMIN_DIDS: 'did:plc:a, did:web:b.test nope' }
-    expect(adminDids(env)).toEqual(['did:plc:a', 'did:web:b.test'])
-    expect(isAdminDid('did:plc:a', env)).toBe(true)
-    expect(isAdminDid('did:plc:c', env)).toBe(false)
-    expect(isAdminDid(null, env)).toBe(false)
   })
 })
 
@@ -70,27 +56,31 @@ describe.skipIf(!testDbUrl)('admin database operations', () => {
   const dismiss = (id: number, reason: string) =>
     pool.query(`UPDATE reports SET status = 'dismissed', actioned_by = $2, action_reason = $3, actioned_at = now() WHERE id = $1`, [id, A, reason])
 
-  it('sessions: live, bound to the DID, expiring, revocable', async () => {
+  const adminAccount = async (email: string, role: 'owner' | 'admin' = 'owner') =>
+    Number((await pool.query(`INSERT INTO admin_accounts (email, role, created_by) VALUES ($1, $2, 'cli') RETURNING id`, [email, role])).rows[0].id)
+
+  it('sessions: live, bound to the admin account, expiring, revocable', async () => {
     const now = new Date('2026-01-01T00:00:00Z')
-    const t = await createAdminSession(pool, A, now)
-    expect(await readAdminSession(pool, t, A, now)).toBe(A)
-    expect(await readAdminSession(pool, t, 'did:plc:other', now)).toBeNull()
-    expect(await readAdminSession(pool, undefined, A, now)).toBeNull()
-    expect(await readAdminSession(pool, 'wrong', A, now)).toBeNull()
-    expect(await readAdminSession(pool, t, A, new Date(now.getTime() + ADMIN_SESSION_TTL_MS + 1))).toBeNull()
+    const adminId = await adminAccount('sessions@example.test')
+    const t = await createAdminSession(pool, adminId, now)
+    expect(await readAdminSession(pool, t, now)).toMatchObject({ id: adminId, email: 'sessions@example.test', role: 'owner' })
+    expect(await readAdminSession(pool, undefined, now)).toBeNull()
+    expect(await readAdminSession(pool, 'wrong', now)).toBeNull()
+    expect(await readAdminSession(pool, t, new Date(now.getTime() + ADMIN_SESSION_TTL_MS + 1))).toBeNull()
     await revokeAdminSession(pool, t, now)
-    expect(await readAdminSession(pool, t, A, now)).toBeNull()
+    expect(await readAdminSession(pool, t, now)).toBeNull()
     const stored = await pool.query('SELECT token_hash FROM admin_sessions')
     expect(JSON.stringify(stored.rows)).not.toContain(t)
   })
 
   it('totp codes work once', async () => {
     const b32 = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
+    const adminId = await adminAccount('totp@example.test')
     const now = new Date()
     const code = codeFor(base32Decode(b32), stepAt(now.getTime()))
-    expect(await consumeTotp(pool, A, b32, 'bad', now)).toBe(false)
-    expect(await consumeTotp(pool, A, b32, code, now)).toBe(true)
-    expect(await consumeTotp(pool, A, b32, code, now)).toBe(false)
+    expect(await consumeTotp(pool, adminId, b32, 'bad', now)).toBe(false)
+    expect(await consumeTotp(pool, adminId, b32, code, now)).toBe(true)
+    expect(await consumeTotp(pool, adminId, b32, code, now)).toBe(false)
   })
 
   it('emails the reporter the outcome once, then deletes the stored address', async () => {

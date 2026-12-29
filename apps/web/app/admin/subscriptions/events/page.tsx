@@ -7,13 +7,13 @@ import { AdminPage, fmt } from '../../AdminBits'
 export const metadata = { title: 'Webhook events' }
 
 export default async function WebhookEventsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const { did, pool } = await requireAdmin()
+  const { admin, pool } = await requireAdmin()
   const raw = (await searchParams).type
   const type = parseEventType(Array.isArray(raw) ? raw[0] : raw)
   const events = await recentEvents(pool, type)
 
   return (
-    <AdminPage did={did} title="Webhook events">
+    <AdminPage admin={admin} title="Webhook events">
       <section aria-labelledby="notes-heading">
         <h2 id="notes-heading">About these records</h2>
         <p>Only the Stripe event types this app handles are recorded. Each record holds the Stripe event ID, its type, and the time it was processed. The payload, the object ID the event changed, and the processing result are not stored. Records are kept 7 years after processing, then deleted by the billing retention job.</p>

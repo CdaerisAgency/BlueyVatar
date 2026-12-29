@@ -11,15 +11,15 @@ export const metadata = { title: 'Accounts' }
 
 /** Search by exact DID or handle prefix, with tier and license status filters. Email is not searchable here. */
 export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ q?: string; tier?: string; status?: string; page?: string }> }) {
-  const { did, pool } = await requireAdmin()
+  const { admin, actor, pool } = await requireAdmin()
   const parsed = parseAccountSearch(await searchParams)
   if (parsed.kind === 'did') redirect(`/admin/accounts/${encodeURIComponent(parsed.did)}`)
   const { filter, page } = parsed
-  const wait = parsed.searching ? await limited(['adminAction.did', 'adminAction.ip'], did) : null
+  const wait = parsed.searching ? await limited(['adminAction.account', 'adminAction.ip'], actor) : null
   const msg = wait ?? parsed.error
   const list = !wait && !parsed.error ? await listAccounts(pool, filter, page) : null
   return (
-    <AdminPage did={did} title="Accounts" msg={msg ?? undefined}>
+    <AdminPage admin={admin} title="Accounts" msg={msg ?? undefined}>
       <p>Search by DID or handle. Email is not searchable here. Only DIDs and handles are shown.</p>
       <form method="get" action="/admin/accounts" role="search">
         <p>

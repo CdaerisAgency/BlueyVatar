@@ -15,7 +15,7 @@ import { AdminPage, fmt } from '../../AdminBits'
 export const metadata = { title: 'Subscription' }
 
 export default async function SubscriptionDetailPage({ params }: { params: Promise<{ subscriptionId: string }> }) {
-  const { did, pool } = await requireAdmin()
+  const { admin, pool } = await requireAdmin()
   const { subscriptionId } = await params
   if (!SUBSCRIPTION_ID_RE.test(subscriptionId)) return notFound()
   const row = await subscriptionDetail(pool, subscriptionId)
@@ -27,7 +27,7 @@ export default async function SubscriptionDetailPage({ params }: { params: Promi
   const stripeUrl = stripeDashboardUrl(row.stripe_subscription_id)
 
   return (
-    <AdminPage did={did} title="Subscription">
+    <AdminPage admin={admin} title="Subscription">
       <section aria-labelledby="facts-heading">
         <h2 id="facts-heading">Details</h2>
         <dl>

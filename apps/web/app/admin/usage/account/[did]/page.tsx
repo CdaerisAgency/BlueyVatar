@@ -16,7 +16,7 @@ export const metadata = { title: 'Account usage' }
 const count = (n: number) => n.toLocaleString('en-US')
 
 export default async function AccountUsagePage({ params }: { params: Promise<{ did: string }> }) {
-  const { did: me, pool } = await requireAdmin()
+  const { admin, pool } = await requireAdmin()
   const { did } = await params
   const subject = decodeURIComponent(did)
   if (!DID_RE.test(subject)) return notFound()
@@ -37,7 +37,7 @@ export default async function AccountUsagePage({ params }: { params: Promise<{ d
   const profileByDay = new Map(profile.map((p) => [p.day, p]))
 
   return (
-    <AdminPage did={me} title="Account usage">
+    <AdminPage admin={admin} title="Account usage">
       <section>
         <h2>Account</h2>
         <p><code>{subject}</code></p>

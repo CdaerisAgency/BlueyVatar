@@ -7,11 +7,17 @@ import { caseDetail } from './case-detail'
 import { claimCase, nextCase, releaseCase, skipCase } from './review-locks'
 import { getCase, listCases, queueCounts } from './review-queue'
 import { getWellness, logReveal, revealImage, saveWellness } from './wellness'
+import { adminActor } from './config'
+import type { AdminSession } from './session'
 
 const PUBLIC_URL = 'https://blueyvatar.test'
 const ctx = { publicUrl: PUBLIC_URL, env: {} as Record<string, string | undefined> }
-const A = 'did:plc:reviewera'
-const B = 'did:plc:reviewerb'
+const session = (id: number, childSafety = false): AdminSession => ({ id, email: `reviewer${id}@example.test`, role: 'admin', childSafety, steppedUpAt: new Date() })
+const A = adminActor(1)
+const B = adminActor(2)
+const SA = session(1, true)
+const SB = session(2)
+const SC = session(3)
 const purge = vi.fn(async () => true)
 
 describe.skipIf(!testDbUrl)('review portal', () => {
@@ -22,8 +28,8 @@ describe.skipIf(!testDbUrl)('review portal', () => {
   const T0 = new Date('2026-11-01T00:00:00Z')
   const hours = (h: number) => new Date(T0.getTime() + h * 3_600_000)
   const sig = (d: string, category: string, extra: Partial<Parameters<typeof attachSignal>[1]> = {}) => attachSignal(pool, { did: d, kind: 'report', category, at: T0, ...extra })
-  const act = (caseId: number, action: ActionInput['action'], extra: Partial<ActionInput> = {}, actor = A) =>
-    performCaseAction(pool, actor, { caseId, action, reason: 'because', policy: 'illegal-content', facts: 'Two reports and a review.', explanation: 'It breaks the policy.', ...extra }, { ...ctx, now: T0 }, purge)
+  const act = (caseId: number, action: ActionInput['action'], extra: Partial<ActionInput> = {}, who: AdminSession = SA) =>
+    performCaseAction(pool, who, { caseId, action, reason: 'because', policy: 'illegal-content', facts: 'Two reports and a review.', explanation: 'It breaks the policy.', ...extra }, { ...ctx, now: T0 }, purge)
   const image = (d: string, c: string, rating = 'g') => pool.query("INSERT INTO images (did, rkey, cid, mime_type, rating, created_at) VALUES ($1, $2, $3, 'image/png', $4, now())", [d, `r${++n}`, c, rating])
   const report = async (d: string, reason: string, at = T0) =>
     Number((await pool.query("INSERT INTO reports (target_did, source, reason, ip_hash, reporter_contact, created_at) VALUES ($1, 'avatar', $2, 'h', 'secret@x.test', $3) RETURNING id", [d, reason, at])).rows[0].id)
@@ -109,17 +115,17 @@ describe.skipIf(!testDbUrl)('review portal', () => {
     const a = (await sig(did(), 'illegal')).caseId
     const b = (await sig(did(), 'spam', { at: hours(5) })).caseId
     const now = new Date()
-    const [x, y] = await Promise.all([nextCase(pool, 'unreviewed', A, now), nextCase(pool, 'unreviewed', B, now)])
+    const [x, y] = await Promise.all([nextCase(pool, 'unreviewed', SA, now), nextCase(pool, 'unreviewed', SB, now)])
     expect(new Set([x, y])).toEqual(new Set([a, b]))
     // The two requests race, so either reviewer may get either case. Assert on what each one got.
-    expect(await nextCase(pool, 'unreviewed', A, now)).toBe(x)
-    expect(await nextCase(pool, 'unreviewed', 'did:plc:third', now)).toBeNull()
+    expect(await nextCase(pool, 'unreviewed', SA, now)).toBe(x)
+    expect(await nextCase(pool, 'unreviewed', SC, now)).toBeNull()
     await skipCase(pool, x!, A)
-    expect(await nextCase(pool, 'unreviewed', A, now)).toBeNull()
-    expect(await nextCase(pool, 'unreviewed', B, now)).toBe(y)
+    expect(await nextCase(pool, 'unreviewed', SA, now)).toBeNull()
+    expect(await nextCase(pool, 'unreviewed', SB, now)).toBe(y)
     await releaseCase(pool, y!, B)
     // Both cases are free for B now, so the higher severity one (a) comes first whichever reviewer held it before.
-    expect(await nextCase(pool, 'unreviewed', B, now)).toBe(a)
+    expect(await nextCase(pool, 'unreviewed', SB, now)).toBe(a)
   })
 
   it('requires a reason, a configured policy, and the lock', async () => {
@@ -132,7 +138,7 @@ describe.skipIf(!testDbUrl)('review portal', () => {
     expect(await act(id, 'acknowledge', { policy: '' })).toEqual({ ok: false, error: expect.stringContaining('policy') })
     expect(await act(id, 'acknowledge', { policy: 'not-a-policy' })).toMatchObject({ ok: false })
     expect(await act(id, 'comment', { policy: undefined })).toMatchObject({ ok: false })
-    expect(await act(id, 'acknowledge', {}, B)).toEqual({ ok: false, error: expect.stringContaining(A) })
+    expect(await act(id, 'acknowledge', {}, SB)).toEqual({ ok: false, error: expect.stringContaining(A) })
     expect((await pool.query('SELECT count(*)::int AS n FROM admin_actions')).rows[0].n).toBe(before)
     expect((await getCase(pool, id))?.status).toBe('unreviewed')
   })
@@ -270,14 +276,14 @@ describe.skipIf(!testDbUrl)('review portal', () => {
     const after = (await getCase(pool, id))!
     expect(after.diverted_at).not.toBeNull()
     expect(allowedActions(after)).toContain('acknowledge')
-    expect(await act(id, 'divert', {}, B)).toMatchObject({ ok: false })
-    expect(await act(id, 'divert', { policy: 'child-safety' }, 'did:plc:outsider')).toMatchObject({ ok: false })
+    expect(await act(id, 'divert', {}, SB)).toMatchObject({ ok: false })
+    expect(await act(id, 'divert', { policy: 'child-safety' }, SC)).toMatchObject({ ok: false })
   })
 
-  it('limits child-safety actions to the configured reviewers', async () => {
+  it('limits child-safety actions to cleared reviewers', async () => {
     const id = (await sig(did(), 'child_safety')).caseId
     await claimCase(pool, id, B, T0)
-    const r = await performCaseAction(pool, B, { caseId: id, action: 'divert', reason: 'r', policy: 'child-safety' }, { ...ctx, env: { MODERATION_CHILD_SAFETY_DIDS: A }, now: T0 }, purge)
+    const r = await performCaseAction(pool, SB, { caseId: id, action: 'divert', reason: 'r', policy: 'child-safety' }, { ...ctx, now: T0 }, purge)
     expect(r).toEqual({ ok: false, error: expect.stringContaining('child-safety reviewers') })
   })
 
@@ -291,7 +297,7 @@ describe.skipIf(!testDbUrl)('review portal', () => {
     expect((await listCases(pool, 'escalated')).map((c) => c.id)).toContain(id)
     expect((await getCase(pool, id))?.locked_by).toBeNull()
     await claimCase(pool, id, B, T0)
-    expect(await act(id, 'escalate', { childSafety: true }, B)).toMatchObject({ ok: true, purge: { did: d, cids: [img] } })
+    expect(await act(id, 'escalate', { childSafety: true }, SB)).toMatchObject({ ok: true, purge: { did: d, cids: [img] } })
     expect((await getCase(pool, id))).toMatchObject({ child_safety: true, severity: 'critical' })
     expect((await queueCounts(pool)).child_safety).toBeGreaterThan(0)
   })
@@ -351,11 +357,11 @@ describe.skipIf(!testDbUrl)('review portal', () => {
     expect(appealCase).toMatchObject({ status: 'appeal', severity: 'moderate' })
     expect((await listCases(pool, 'unreviewed', 500)).some((c) => c.id === appealCase.id)).toBe(false)
     await claimCase(pool, appealCase.id, A, T0)
-    expect(await act(appealCase.id, 'uphold', {}, A)).toEqual({ ok: false, error: expect.stringContaining('different admin') })
-    expect(await act(appealCase.id, 'acknowledge', {}, A)).toMatchObject({ ok: false })
+    expect(await act(appealCase.id, 'uphold', {}, SA)).toEqual({ ok: false, error: expect.stringContaining('different admin') })
+    expect(await act(appealCase.id, 'acknowledge', {}, SA)).toMatchObject({ ok: false })
     await releaseCase(pool, appealCase.id, A)
     await claimCase(pool, appealCase.id, B, T0)
-    const done = await act(appealCase.id, 'overturn', { policy: 'no-violation', reason: 'Artist confirmed' }, B)
+    const done = await act(appealCase.id, 'overturn', { policy: 'no-violation', reason: 'Artist confirmed' }, SB)
     expect(done).toMatchObject({ ok: true, resolved: true, appeal: { did: d, outcome: 'overturned' } })
     expect((await pool.query('SELECT 1 FROM blocked_images WHERE did = $1 AND unblocked_at IS NULL', [d])).rowCount).toBe(0)
     expect((await getCase(pool, appealCase.id))?.status).toBe('resolved')

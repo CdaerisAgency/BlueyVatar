@@ -36,3 +36,4 @@ This page is an index. Each topic lives in its own file under `docs/deploy/`. A 
 - [Load-test fixture resolver (staging only)](deploy/loadtest-fixture-resolver-v1.md)
 - [WordPress.org submission and releases](deploy/wordpress-org-submission-v1.md)
 - [OAuth request lock](deploy/oauth-lock-v2.md)
+- [Admin accounts](deploy/admin-accounts-v1.md)

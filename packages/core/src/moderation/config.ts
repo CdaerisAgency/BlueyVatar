@@ -104,10 +104,9 @@ export function citePolicy(id: unknown, env: Record<string, string | undefined> 
   return policyList(env).find((p) => p.id === String(id ?? '')) ?? null
 }
 
-/** MODERATION_CHILD_SAFETY_DIDS: when set, only these admins can open the child-safety queue. Unset means every admin can. */
-export function canViewChildSafety(did: string, env: Record<string, string | undefined> = process.env): boolean {
-  const list = (env.MODERATION_CHILD_SAFETY_DIDS ?? '').split(/[\s,]+/).filter(Boolean)
-  return list.length === 0 || list.includes(did)
+/** Owners always see the child-safety queue. Other admins need the child-safety flag on their account, which an owner sets. */
+export function canViewChildSafety(reviewer: { role: string; childSafety: boolean }): boolean {
+  return reviewer.role === 'owner' || reviewer.childSafety
 }
 
 export const WELLNESS_DEFAULTS = { blurPx: 16, grayscale: true } as const

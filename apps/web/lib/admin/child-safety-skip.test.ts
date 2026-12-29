@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { skipCaseAction } from '../../app/admin/actions'
 import { getCase } from './review-queue'
 import { nextCase as nextCaseMock, skipCase } from './review-locks'
+import { adminActor } from './config'
 
 // next/navigation's redirect() throws; the action's `to()` helper relies on that.
 const h = vi.hoisted(() => {
@@ -20,22 +21,21 @@ vi.mock('next/navigation', () => ({
     throw new h.Nav(url)
   },
 }))
-vi.mock('./guard', () => ({ requireAdmin: h.requireAdmin, requireAdminDid: vi.fn(), adminToken: vi.fn(), clearAdminCookie: vi.fn(), setAdminCookie: vi.fn() }))
+vi.mock('./guard', () => ({ requireAdmin: h.requireAdmin, requireOwner: vi.fn(), adminToken: vi.fn(), clearAdminCookie: vi.fn(), setAdminCookie: vi.fn() }))
 vi.mock('./review-locks', async (orig) => ({ ...(await orig<typeof import('./review-locks')>()), skipCase: vi.fn(), nextCase: vi.fn(), releaseCase: vi.fn() }))
 vi.mock('./review-queue', () => ({ getCase: vi.fn(), isQueue: vi.fn(), openManualCase: vi.fn() }))
 vi.mock('./case-actions', () => ({ CASE_ACTIONS: [], performCaseAction: vi.fn(), recordNotice: vi.fn() }))
 vi.mock('./wellness', () => ({ logReveal: vi.fn(), saveWellness: vi.fn() }))
-vi.mock('./config', () => ({ totpSecret: vi.fn() }))
 vi.mock('./moderation', () => ({ DID_RE: /^did:/ }))
 vi.mock('./followup', () => ({ notifyReporters: vi.fn() }))
-vi.mock('./session', () => ({ consumeTotp: vi.fn(), createAdminSession: vi.fn(), revokeAdminSession: vi.fn() }))
+vi.mock('./session', () => ({ createAdminSession: vi.fn(), revokeAdminSession: vi.fn() }))
 vi.mock('../oauth', () => ({ PUBLIC_URL: 'https://bv.test' }))
 vi.mock('../notify', () => ({ getNotifier: vi.fn() }))
 vi.mock('../cache-purge', () => ({ purgeImagePrefixes: vi.fn() }))
 vi.mock('../rate-guard', () => ({ failed: vi.fn(), limited: vi.fn(), lockedOut: vi.fn() }))
 
-const CLEARED = 'did:plc:cleared'
-const UNCLEARED = 'did:plc:uncleared'
+const CLEARED = { id: 1, email: 'cleared@example.test', role: 'admin' as const, childSafety: true, steppedUpAt: new Date() }
+const UNCLEARED = { id: 2, email: 'uncleared@example.test', role: 'admin' as const, childSafety: false, steppedUpAt: new Date() }
 
 function caseForm(id: number): FormData {
   const f = new FormData()
@@ -54,22 +54,14 @@ async function redirectOf(p: Promise<unknown>): Promise<string> {
 }
 
 describe('child-safety cases stay behind clearance on every entry point', () => {
-  const saved = process.env.MODERATION_CHILD_SAFETY_DIDS
-
   beforeEach(() => {
     vi.clearAllMocks()
-    process.env.MODERATION_CHILD_SAFETY_DIDS = CLEARED
     vi.mocked(getCase).mockResolvedValue({ id: 7, status: 'unreviewed', child_safety: true } as never)
     vi.mocked(nextCaseMock).mockResolvedValue(9)
   })
 
-  afterEach(() => {
-    if (saved === undefined) delete process.env.MODERATION_CHILD_SAFETY_DIDS
-    else process.env.MODERATION_CHILD_SAFETY_DIDS = saved
-  })
-
   it('an uncleared admin cannot skip a child-safety case or be locked onto the next one', async () => {
-    h.requireAdmin.mockResolvedValue({ did: UNCLEARED, pool: {} })
+    h.requireAdmin.mockResolvedValue({ actor: adminActor(UNCLEARED.id), admin: UNCLEARED, pool: {} })
     const url = await redirectOf(skipCaseAction(caseForm(7)))
     expect(url).toBe('/admin?msg=Case%20not%20found.')
     expect(skipCase).not.toHaveBeenCalled()
@@ -77,7 +69,7 @@ describe('child-safety cases stay behind clearance on every entry point', () => 
   })
 
   it('a cleared admin skipping a child-safety case moves to the next restricted case', async () => {
-    h.requireAdmin.mockResolvedValue({ did: CLEARED, pool: {} })
+    h.requireAdmin.mockResolvedValue({ actor: adminActor(CLEARED.id), admin: CLEARED, pool: {} })
     const url = await redirectOf(skipCaseAction(caseForm(7)))
     expect(skipCase).toHaveBeenCalledOnce()
     expect(nextCaseMock).toHaveBeenCalledWith(expect.anything(), 'child_safety', CLEARED)

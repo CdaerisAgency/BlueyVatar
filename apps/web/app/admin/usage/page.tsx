@@ -74,7 +74,7 @@ function TopDidTable({ caption, rows }: { caption: string; rows: TopDid[] }) {
 }
 
 export default async function UsagePage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
-  const { did, pool } = await requireAdmin()
+  const { admin, pool } = await requireAdmin()
   const now = new Date()
   const { period: rawPeriod } = await searchParams
   const period = parsePeriod(rawPeriod, now) ?? periodStartOf(now)
@@ -96,7 +96,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
   const before = totals.get(prev)!
 
   return (
-    <AdminPage did={did} title="Usage">
+    <AdminPage admin={admin} title="Usage">
       <form method="get" action="/admin/usage">
         <label htmlFor="usage-period">Month</label>{' '}
         <select id="usage-period" name="period" defaultValue={period}>

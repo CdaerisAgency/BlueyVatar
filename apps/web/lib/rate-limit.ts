@@ -15,7 +15,8 @@ const MIN = 60
 const HOUR = 3600
 
 /**
- * One entry per bucket. The suffix says who is counted: `.ip` is the hashed client IP, `.did` the signed-in account.
+ * One entry per bucket. The suffix says who is counted: `.ip` is the hashed client IP; `.did` and `.account` are the
+ * subject passed as `did` (for admin accounts, the normalized email before sign-in and the admin actor after).
  * `Fail` buckets count failures only and drive a short lockout (see `isLockedOut`).
  */
 export const BUCKETS = {
@@ -42,12 +43,14 @@ export const BUCKETS = {
   'addEmail.ip': { limit: 20, windowSec: HOUR },
   'codeFail.did': { limit: 10, windowSec: HOUR },
   'session.did': { limit: 20, windowSec: HOUR },
-  'adminLogin.did': { limit: 10, windowSec: 10 * MIN },
+  'adminLogin.account': { limit: 10, windowSec: 10 * MIN },
   'adminLogin.ip': { limit: 20, windowSec: 10 * MIN },
-  'adminFail.did': { limit: 5, windowSec: 15 * MIN },
+  'adminFail.account': { limit: 5, windowSec: 15 * MIN },
   'adminFail.ip': { limit: 10, windowSec: 15 * MIN },
-  'adminAction.did': { limit: 120, windowSec: 10 * MIN },
+  'adminAction.account': { limit: 120, windowSec: 10 * MIN },
   'adminAction.ip': { limit: 240, windowSec: 10 * MIN },
+  'adminReset.account': { limit: 3, windowSec: HOUR },
+  'adminReset.ip': { limit: 10, windowSec: HOUR },
   'appeal.did': { limit: 5, windowSec: HOUR },
   'appeal.ip': { limit: 20, windowSec: HOUR },
   'export.did': { limit: 5, windowSec: HOUR },

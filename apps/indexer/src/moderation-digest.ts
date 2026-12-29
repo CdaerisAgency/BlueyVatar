@@ -2,9 +2,7 @@ import { createHash } from 'node:crypto'
 import { emailSender, type EmailSender } from '@blueyvatar/core/verification'
 import { buildDigest, digestIsQuiet, formatDigest, slaHours } from '@blueyvatar/core/moderation'
 import { EMAIL_RE } from '@blueyvatar/core/patterns'
-import { isDid } from '@blueyvatar/core/did'
 import type pg from 'pg'
-import { pgRecipientLookup } from './reverify-wiring.js'
 import { job, type JobFactory } from './jobs/schedule.js'
 import { errors, log } from './obs.js'
 import { publicUrl } from './public-url.js'
@@ -12,18 +10,14 @@ import { publicUrl } from './public-url.js'
 type Env = Record<string, string | undefined>
 
 /**
- * Where the digest goes: MODERATION_DIGEST_TO (comma or space separated addresses) when set, otherwise the primary email on file
- * for the first ADMIN_DIDS account that has one (the same address that account gets security notices at). Empty when neither exists.
+ * Where the digest goes: MODERATION_DIGEST_TO (comma or space separated addresses) when set, otherwise the email of the first active
+ * owner in admin_accounts. Empty when neither exists.
  */
 export async function digestRecipients(pool: Pick<pg.Pool, 'query'>, env: Env = process.env): Promise<string[]> {
   const set = (env.MODERATION_DIGEST_TO ?? '').split(/[\s,]+/).filter((a) => EMAIL_RE.test(a))
   if (set.length) return set
-  const lookup = pgRecipientLookup(pool)
-  for (const did of (env.ADMIN_DIDS ?? '').split(/[\s,]+/).filter(isDid)) {
-    const to = await lookup(did)
-    if (to) return [to]
-  }
-  return []
+  const { rows } = await pool.query<{ email: string }>(`SELECT email FROM admin_accounts WHERE role = 'owner' AND deleted_at IS NULL ORDER BY id LIMIT 1`)
+  return rows.length ? [rows[0].email] : []
 }
 
 type DigestRun = 'early' | 'already' | 'no_recipient' | 'quiet' | 'sent' | 'failed'
@@ -47,7 +41,7 @@ export async function runModerationDigest(pool: pg.Pool, sender: EmailSender, en
     if (digestIsQuiet(digest) && !['1', 'true'].includes((env.MODERATION_DIGEST_ALWAYS ?? '').toLowerCase())) return 'quiet'
     const to = await digestRecipients(pool, env)
     if (!to.length) {
-      log.warn('moderation digest not sent: set MODERATION_DIGEST_TO, or ADMIN_DIDS with an account that has an email on file')
+      log.warn('moderation digest not sent: set MODERATION_DIGEST_TO, or add an active owner with an email on file')
       return 'no_recipient'
     }
     const mail = formatDigest(digest, publicUrl(env))
@@ -71,7 +65,7 @@ export async function runModerationDigest(pool: pg.Pool, sender: EmailSender, en
 
 /**
  * Daily moderation digest email to the admin address (counts only). Checks every 15 minutes and sends once per day.
- * Off until an address or ADMIN_DIDS exists. Runs in the indexer because it is always on; the web and delivery apps scale to zero.
+ * Off until an address or an active owner exists. Runs in the indexer because it is always on; the web and delivery apps scale to zero.
  */
 export const moderationDigestJob: JobFactory = (pool) => {
   const sender = emailSender(process.env)

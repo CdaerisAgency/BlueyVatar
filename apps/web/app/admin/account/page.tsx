@@ -8,12 +8,12 @@ import { AdminPage, fmt } from '../AdminBits'
 export const metadata = { title: 'Account' }
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ did?: string; msg?: string }> }) {
-  const { did: me, pool } = await requireAdmin()
+  const { admin, pool } = await requireAdmin()
   const { did, msg } = await searchParams
   if (!did || !DID_RE.test(did)) return notFound()
   const s = await accountSummary(pool, did)
   return (
-    <AdminPage did={me} title="Account" msg={msg}>
+    <AdminPage admin={admin} title="Account" msg={msg}>
       <section>
         <p><code>{s.did}</code> {s.repo?.handle ? `(@${s.repo.handle})` : ''}</p>
         <p>Repo: {s.repo ? `${s.repo.active ? 'active' : 'inactive'}${s.repo.status ? `, ${s.repo.status}` : ''}` : 'not indexed'}.</p>

@@ -11,7 +11,7 @@ const to = makeBack(PATH)
 /** Creates an offer, or changes one when the form carries an id. Both are audited. */
 export async function saveOffer(form: FormData): Promise<void> {
   const a = await requireAdmin()
-  const wait = await limited(['adminAction.did', 'adminAction.ip'], a.did)
+  const wait = await limited(['adminAction.account', 'adminAction.ip'], a.actor)
   if (wait) return to('msg', wait)
   const text = (k: string) => String(form.get(k) ?? '')
   const id = Number(text('id') || 0)
@@ -21,10 +21,10 @@ export async function saveOffer(form: FormData): Promise<void> {
   })
   if (!parsed.ok) return to('msg', parsed.error)
   if (id) {
-    const out = await changeOffer(a.pool, a.did, id, parsed.value)
+    const out = await changeOffer(a.pool, a.actor, id, parsed.value)
     return to('msg', out.ok ? 'Offer changed.' : out.error)
   }
-  await createOffer(a.pool, a.did, parsed.value)
+  await createOffer(a.pool, a.actor, parsed.value)
   return to('msg', 'Offer created.')
 }
 
@@ -33,6 +33,6 @@ export async function endOfferAction(form: FormData): Promise<void> {
   const a = await requireAdmin()
   const id = Number(form.get('id'))
   if (!Number.isSafeInteger(id)) return to('msg', 'Unknown offer.')
-  const out = await endOffer(a.pool, a.did, id)
+  const out = await endOffer(a.pool, a.actor, id)
   return to('msg', out.ok ? 'Offer ended. Avatars already made with it keep working.' : out.error)
 }

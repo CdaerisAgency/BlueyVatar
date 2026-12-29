@@ -3,39 +3,40 @@
 import { redirect } from 'next/navigation'
 import { appealOutcomeNotice, emailSender } from '@blueyvatar/core/verification'
 import { canViewChildSafety } from '@blueyvatar/core/moderation'
-import { adminToken, clearAdminCookie, requireAdmin, requireAdminDid, setAdminCookie } from '../../lib/admin/guard'
-import { totpSecret } from '../../lib/admin/config'
+import { adminToken, clearAdminCookie, requireAdmin } from '../../lib/admin/guard'
+import { activeById } from '../../lib/admin/accounts'
+import { CODE_MISMATCH, authenticatorSecret, checkSecondFactor } from '../../lib/admin/second-factor'
+import { countSignInFailure, safeBack, signInLocked, to } from '../../lib/admin/form-helpers'
 import { DID_RE } from '../../lib/admin/moderation'
 import { CASE_ACTIONS, performCaseAction, recordNotice, type CaseAction } from '../../lib/admin/case-actions'
 import { nextCase, releaseCase, skipCase } from '../../lib/admin/review-locks'
 import { getCase, isQueue, openManualCase } from '../../lib/admin/review-queue'
 import { logReveal, saveWellness } from '../../lib/admin/wellness'
+import { markSteppedUp, revokeAdminSession } from '../../lib/admin/session'
 import { PUBLIC_URL } from '../../lib/oauth'
 import { getNotifier } from '../../lib/notify'
 import { notifyReporters } from '../../lib/admin/followup'
 import { purgeImagePrefixes } from '../../lib/cache-purge'
-import { consumeTotp, createAdminSession, revokeAdminSession } from '../../lib/admin/session'
-import { failed, limited, lockedOut } from '../../lib/rate-guard'
+import { limited } from '../../lib/rate-guard'
 
-const to = (path: string, key: string, value: string): never => redirect(`${path}?${key}=${encodeURIComponent(value)}`)
-
-/** Second step of admin sign-in. Wrong codes count toward a short lockout for the account and the network. */
-export async function adminLogin(form: FormData): Promise<void> {
-  const { did, pool } = await requireAdminDid()
-  const wait = (await lockedOut('adminFail.did', did)) ?? (await lockedOut('adminFail.ip')) ?? (await limited(['adminLogin.did', 'adminLogin.ip'], did))
-  if (wait) return to('/admin/login', 'error', wait)
-  const ok = await consumeTotp(pool, did, totpSecret() ?? '', String(form.get('code') ?? ''))
+/** Asks for a current code before a sensitive change. Wrong codes count toward the same lockouts as sign-in. */
+export async function stepUpAction(form: FormData): Promise<void> {
+  const { admin, pool } = await requireAdmin()
+  const back = safeBack(form.get('back'))
+  const wait = await signInLocked(admin.email)
+  if (wait) return to(back, 'msg', wait)
+  const record = await activeById(pool, admin.id)
+  const ok = await checkSecondFactor(pool, admin.id, authenticatorSecret(record?.totpSecretEnc ?? null), String(form.get('code') ?? ''))
   if (!ok) {
-    await failed('adminFail.did', did)
-    await failed('adminFail.ip')
-    return to('/admin/login', 'error', 'That code did not work.')
+    await countSignInFailure(admin.email)
+    return to(back, 'msg', CODE_MISMATCH)
   }
-  await setAdminCookie(await createAdminSession(pool, did))
-  return redirect('/admin')
+  await markSteppedUp(pool, await adminToken())
+  return to(back, 'msg', 'Confirmed. Sensitive changes are open for the next 5 minutes.')
 }
 
 export async function adminLogout(): Promise<void> {
-  const { pool } = await requireAdminDid()
+  const { pool } = await requireAdmin()
   await revokeAdminSession(pool, await adminToken())
   await clearAdminCookie()
   return redirect('/')
@@ -50,10 +51,10 @@ export async function caseAction(form: FormData): Promise<void> {
   const action = String(form.get('action') ?? '') as CaseAction
   if (!Number.isSafeInteger(id) || !CASE_ACTIONS.includes(action)) return to('/admin', 'msg', 'Unknown action.')
   const back = casePath(id)
-  const wait = await limited(['adminAction.did', 'adminAction.ip'], a.did)
+  const wait = await limited(['adminAction.account', 'adminAction.ip'], a.actor)
   if (wait) return to(back, 'msg', wait)
   const text = (k: string) => String(form.get(k) ?? '')
-  const out = await performCaseAction(a.pool, a.did, {
+  const out = await performCaseAction(a.pool, a.admin, {
     caseId: id, action, reason: form.get('reason'), policy: form.get('policy'), scope: text('scope'), cid: text('cid') || undefined,
     rating: text('rating'), tag: text('tag'), what: text('what'), facts: text('facts'), explanation: text('explanation'), childSafety: form.get('childSafety') === 'on',
   }, { publicUrl: PUBLIC_URL }, purgeImagePrefixes)
@@ -62,7 +63,7 @@ export async function caseAction(form: FormData): Promise<void> {
   if (out.purge && !(await purgeImagePrefixes(out.purge.did, out.purge.cids))) msg += ' Cache purge did not run: purge /img/ for this account in Cloudflare.'
   if (out.notice) {
     const result = await getNotifier().send(out.notice.did, 'security', out.notice.notice)
-    await recordNotice(a.pool, a.did, id, out.notice.did, out.notice.template, result)
+    await recordNotice(a.pool, a.actor, id, out.notice.did, out.notice.template, result)
     if (result !== 'sent') msg += ' The owner was not emailed (no address on file or send failed).'
   }
   if (out.appeal) {
@@ -75,43 +76,43 @@ export async function caseAction(form: FormData): Promise<void> {
 
 /** Opens the next case in a queue for this reviewer, locked to them. */
 export async function nextCaseAction(form: FormData): Promise<void> {
-  const { did, pool } = await requireAdmin()
+  const { admin, pool } = await requireAdmin()
   const queue = form.get('queue')
   if (!isQueue(queue)) return to('/admin', 'msg', 'Unknown queue.')
-  if (queue === 'child_safety' && !canViewChildSafety(did)) return to('/admin', 'msg', 'That queue is restricted.')
-  const id = await nextCase(pool, queue, did)
+  if (queue === 'child_safety' && !canViewChildSafety(admin)) return to('/admin', 'msg', 'That queue is restricted.')
+  const id = await nextCase(pool, queue, admin)
   return id === null ? to(`/admin/queue/${queue}`, 'msg', 'No case is waiting for you in this queue.') : redirect(casePath(id))
 }
 
 /** Gives the case back and moves to the next one. The skipped case stays out of this reviewer's picks for a few hours. */
 export async function skipCaseAction(form: FormData): Promise<void> {
-  const { did, pool } = await requireAdmin()
+  const { actor, admin, pool } = await requireAdmin()
   const id = Number(form.get('case'))
   const c = Number.isSafeInteger(id) ? await getCase(pool, id) : null
-  if (!c || (c.child_safety && !canViewChildSafety(did))) return to('/admin', 'msg', 'Case not found.') // same answer as a missing case, so restricted IDs cannot be probed
-  await skipCase(pool, id, did)
+  if (!c || (c.child_safety && !canViewChildSafety(admin))) return to('/admin', 'msg', 'Case not found.') // same answer as a missing case, so restricted IDs cannot be probed
+  await skipCase(pool, id, actor)
   const queue = c.child_safety ? 'child_safety' : c.status === 'escalated' ? 'escalated' : c.status === 'appeal' ? 'appeals' : 'unreviewed'
-  const next = c.status === 'resolved' ? null : await nextCase(pool, queue, did)
+  const next = c.status === 'resolved' ? null : await nextCase(pool, queue, admin)
   return next === null ? to(`/admin/queue/${queue}`, 'msg', 'Skipped. No other case is waiting for you.') : redirect(casePath(next))
 }
 
 export async function releaseCaseAction(form: FormData): Promise<void> {
-  const { did, pool } = await requireAdmin()
+  const { actor, pool } = await requireAdmin()
   const id = Number(form.get('case'))
-  if (Number.isSafeInteger(id)) await releaseCase(pool, id, did)
+  if (Number.isSafeInteger(id)) await releaseCase(pool, id, actor)
   return redirect('/admin')
 }
 
 /** Called when the reviewer clicks Reveal. The click is logged before the image is shown. */
 export async function revealAction(caseId: number, cid: string): Promise<boolean> {
-  const { did, pool } = await requireAdmin()
+  const { actor, pool } = await requireAdmin()
   if (!Number.isSafeInteger(caseId) || !/^[A-Za-z0-9]{10,200}$/.test(cid)) return false
-  return logReveal(pool, did, caseId, cid)
+  return logReveal(pool, actor, caseId, cid)
 }
 
 export async function saveWellnessAction(form: FormData): Promise<void> {
-  const { did, pool } = await requireAdmin()
-  await saveWellness(pool, did, { blurPx: form.get('blur'), grayscale: form.get('grayscale') })
+  const { actor, pool } = await requireAdmin()
+  await saveWellness(pool, actor, { blurPx: form.get('blur'), grayscale: form.get('grayscale') })
   const back = String(form.get('back') ?? '')
   return to(/^\/admin(\/|$)/.test(back) ? back : '/admin', 'msg', 'Wellness settings saved.')
 }
