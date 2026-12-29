@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import { requireAdmin } from '../../../../../lib/admin/guard'
-import { DID_RE } from '../../../../../lib/admin/moderation'
+import { didParam } from '../../../../../lib/admin/moderation'
 import { lastUtcDays } from '../../../../../lib/admin/usage/periods'
 import {
   didPersonalLicenses,
@@ -17,9 +17,8 @@ const count = (n: number) => n.toLocaleString('en-US')
 
 export default async function AccountUsagePage({ params }: { params: Promise<{ did: string }> }) {
   const { admin, pool } = await requireAdmin()
-  const { did } = await params
-  const subject = decodeURIComponent(did)
-  if (!DID_RE.test(subject)) return notFound()
+  const subject = didParam((await params).did)
+  if (!subject) return notFound()
 
   const days = lastUtcDays(new Date(), 30)
   const [service, profile, licenses] = await Promise.all([

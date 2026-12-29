@@ -5,7 +5,7 @@ import { AdminPage } from '../AdminBits'
 import { RegenerateCodes } from '../AdminForms'
 import { changePasswordAction, regenerateCodesAction, signOutEverywhereAction } from './actions'
 
-export const metadata = { title: 'Your admin account' }
+export const metadata = { title: 'Your account' }
 
 export default async function AdminProfilePage({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   const { admin } = await requireAdmin()

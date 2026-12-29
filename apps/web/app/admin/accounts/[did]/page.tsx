@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { DID_RE } from '@blueyvatar/core/did'
+import { didParam } from '../../../../lib/admin/moderation'
 import { requireAdmin } from '../../../../lib/admin/guard'
 import { loadAccountDetail } from '../../../../lib/admin/accounts/detail'
 import { deviceLabel, handleLabel, hostList, lastSeenLabel, onOff, repoLabel } from '../../../../lib/admin/accounts/format'
@@ -11,8 +11,8 @@ export const metadata = { title: 'Account' }
 /** Read-only account view: identity, license, usage counts, sessions, preferences, visibility, keys, orgs, and moderation counts. No email, tokens, or key material. */
 export default async function AccountDetailPage({ params }: { params: Promise<{ did: string }> }) {
   const { admin, pool } = await requireAdmin()
-  const { did } = await params
-  if (!DID_RE.test(did)) return notFound()
+  const did = didParam((await params).did)
+  if (!did) return notFound()
   const d = await loadAccountDetail(pool, did)
   const handle = d.repo?.handle ?? null
   return (
