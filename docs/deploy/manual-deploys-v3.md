@@ -1,11 +1,11 @@
 # Deploying by hand: checks before and after
 
-What to check when an agent or a person runs `fly deploy` from a workstation instead of the CI workflow ([CI deploys](ci-deploys-v4.md)). Written from the deploys of 2026-12-17, when delivery, web and indexer went to staging and then production by hand. AGENTS.md says when an agent may deploy: only for the action the owner named in the current conversation.
+What to check when an agent or a person runs `fly deploy` from a workstation instead of the CI workflow ([CI deploys](ci-deploys-v5.md)). Written from the deploys of 2026-12-17, when delivery, web and indexer went to staging and then production by hand. AGENTS.md says when an agent may deploy: only for the action the owner named in the current conversation.
 
 ## Before
 
 1. **Log in.** `fly auth whoami` prints the account. A session can expire between deploys ("your flyctl session has expired"). The owner runs `fly auth login`, which opens a browser to sign in; an agent never signs in.
-2. **Find out what each app runs now.** `fly releases --app <app> --image` lists releases and image tags. Fly records no commit for an image (`fly image show` has an empty LABELS column), so the running commit is Unknown. The default tag `deployment-<ULID>` holds the build time: the first 10 characters of the ULID are a Crockford base32 millisecond timestamp. Matching that time against `git log origin/main` gives the likely commit, which is an inference: a deploy can come from any branch or working tree.
+2. **Find out what each app runs now.** `fly releases --app <app> --image` lists releases and image tags. A deploy made with the commands below, or by the CI workflow, has the tag `git-<first 12 characters of the commit>-<UTC time>`, and the image carries the full commit in the label `org.opencontainers.image.revision`. Older releases have the default tag `deployment-<ULID>` and no commit: the first 10 characters of the ULID are a Crockford base32 millisecond timestamp, and matching that time against `git log origin/main` gives the likely commit, which is an inference.
 3. **List what the deploy ships.** `git log --format='%h %s' <running commit>..<target> -- apps/<app> packages/core` and the same for `db/migrations`. On 2026-12-17 a one-file delivery fix shipped 11 other pull requests and 3 migrations, because production was six days behind `main`. Tell the owner the whole list before deploying; their approval covers what they were told.
 4. **Check the migrations.** A delivery deploy runs every pending migration against that environment's database (`release_command` in `fly/delivery.toml`, see [Migrations](migrations-v3.md)). Web and indexer deploys run none. Read each pending file; a rollback does not undo one.
 5. **Deploy from a clean checkout of the exact commit.** `.dockerignore` does not leave out untracked files, `testing/results/` or `testing/evidence/`, so a deploy from a working tree with local files sends them to the builder. Use a detached worktree and remove it after:
@@ -22,25 +22,29 @@ What to check when an agent or a person runs `fly deploy` from a workstation ins
 
 ## Commands
 
-The staging overrides are explained in [Staging](staging-v2.md). Production uses the app name in each `fly/*.toml` and no overrides, as `.github/workflows/deploy-fly.yml` does.
+The staging overrides are explained in [Staging](staging-v2.md). Production uses the app name in each `fly/*.toml` and no overrides, as `.github/workflows/deploy-fly.yml` does. Every command passes `"${LABELS[@]}"`, which tags the image with the commit (step 2). Set it once in the clean worktree from step 5, in bash:
+
+```sh
+LABELS=(--image-label "git-$(git rev-parse --short=12 HEAD)-$(date -u +%Y%m%d%H%M%S)" --label "org.opencontainers.image.revision=$(git rev-parse HEAD)")
+```
 
 ```sh
 # delivery (runs migrations)
-fly deploy --config fly/delivery.toml --app blueyvatar-delivery-staging --dockerfile Dockerfile --remote-only
-fly deploy --config fly/delivery.toml --app blueyvatar-delivery --dockerfile Dockerfile --remote-only
+fly deploy --config fly/delivery.toml --app blueyvatar-delivery-staging --dockerfile Dockerfile --remote-only "${LABELS[@]}"
+fly deploy --config fly/delivery.toml --app blueyvatar-delivery --dockerfile Dockerfile --remote-only "${LABELS[@]}"
 
 # web
-fly deploy --config fly/web.toml --app blueyvatar-web-staging --dockerfile Dockerfile --remote-only \
+fly deploy --config fly/web.toml --app blueyvatar-web-staging --dockerfile Dockerfile --remote-only "${LABELS[@]}" \
   --build-arg PUBLIC_URL=https://staging.blueyvatar.com --env SITE_NOINDEX=true
-fly deploy --config fly/web.toml --app blueyvatar-web --dockerfile Dockerfile --remote-only
+fly deploy --config fly/web.toml --app blueyvatar-web --dockerfile Dockerfile --remote-only "${LABELS[@]}"
 
 # indexer
-fly deploy --config fly/indexer.toml --app blueyvatar-indexer-staging --dockerfile Dockerfile --remote-only \
+fly deploy --config fly/indexer.toml --app blueyvatar-indexer-staging --dockerfile Dockerfile --remote-only "${LABELS[@]}" \
   --env TAP_URL=http://blueyvatar-tap-staging.internal:2480
-fly deploy --config fly/indexer.toml --app blueyvatar-indexer --dockerfile Dockerfile --remote-only
+fly deploy --config fly/indexer.toml --app blueyvatar-indexer --dockerfile Dockerfile --remote-only "${LABELS[@]}"
 ```
 
-`fly deploy` takes `--image-label` (the image tag) and `--label` (image metadata). Recording the commit with one of them would answer step 2 directly. **Unconfirmed:** neither was tried, so whether `fly image show` then shows the commit is not known.
+`--image-label` sets the registry tag (Fly's default is `deployment-{timestamp}`) and `--label` adds a Docker label to the image ([fly deploy reference](https://docs.fly.io/flyctl/cmd/fly_deploy)). Both exist in flyctl 0.5.5, the version the workflow pins. **Unconfirmed** until the first deploy that uses them: whether `fly image show` lists the label.
 
 ## During
 
@@ -66,4 +70,4 @@ fly deploy --config fly/indexer.toml --app blueyvatar-indexer --dockerfile Docke
 
 ## Rolling back
 
-See [CI deploys](ci-deploys-v4.md), "Roll back production". The release before each deploy stays in the registry, for example `fly releases --app blueyvatar-delivery --image` lists it.
+See [CI deploys](ci-deploys-v5.md), "Roll back production". The release before each deploy stays in the registry, for example `fly releases --app blueyvatar-delivery --image` lists it.

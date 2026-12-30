@@ -36,15 +36,20 @@ jobs:
 
       # No automatic rollback: if a step fails, the workflow fails. See "Roll back production" in docs/deploy.md.
 
+      # Each image is tagged git-<commit>-<UTC time> and labeled with the full commit, so `fly releases --image` shows
+      # what every release runs. The time keeps the tag unique when the same commit is deployed again.
+      - name: Image label
+        run: echo "IMAGE_LABEL=git-$(printf %s "$GITHUB_SHA" | cut -c1-12)-$(date -u +%Y%m%d%H%M%S)" >> "$GITHUB_ENV"
+
       # Delivery goes first: its release_command applies pending migrations.
       - name: Deploy delivery
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
           if [ "$ENVIRONMENT" = staging ]; then
-            flyctl deploy --remote-only --config fly/delivery.toml --app blueyvatar-delivery-staging --dockerfile Dockerfile
+            flyctl deploy --remote-only --config fly/delivery.toml --app blueyvatar-delivery-staging --dockerfile Dockerfile --image-label "$IMAGE_LABEL" --label "org.opencontainers.image.revision=$GITHUB_SHA"
           else
-            flyctl deploy --remote-only --config fly/delivery.toml --dockerfile Dockerfile
+            flyctl deploy --remote-only --config fly/delivery.toml --dockerfile Dockerfile --image-label "$IMAGE_LABEL" --label "org.opencontainers.image.revision=$GITHUB_SHA"
           fi
 
       # PUBLIC_URL is baked into prerendered pages at build time. SITE_NOINDEX keeps staging out of search results (#419).
@@ -53,9 +58,9 @@ jobs:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
           if [ "$ENVIRONMENT" = staging ]; then
-            flyctl deploy --remote-only --config fly/web.toml --app blueyvatar-web-staging --dockerfile Dockerfile --build-arg PUBLIC_URL=https://staging.blueyvatar.com --env SITE_NOINDEX=true
+            flyctl deploy --remote-only --config fly/web.toml --app blueyvatar-web-staging --dockerfile Dockerfile --build-arg PUBLIC_URL=https://staging.blueyvatar.com --env SITE_NOINDEX=true --image-label "$IMAGE_LABEL" --label "org.opencontainers.image.revision=$GITHUB_SHA"
           else
-            flyctl deploy --remote-only --config fly/web.toml --dockerfile Dockerfile
+            flyctl deploy --remote-only --config fly/web.toml --dockerfile Dockerfile --image-label "$IMAGE_LABEL" --label "org.opencontainers.image.revision=$GITHUB_SHA"
           fi
 
       - name: Deploy indexer
@@ -63,9 +68,9 @@ jobs:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
           if [ "$ENVIRONMENT" = staging ]; then
-            flyctl deploy --remote-only --config fly/indexer.toml --app blueyvatar-indexer-staging --dockerfile Dockerfile --env TAP_URL=http://blueyvatar-tap-staging.internal:2480
+            flyctl deploy --remote-only --config fly/indexer.toml --app blueyvatar-indexer-staging --dockerfile Dockerfile --env TAP_URL=http://blueyvatar-tap-staging.internal:2480 --image-label "$IMAGE_LABEL" --label "org.opencontainers.image.revision=$GITHUB_SHA"
           else
-            flyctl deploy --remote-only --config fly/indexer.toml --dockerfile Dockerfile
+            flyctl deploy --remote-only --config fly/indexer.toml --dockerfile Dockerfile --image-label "$IMAGE_LABEL" --label "org.opencontainers.image.revision=$GITHUB_SHA"
           fi
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7

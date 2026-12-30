@@ -10,9 +10,9 @@
 - The secret `FLY_API_TOKEN` exists in Settings > Secrets and variables > Actions > Secrets. It must be able to deploy all six apps (staging and production). **Unconfirmed:** whether one org-scoped token covers both.
 - The repository variable `DEPLOY_RUNNER` names the owner's runner. There is no GitHub-hosted fallback because the jobs hold `FLY_API_TOKEN`, so a missing value fails the job instead of running elsewhere.
 
-Optional: `SMOKE_HANDLE` and `SMOKE_OPTED_OUT_HASH` (variables) enable the extra smoke checks (the same as production). The workflow does not pass `SMOKE_ORIGIN_SECRET` and does not need it: the staging smoke test goes through Cloudflare, like production. The staging check "/api/stripe/webhook rejects an unsigned body" fails today with 503, because staging has no `STRIPE_WEBHOOK_SECRET` (see Stripe billing). [Deploying by hand](manual-deploys-v2.md) has the smoke commands.
+Optional: `SMOKE_HANDLE` and `SMOKE_OPTED_OUT_HASH` (variables) enable the extra smoke checks (the same as production). The workflow does not pass `SMOKE_ORIGIN_SECRET` and does not need it: the staging smoke test goes through Cloudflare, like production. The staging check "/api/stripe/webhook rejects an unsigned body" fails today with 503, because staging has no `STRIPE_WEBHOOK_SECRET` (see Stripe billing). [Deploying by hand](manual-deploys-v3.md) has the smoke commands.
 
-**Jobs.** `deploy-staging` (environment `staging`) deploys delivery, web, then indexer to the `blueyvatar-*-staging` apps with `flyctl deploy`, including `--env TAP_URL=http://blueyvatar-tap-staging.internal:2480` for the indexer, then runs `tools/smoke/smoke.ts --env staging`. `deploy-production` (environment `production`) deploys the production apps in the same order and runs `--env production`. Delivery goes first because its release command runs the migrations, so a migration reaches staging before production. Staging smoke targets are `https://staging.blueyvatar.com` and `https://img-staging.blueyvatar.com`, with the direct-origin check on `https://blueyvatar-delivery-staging.fly.dev` (the smoke script defaults). Until 2026-12-30 the defaults were the Fly hostnames, and the delivery one answers 403 `origin_forbidden` to a request without the origin secret, so the workflow's staging smoke test failed two delivery checks. Each smoke test retries up to three times, 30 seconds apart.
+**Jobs.** `deploy-staging` (environment `staging`) deploys delivery, web, then indexer to the `blueyvatar-*-staging` apps with `flyctl deploy`, including `--env TAP_URL=http://blueyvatar-tap-staging.internal:2480` for the indexer, then runs `tools/smoke/smoke.ts --env staging`. Each image is tagged `git-<first 12 characters of the commit>-<UTC time>` and labeled `org.opencontainers.image.revision=<commit>`, so `fly releases --image` shows the commit of every release from then on. `deploy-production` (environment `production`) deploys the production apps in the same order and runs `--env production`. Delivery goes first because its release command runs the migrations, so a migration reaches staging before production. Staging smoke targets are `https://staging.blueyvatar.com` and `https://img-staging.blueyvatar.com`, with the direct-origin check on `https://blueyvatar-delivery-staging.fly.dev` (the smoke script defaults). Until 2026-12-30 the defaults were the Fly hostnames, and the delivery one answers 403 `origin_forbidden` to a request without the origin secret, so the workflow's staging smoke test failed two delivery checks. Each smoke test retries up to three times, 30 seconds apart.
 
 **Choosing the target.** When you start the run, pick `target`: `both` (the default) or `staging`. `staging` stops after the staging smoke test. Both choices need `FLY_DEPLOY_ENABLED` and the `main` branch.
 
@@ -24,8 +24,10 @@ The workflow does not roll back. If a production deploy or its smoke test fails,
 
 ```sh
 fly releases --app blueyvatar-web --image
-fly deploy --app blueyvatar-web --image registry.fly.io/blueyvatar-web:deployment-XXXXXXXX
+fly deploy --app blueyvatar-web --image registry.fly.io/blueyvatar-web:git-XXXXXXXXXXXX-YYYYMMDDHHMMSS
 ```
+
+Releases from before 2026-12-30 have `deployment-XXXXXXXX` tags instead.
 
 Repeat for `blueyvatar-delivery` and `blueyvatar-indexer` as needed. Rollbacks do not undo database migrations that delivery already applied, so check that the older image works with the current schema first. The image must still exist in the Fly registry. Also turn off `FLY_DEPLOY_ENABLED` (or fix `main`) so nobody redeploys the bad change by mistake.
 
