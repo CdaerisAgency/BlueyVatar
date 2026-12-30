@@ -63,17 +63,17 @@ CI runs on one shared self-hosted runner, so jobs are isolated from each other. 
 
 ```sh
 pnpm smoke -- --env production
-SMOKE_ORIGIN_SECRET=... SMOKE_HANDLE=alice.bsky.social pnpm smoke -- --env staging
+SMOKE_HANDLE=alice.bsky.social pnpm smoke -- --env staging
 ```
 
 | Variable | Purpose |
 | --- | --- |
 | `SMOKE_WEB_URL`, `SMOKE_DELIVERY_URL`, `SMOKE_ORIGIN_URL` | Override the URLs for the chosen environment (defaults are in the script) |
-| `SMOKE_ORIGIN_SECRET` | Sent as `x-origin-auth` on delivery checks. Staging has no Cloudflare, so it needs the staging `ORIGIN_SECRET`. Never sent on the direct-hostname check |
+| `SMOKE_ORIGIN_SECRET` | Sent as `x-origin-auth` on delivery checks. Needed only when `SMOKE_DELIVERY_URL` is a Fly hostname, which answers 403 without it. Never sent on the direct-hostname check |
 | `SMOKE_HANDLE` | An account with an avatar. Without it the cache and profile checks are skipped |
 | `SMOKE_OPTED_OUT_HASH` | SHA256 of an email whose owner opted out. Without it the script compares two random unlinked hashes |
 
-`.github/workflows/deploy.yml` runs it against production after each deploy and fails the workflow on error. Set the repository variables `SMOKE_HANDLE` and `SMOKE_OPTED_OUT_HASH` to enable the optional checks. Its unit tests run with `pnpm test`.
+`.github/workflows/deploy.yml` runs it against staging and then production after each deploy and fails the workflow on error. Set the repository variables `SMOKE_HANDLE` and `SMOKE_OPTED_OUT_HASH` to enable the optional checks. Its unit tests run with `pnpm test`.
 
 ## Migrations
 
