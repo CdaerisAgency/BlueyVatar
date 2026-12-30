@@ -1,6 +1,6 @@
-# Free effect offers (v1)
+# Free effect offers (v3)
 
-Issue #308, part of #218. An admin can make a paid effect free for a window. Admin page: `/admin/effects` (ADMIN_DIDS and a live TOTP admin session, like the other admin pages).
+Issue #308, part of #218. An admin can make a paid effect free for a window. Admin page: `/admin/effects` (a live admin session, like the other admin pages; see `docs/deploy/admin-accounts-v1.md`).
 
 ## What an offer is
 - **Effect:** one paid effect from `lib/effects/catalog.ts` (the list follows `EFFECT_ACCESS`). A free effect needs no offer.
