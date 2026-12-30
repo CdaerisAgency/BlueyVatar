@@ -110,7 +110,7 @@ Note: the OpenAPI spec defines no export endpoints ([OpenAPI](https://api.gravat
 | Hide verified accounts | `is_hidden`, `hidden_verified_accounts` | None published | `hidden` flag per account |
 | Wallet and contact consent | Wallet and contact info appear only when the user adds and makes them public ([OpenAPI](https://api.gravatar.com/v3/openapi)) | None published | Not applicable yet; no such fields |
 | Ownership proof for social links | Verified accounts via connected services ([support](https://support.gravatar.com/your-profile/)); proof for plain links Unknown | None published | Verified accounts use attestation; plain atproto links are self-declared (`packages/core/src/links.ts`) |
-| Abuse reporting | Report abuse form ([REST docs footer](https://docs.gravatar.com/rest/api-data/)) | Unknown | Report form (`apps/web/app/report`) and moderation (`docs/moderation-v2.md`) |
+| Abuse reporting | Report abuse form ([REST docs footer](https://docs.gravatar.com/rest/api-data/)) | Unknown | Report form (`apps/web/app/report`) and moderation (`docs/moderation-v3.md`) |
 | Profile view tracking | Unknown | Unknown | Aggregate daily counter, no IP or cookie (`apps/web/app/p/[handle]/page.tsx`) |
 
 ## 9. Pricing

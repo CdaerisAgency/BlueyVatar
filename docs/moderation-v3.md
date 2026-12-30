@@ -1,4 +1,4 @@
-# Moderation review guide (v1)
+# Moderation review guide (v3)
 
 For the people who review reports on BlueyVatar. It explains how to use the portal at `/admin`, what the severity levels and timers mean, and how to look after yourself while doing this work. The settings an operator changes are in `docs/deploy.md` under "Web admin page".
 
@@ -6,7 +6,7 @@ The portal follows published designs instead of a process invented for this proj
 
 ## The short version
 
-1. Open `/admin`, sign in, and enter your six-digit code.
+1. Open `/admin/login`, sign in with your admin email and password, and enter the six-digit code from your authenticator app (or a recovery code). An owner adds you from the Admins page; the invite email has a link to set your password and authenticator.
 2. Pick a queue and press "Take the next case". The portal gives you the most severe, oldest case that nobody else has, and locks it to you for 15 minutes (renewed each time you reopen the page).
 3. Read the signals first. Images stay blurred and gray until you reveal them. Reveal only what you need.
 4. Choose an action. Every action needs a reason (for the internal log) and a policy from the list. Actions that tell the account owner also need the facts and the explanation in plain words.
@@ -85,7 +85,7 @@ Write for the account owner, not for other reviewers. Keep it clear and specific
 ## Child-safety cases (restricted)
 
 - The portal never shows these images and holds only metadata for them. The image route refuses child-safety cases even if someone types the address.
-- Only the DIDs in `MODERATION_CHILD_SAFETY_DIDS` can open the queue, when that variable is set.
+- Owners can always open the queue. Other admins can open it only when an owner turns on child-safety access for them on the Admins page. Everyone else gets "Page not found".
 - The only actions are Divert (remove from serving), Comment, Tag, and, after a divert, closing the case.
 - Reporting to NCMEC is on hold pending counsel. The case page says so and has no submit button. Do not report from this portal, and do not copy or save the image. Follow counsel's written guidance for preservation (18 U.S.C. 2258A treats a report as a request to preserve for one year), for reporting, and for whether to tell the account owner. If a case involves a threat to someone's life or safety, DSA Article 18 asks us to inform law enforcement promptly. Ask counsel how.
 - A refused upload that matched the screening service's hash list opens a Critical case about the account here, even though nothing was stored. Treat it as a child-safety case and follow counsel's guidance.
@@ -110,13 +110,13 @@ Last 30 days: median time to first action; median time to resolve and the share 
 
 ## The daily digest
 
-Once a day (from 13:00 UTC by default) the indexer emails counts to the admin address: new reports by category, SLA breaches, the oldest open case, upload rejections by reason and service, cases opened by labels, escalations and appeals waiting, the number of open child-safety cases, a reminder about Cloudflare's own CSAM tool email, and a link to the portal. It never contains images, account identifiers, or report text. On a day with nothing to report it is not sent, unless `MODERATION_DIGEST_ALWAYS` is set.
+Once a day (from 13:00 UTC by default) the indexer emails counts to `MODERATION_DIGEST_TO`, or to every active owner when that is unset: new reports by category, SLA breaches, the oldest open case, upload rejections by reason and service, cases opened by labels, escalations and appeals waiting, the number of open child-safety cases, a reminder about Cloudflare's own CSAM tool email, and a link to the portal. It never contains images, account identifiers, or report text. On a day with nothing to report it is not sent, unless `MODERATION_DIGEST_ALWAYS` is set.
 
 ## Not built yet, and open questions
 
 - NCMEC reporting and evidence preservation: waiting for counsel (see `blueyvatar-research/moderation-research-v1.md`, section 4).
 - Per-reviewer daily exposure caps and exposure rotation: no standard exists. Decide with a wellness professional.
 - Keyboard shortcuts, video and audio handling: not needed while the service holds only images.
-- Roles beyond "admin" and the child-safety list: the portal has no separate roles for a triage-only reviewer. Add them if the team grows.
+- Roles beyond owner and admin (plus the per-admin child-safety setting): the portal has no separate role for a triage-only reviewer. Add one if the team grows.
 - Quality audit samples (second review of a share of decisions): suggested by the research, not built.
 - Whether BlueyVatar is a hosting service or online platform under the DSA, and which transparency and complaint-handling duties apply, is for counsel.
