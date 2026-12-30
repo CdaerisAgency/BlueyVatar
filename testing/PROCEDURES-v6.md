@@ -34,7 +34,7 @@ await qa.runIn(tab);       // every signed-in row without a result, in plan orde
 5. `runIn` also stops at a row that is done by hand (suite S07) and names it: do PROC-BY-HAND, then call `runIn` again.
 6. If the tools changed since the module was imported, start a fresh eval kernel so the new code is loaded.
 
-If a call fails because the tab is gone, follow "If the relay tab drops" in `RUNBOOK-v7.md`.
+If a call fails because the tab is gone, follow "If the relay tab drops" in `RUNBOOK-v8.md`.
 
 ## PROC-PANE
 

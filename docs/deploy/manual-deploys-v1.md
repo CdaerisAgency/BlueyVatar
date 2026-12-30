@@ -61,7 +61,7 @@ fly deploy --config fly/indexer.toml --app blueyvatar-indexer --dockerfile Docke
    Staging needs the two URLs, or `SMOKE_ORIGIN_SECRET`, for the reason in [CI deploys](ci-deploys-v3.md). The staging Stripe webhook check fails with 503 until staging has `STRIPE_WEBHOOK_SECRET`.
 
    Without `SMOKE_HANDLE` the `/img` check is skipped. On 2026-12-17 every real avatar on staging answered 502 because the Bluesky PDS began answering `com.atproto.sync.getBlob` with a 307 to its blob store and delivery refused redirects (issue #462, fixed by #466). The checks that ran without a handle all passed.
-4. **Staging QA run.** After a web or delivery deploy to staging, run the QA plan in `testing/` (start at `testing/RUNBOOK-v7.md`) with `pnpm -s qa new-run --tier full --build <commit>`. It covers the account pages, phone widths and image delivery that the smoke test does not.
+4. **Staging QA run.** After a web or delivery deploy to staging, run the QA plan in `testing/` (start at `testing/RUNBOOK-v8.md`) with `pnpm -s qa new-run --tier full --build <commit>`. It covers the account pages, phone widths and image delivery that the smoke test does not.
 5. **Production web.** Canonical links name `blueyvatar.com` and there is no `x-robots-tag` header (the staging-only `SITE_NOINDEX` must not reach production).
 
 ## Rolling back
