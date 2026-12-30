@@ -26,6 +26,16 @@ test("identifiers outside paths are cut too", () => {
     assert.equal(sanitize(`cid ${CID} hash ${HASH}`), "cid … hash …");
 });
 
+test("a URL inside an escaped JSON string loses its query and fragment, and the JSON stays valid", () => {
+    // The delivery API's error body, as fetch-v4 records it ("json error" holds the error object as a JSON string) and saveEvidence then writes it.
+    for (const docs of ["https://blueyvatar.com/docs/errors#not_found", `https://blueyvatar.com/docs/errors?sig=${SIGS[0]}`]) {
+        const raw = JSON.stringify({ "json error": JSON.stringify({ code: "not_found", message: "No avatar for this identity", docs }) }, null, 2);
+        const inner = JSON.parse(JSON.parse(sanitize(raw))["json error"]);
+        assert.equal(inner.docs, "https://blueyvatar.com/docs/errors");
+        assert.equal(inner.code, "not_found");
+    }
+});
+
 test("findLeaks names each kind, and finds none in sanitized text", () => {
     const raw = `/img/${ENC_DID}/${CID}/${SIGS[0]}/96.png ${DID} ${HASH}`;
     assert.deepEqual(findLeaks(raw), ["signed image path", "DID", "content id", "SHA-256 hash"]);
