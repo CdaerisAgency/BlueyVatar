@@ -1,6 +1,6 @@
 # Deploying by hand: checks before and after
 
-What to check when an agent or a person runs `fly deploy` from a workstation instead of the CI workflow ([CI deploys](ci-deploys-v3.md)). Written from the deploys of 2026-12-17, when delivery, web and indexer went to staging and then production by hand. AGENTS.md says when an agent may deploy: only for the action the owner named in the current conversation.
+What to check when an agent or a person runs `fly deploy` from a workstation instead of the CI workflow ([CI deploys](ci-deploys-v4.md)). Written from the deploys of 2026-12-17, when delivery, web and indexer went to staging and then production by hand. AGENTS.md says when an agent may deploy: only for the action the owner named in the current conversation.
 
 ## Before
 
@@ -55,10 +55,10 @@ fly deploy --config fly/indexer.toml --app blueyvatar-indexer --dockerfile Docke
 
    ```sh
    SMOKE_HANDLE=<handle> pnpm smoke --env production
-   SMOKE_HANDLE=<handle> SMOKE_WEB_URL=https://staging.blueyvatar.com SMOKE_DELIVERY_URL=https://img-staging.blueyvatar.com pnpm smoke --env staging
+   SMOKE_HANDLE=<handle> pnpm smoke --env staging
    ```
 
-   Staging needs the two URLs, or `SMOKE_ORIGIN_SECRET`, for the reason in [CI deploys](ci-deploys-v3.md). The staging Stripe webhook check fails with 503 until staging has `STRIPE_WEBHOOK_SECRET`.
+   Both go through Cloudflare by default. The staging Stripe webhook check fails with 503 until staging has `STRIPE_WEBHOOK_SECRET`.
 
    Without `SMOKE_HANDLE` the `/img` check is skipped. On 2026-12-17 every real avatar on staging answered 502 because the Bluesky PDS began answering `com.atproto.sync.getBlob` with a 307 to its blob store and delivery refused redirects (issue #462, fixed by #466). The checks that ran without a handle all passed.
 4. **Staging QA run.** After a web or delivery deploy to staging, run the QA plan in `testing/` (start at `testing/RUNBOOK-v8.md`) with `pnpm -s qa new-run --tier full --build <commit>`. It covers the account pages, phone widths and image delivery that the smoke test does not.
@@ -66,4 +66,4 @@ fly deploy --config fly/indexer.toml --app blueyvatar-indexer --dockerfile Docke
 
 ## Rolling back
 
-See [CI deploys](ci-deploys-v3.md), "Roll back production". The release before each deploy stays in the registry, for example `fly releases --app blueyvatar-delivery --image` lists it.
+See [CI deploys](ci-deploys-v4.md), "Roll back production". The release before each deploy stays in the registry, for example `fly releases --app blueyvatar-delivery --image` lists it.

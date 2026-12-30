@@ -6,8 +6,8 @@
 // Optional settings (environment variables):
 //   SMOKE_WEB_URL, SMOKE_DELIVERY_URL, SMOKE_ORIGIN_URL  override the URLs for the chosen environment
 //   SMOKE_ORIGIN_SECRET   sent as x-origin-auth on delivery checks that go through the public URL. Needed
-//                         only when that URL is the Fly hostname itself (staging has no Cloudflare). It is
-//                         never sent on the direct-origin lockdown check.
+//                         only when SMOKE_DELIVERY_URL is a Fly hostname, which answers 403 without it. It
+//                         is never sent on the direct-origin lockdown check.
 //   SMOKE_HANDLE          handle of an account with an avatar and a profile. Enables the /p/{handle} and
 //                         cache MISS to HIT checks. Without it those checks are skipped, not failed.
 //   SMOKE_OPTED_OUT_HASH  SHA256 of an email whose owner opted out of lookup. Without it the unlinked-hash
@@ -22,11 +22,8 @@ export type Outcome = { name: string; status: 'pass' | 'fail' | 'skip'; detail: 
 
 export const DEFAULT_TARGETS: Record<EnvName, Targets> = {
   production: { web: 'https://blueyvatar.com', delivery: 'https://img.blueyvatar.com', origin: 'https://blueyvatar-delivery.fly.dev' },
-  staging: {
-    web: 'https://blueyvatar-web-staging.fly.dev',
-    delivery: 'https://blueyvatar-delivery-staging.fly.dev',
-    origin: 'https://blueyvatar-delivery-staging.fly.dev',
-  },
+  // Staging sits behind Cloudflare like production; its Fly delivery hostname answers 403 to visitors.
+  staging: { web: 'https://staging.blueyvatar.com', delivery: 'https://img-staging.blueyvatar.com', origin: 'https://blueyvatar-delivery-staging.fly.dev' },
 }
 
 const trim = (u: string) => u.replace(/\/+$/, '')
