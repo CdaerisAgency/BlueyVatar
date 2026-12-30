@@ -23,9 +23,10 @@ export function redactPath(path) {
 const DID = /did(?::|%3A)(plc|web)(?::|%3A)[A-Za-z0-9._%-]+/gi;
 const CID = /\bbaf[a-z2-7]{20,}/g;
 const HASH = /\b[0-9a-f]{64}\b/g;
-// A query or fragment after a path, up to a space, quote or separator. Punctuation that ends it ("...?v=1: net::ERR")
-// is given back, because it belongs to the text around the URL.
-const QUERY = /(\/[^\s"'<>?#]*)[?#][^\s"'<>;|,)]*?(?=[:.]?(?:[\s"'<>;|,)]|$))/g;
+// A query or fragment after a path, up to a space, quote, backslash or separator. Punctuation that ends it
+// ("...?v=1: net::ERR") is given back, because it belongs to the text around the URL. A backslash ends it so that a URL
+// inside an escaped JSON string ("docs":"https://x/errors#not_found\"}) keeps its `\"` and the file stays valid JSON.
+const QUERY = /(\/[^\s"'<>?#\\]*)[?#][^\s"'<>;|,)\\]*?(?=[:.]?(?:[\s"'<>;|,)\\]|$))/g;
 const PATH = /(?:\/[^/\s"'<>?#;|,()\\]+)+\/?/g;
 
 /** A text as the tools may write or print it. */

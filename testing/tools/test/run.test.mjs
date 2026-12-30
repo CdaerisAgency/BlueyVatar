@@ -286,6 +286,11 @@ test("no file a run writes holds a signed path, DID, content id or hash, whateve
     const leaky = async (url) => {
         if (/^\/(u|avatar)\//.test(url.pathname)) return new Response(null, { status: 302, headers: { location: signed(1) } });
         if (url.pathname.startsWith("/img/")) return new Response(`<title>502</title><h1>${url.href} failed</h1>`, { status: 502, headers: { "content-type": "text/html" } });
+        // A JSON error whose docs link has a fragment and a query: fetch-v4 stores the error object as an escaped JSON string.
+        if (/^\/(profiles|verified-accounts)\//.test(url.pathname)) {
+            const error = { code: "invalid_key", message: `bad key for ${DID}`, docs: `https://blueyvatar.com/docs/errors?sig=${SIGS[0]}#invalid_key` };
+            return new Response(JSON.stringify({ error }), { status: 401, headers: { "content-type": "application/json" } });
+        }
         const html = `<title>${DID} | BlueyVatar</title><h1>${DID}</h1><h2>${HASH}</h2><link rel="canonical" href="https://staging.blueyvatar.com/p/${ENC_DID}?x=${SIGS[0]}">`;
         return new Response(html, { status: 200, headers: { "content-type": "text/html", location: signed(0) } });
     };
@@ -305,5 +310,6 @@ test("no file a run writes holds a signed path, DID, content id or hash, whateve
     const files = [run.dir, run.evidence].flatMap((d) => readdirSync(d).filter((f) => f !== "run-values.tsv").map((f) => join(d, f)));
     assert.ok(files.length > 40, "the run wrote its files");
     assert.deepEqual(scanFiles(files), []);
+    for (const f of files.filter((f) => f.endsWith(".json"))) assert.doesNotThrow(() => JSON.parse(readFileSync(f, "utf8")), `${f} is not valid JSON after redaction`);
     assert.equal(results(run).size, planRows().rows.length);
 });
