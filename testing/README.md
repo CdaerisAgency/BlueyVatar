@@ -2,7 +2,7 @@
 
 A step-by-step test of staging (`https://staging.blueyvatar.com` and `https://img-staging.blueyvatar.com`), run by an agent with tools that do the reading and the judging. The plan is a TSV with one test per row. Each row lists machine steps and check lines; the tools fetch or load the pages, compare what they read with the checks, save the readings as evidence and write the results and findings. The agent starts the run, attaches the signed-in browser tab, and reviews the findings.
 
-An agent starts at `RUNBOOK-v7.md`. Ask it, for example: "Run the staging QA plan in testing/, smoke tier."
+An agent starts at `RUNBOOK-v8.md`. Ask it, for example: "Run the staging QA plan in testing/, smoke tier."
 
 ## Quick start
 
@@ -25,12 +25,12 @@ await qa.runIn(tab);
 
 | File | Purpose |
 |---|---|
-| `RUNBOOK-v7.md` | Entry point: preflight, start a run, run rows, relay tab drops, resume, manager checks at the end |
-| `RUN-RULES-v7.md` | Safety, the loop, the seven results, stop rules, file formats, check syntax |
+| `RUNBOOK-v8.md` | Entry point: preflight, start a run, run rows, relay tab drops, resume, manager checks at the end |
+| `RUN-RULES-v8.md` | Safety, the loop, the seven results, stop rules, file formats, check syntax |
 | `PROCEDURES-v6.md` | Named procedures: `PROC-RUN-OUT`, `PROC-OMP`, `PROC-PANE`, `PROC-BY-HAND`, `PROC-ADMIN-READ` and the small ones |
-| `test-plan-v6.tsv` | The plan. Columns: `id, suite, title, tier, session, requires, depends_on, basis, run, checks, rule_ids`. Lines inside `run` and `checks` are separated by ` ¶ ` |
+| `test-plan-v7.tsv` | The plan. Columns: `id, suite, title, tier, session, requires, depends_on, basis, run, checks, rule_ids`. Lines inside `run` and `checks` are separated by ` ¶ ` |
 | `rules/rules-v5.tsv` | Rule texts R1 to R10 |
-| `rules/suites-v5.tsv` | One note per suite |
+| `rules/suites-v6.tsv` | One note per suite |
 | `rules/known-issues-v1.tsv` | Which failed check belongs to which GitHub issue, and whether that issue is open or fixed |
 | `tools/qa-v1.mjs` | The one entry point, `pnpm -s qa <command>`. Command names stay the same when a tool file gets a new version |
 | `tools/lib-v4.mjs` | Paths, staging host allowlist, capabilities, placeholders, plan rows, the current run |
@@ -144,6 +144,11 @@ To add a row: add a line to the plan, run `pnpm -s qa validate`, and try it with
 - **Checks by hand:** the judge reads no page text, so the personal-data and CSV checks on the S08 pages are done with PROC-ADMIN-READ.
 - **Never run:** S03-19 and S08-01 to S08-10 were written from the source on 2026-12-29 and have no recorded run.
 
+## What changed in the plan on 2026-12-30
+
+- **Admin accounts (PR #487):** admins sign in at `/admin/login` with their own email, password and authenticator code; the atproto QA account is no longer involved. S02-04, S02-08 and S08-01 expect `/admin/login` (h1 "Admin sign-in") where they expected `/login`, and `/admin/login` itself answers 200. S08-02, the S08 suite note, RUN-RULES item 8 and the runbook describe the new sign-in. Checked on staging 2026-12-30.
+- **Versions:** test-plan v6 to v7, RUN-RULES v7 to v8, RUNBOOK v7 to v8, suites v5 to v6. PROCEDURES and known issues are unchanged.
+
 ## Not covered, and why
 
 - **Avatar upload and delete:** an upload writes a blob and a record to the account's atproto repository, the upload form has rating fields whose labels were not read (Unknown), and a deleted image's copies cannot be recalled.
@@ -154,7 +159,7 @@ To add a row: add a line to the plan, run `pnpm -s qa validate`, and try it with
 - **Admin license page** (`/admin/usage/license/<id>`): the id appears only as a link on the usage page, and RUN-RULES section 3.3 forbids opening a URL no step prints.
 - **Account verification** (`/account/verify`): it redirects to `/account` unless a verification code is pending (`apps/web/app/account/verify/page.tsx:16`).
 - **Organization page** (`/account/orgs/<id>`): it needs an organization id.
-- **Signed-in non-admin on `/admin`:** a signed-in account not on `ADMIN_DIDS` gets a 404 (`apps/web/lib/admin/guard.ts:16`). Testing it needs a second account.
+- **Admin without the owner role on owner pages:** an admin who is not an owner gets a 404 on `/admin/admins` (`requireOwner` in `apps/web/lib/admin/guard.ts`). Testing it needs a second admin account.
 
 ## Safety design
 

@@ -1,10 +1,10 @@
-# Runbook (v7): how to run the BlueyVatar staging QA plan
+# Runbook (v8): how to run the BlueyVatar staging QA plan
 
 You are the manager of a run, or a tester who a manager started. Follow this file in order. Every command runs from the repository root and starts with `pnpm -s qa`.
 
 ## Before you start (once)
 
-1. Read `testing/RUN-RULES-v7.md` (safety, the loop, the results, stop rules).
+1. Read `testing/RUN-RULES-v8.md` (safety, the loop, the results, stop rules).
 2. Read `testing/PROCEDURES-v6.md`.
 3. Run the preflight and fix what it calls a `PROBLEM`:
 
@@ -33,7 +33,7 @@ Pass `--build <commit>` when you know which commit staging runs. Staging publish
 
 Capabilities default to read-only. Only the user turns one on, for example `--cap writes=present --disposable-account`. The write rows (suite S07) change the account, so they are for an account made for testing.
 
-The admin rows (suite S08) also need `--cap admin=present`. Pass it only when the user confirms that the QA account is on the staging `ADMIN_DIDS` list and that a person will enter the one-time code at `/admin/login` in the signed-in tab (RUN-RULES section 2, item 8). The admin session lasts 30 minutes.
+The admin rows (suite S08) also need `--cap admin=present`. Pass it only when the user confirms that a person will sign the tab in at `/admin/login` with a staging admin account (email, password, and authenticator code). An owner adds admin accounts on the Admins page (RUN-RULES section 2, item 8). The admin session lasts 30 minutes.
 
 ## Run rows
 
@@ -72,7 +72,7 @@ Calls fail because the tab was closed or the extension detached. Do this, in ord
 
 ## Resuming
 
-If your context fills, end the session. In a new one: read `RUN-RULES-v7.md` and `PROCEDURES-v6.md` again, then run `pnpm -s qa next`. Every result is in the run folder. Do not start a new run to resume.
+If your context fills, end the session. In a new one: read `RUN-RULES-v8.md` and `PROCEDURES-v6.md` again, then run `pnpm -s qa next`. Every result is in the run folder. Do not start a new run to resume.
 
 `pnpm -s qa list [suite]` lists rows with `[x]` and the result for rows that have one.
 
