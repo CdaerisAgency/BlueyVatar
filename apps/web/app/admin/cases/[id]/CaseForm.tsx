@@ -18,11 +18,14 @@ export function defaultFacts(d: CaseDetail): string {
   return parts.join(' ')
 }
 
-export function CaseForm({ id, action, title, children, notice }: { id: number; action: CaseAction; title: string; children?: ReactNode; notice?: { facts: string } }) {
+export function CaseForm({ id, action, title, description, reasonLabel, children, notice }: {
+  id: number; action: CaseAction; title: string; description: string; reasonLabel?: string; children?: ReactNode; notice?: { facts: string }
+}) {
   const t = notice ? SOR_TEMPLATES[action as keyof typeof SOR_TEMPLATES] : null
   return (
     <form action={caseAction} aria-label={title}>
       <h3>{title}</h3>
+      <p>{description}</p>
       <input type="hidden" name="case" value={id} />
       <input type="hidden" name="action" value={action} />
       {children}
@@ -39,7 +42,7 @@ export function CaseForm({ id, action, title, children, notice }: { id: number; 
           <details><summary>What the account owner receives</summary><pre className="whitespace-pre-wrap">{t?.body}</pre><p>The action is blocked if any field in this notice is empty.</p></details>
         </>
       )}
-      <label>Reason (internal, recorded in the audit log) <input name="reason" required maxLength={500} autoComplete="off" /></label>
+      <label>{reasonLabel ?? 'Reason'} (internal, recorded in the audit log) <input name="reason" required maxLength={500} autoComplete="off" /></label>
       <PolicySelect idSuffix={`${action}-${id}`} />
       <Button type="submit">{title}</Button>
     </form>

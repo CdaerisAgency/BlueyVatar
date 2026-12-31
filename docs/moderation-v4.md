@@ -1,4 +1,4 @@
-# Moderation review guide (v3)
+# Moderation review guide (v4)
 
 For the people who review reports on BlueyVatar. It explains how to use the portal at `/admin`, what the severity levels and timers mean, and how to look after yourself while doing this work. The settings an operator changes are in `docs/deploy.md` under "Web admin page".
 
@@ -45,7 +45,7 @@ Appeals are Moderate, so they are due inside 72 hours, which is within the 7 day
 
 ## The case page
 
-- Summary: severity, status, timer, tags, and who holds the lock. If someone else holds it, you can read the case but not act.
+- Summary: severity, status, timer, tags, and who holds the lock. If someone else holds it, you can read the case but not act. A resolved case says "This case is resolved", with who closed it and when. You can still comment, tag, or reverse an action on it.
 - Why this case exists: how many reports and in which categories, any scanner result (service and category), any label, and the appeal if there is one. Reporter identity is hidden. The portal never reads a reporter's email or IP hash.
 - Images: hidden by default.
 - History: other cases on the account, how many actions the account has had, whether other accounts use the same image hash and what happened to them, current blocks, any suspension, and any rating changes.
@@ -53,18 +53,19 @@ Appeals are Moderate, so they are due inside 72 hours, which is within the 7 day
 
 ## Actions
 
-Every action needs a reason (up to 500 characters, internal) and a cited policy. Without both, nothing happens.
+Every action needs a reason (up to 500 characters, internal) and a cited policy. Without both, nothing happens. Each form on the case page says what it does and whether it closes the case. After an action that closes the case, the message says "Case #N is resolved."
 
 | Action | What it does | Notice to the owner |
 | --- | --- | --- |
-| Acknowledge or dismiss | Closes the case with no action. Linked reports are marked dismissed and reporters who left an address are told. | None |
+| Close with no action | Closes the case without changing anything. Linked reports are marked dismissed and reporters who left an address are told. Use it when a report needs no action. | None |
 | Remove image | Stops serving one image, or all images of the account, and purges the cache. Closes the case. | Yes |
 | Apply rating change | Sets a new rating for one image. It stays in force even if the owner's record is re-indexed. Closes the case. | Yes |
 | Warn | Records a warning. Nothing is restricted. Closes the case. | Yes |
 | Suspend account | Stops serving all images until lifted. Closes the case. | Yes |
 | Escalate | Sends the case to the Escalated queue. A checkbox sends it to the restricted child-safety queue instead and takes the image out of serving at once. | None |
 | Reverse | Unblocks an image, lifts a suspension, or restores a rating. Works on resolved cases. | Yes |
-| Comment, Tag | A note, or a tag such as `repeat-offender`. | None |
+| Comment | Adds a note to the case log. The comment goes in the Comment field. | None |
+| Tag | Adds a short label such as `repeat-offender`, shown in the case summary. The internal field says why. | None |
 | Divert | Child-safety cases only. Takes the image out of serving. | None |
 | Uphold, Overturn | Appeals only. Overturning also reverses the original action. | The appeal outcome message |
 
@@ -94,7 +95,7 @@ Write for the account owner, not for other reviewers. Keep it clear and specific
 ## Looking after yourself
 
 - Start blurred and gray. Reveal one image at a time, and only when the signals are not enough. Every reveal is logged. That is for accountability and for working out how much exposure the work involves. It is not a score.
-- You can raise or lower the blur and turn grayscale on or off while you review, and save your choice as your default. The default is 16 px blur with grayscale on.
+- You can raise or lower the blur and turn grayscale on or off while you review. "Save blur and grayscale as my default" keeps your choice for every image you review after that. The default is 16 px blur with grayscale on.
 - No audio and no autoplay. If a case gets hard, use Skip. You never need a reason to skip.
 - Take breaks, rotate with other work, and talk to someone you trust. Blur and grayscale are sensible defaults, not proof of protection. Studies of blur and grayscale are mixed (one found interactive blur reduces emotional impact, another found static blur reduces accuracy, a recent paper doubts the effect), so do not rely on them alone.
 - No published source sets a daily limit on exposure. The portal has none. Agree limits with a wellness professional, and see the Tech Coalition's guidance on specialist wellbeing.

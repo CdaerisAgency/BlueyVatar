@@ -62,7 +62,8 @@ export function GuardedImage({ caseId, cid, rating, initialBlur, initialGrayscal
         <input type="hidden" name="blur" value={blur} />
         {gray && <input type="hidden" name="grayscale" value="on" />}
         <input type="hidden" name="back" value={backTo} />
-        <Button type="submit">Save as my default</Button>
+        <Button type="submit">Save blur and grayscale as my default</Button>
+        <span>Every image you review starts with these settings.</span>
       </form>
     </figure>
   )

@@ -15,7 +15,7 @@ import type { AdminSession } from './session'
 export const CASE_ACTIONS = ['acknowledge', 'remove_image', 'rating_change', 'warn', 'suspend', 'escalate', 'reverse', 'comment', 'tag', 'divert', 'uphold', 'overturn'] as const
 export type CaseAction = (typeof CASE_ACTIONS)[number]
 const ACTION_LABELS: Record<CaseAction, string> = {
-  acknowledge: 'Acknowledge or dismiss', remove_image: 'Remove image', rating_change: 'Apply rating change', warn: 'Warn', suspend: 'Suspend account',
+  acknowledge: 'Close with no action', remove_image: 'Remove image', rating_change: 'Apply rating change', warn: 'Warn', suspend: 'Suspend account',
   escalate: 'Escalate', reverse: 'Reverse an action', comment: 'Comment', tag: 'Tag', divert: 'Divert (remove from serving)', uphold: 'Uphold decision', overturn: 'Overturn decision',
 }
 
@@ -138,7 +138,7 @@ export async function performCaseAction(pool: pg.Pool, reviewer: AdminSession, i
     const outcome = input.action === 'uphold' ? 'upheld' : 'overturned'
     const r = await decideAppeal(pool, purgeFn, actor, appealId, outcome, reason, { caseId: c0.id, policy: policy.id }, (q) => finishCase(q, c0.id, actor, now))
     if (!r.ok) return r
-    return { ok: true, message: `Appeal ${appealId} ${outcome}.`, purge: null, notice: null, reportIds: [], resolved: true, reportOutcome: 'actioned', actionId: 0, appeal: { did: r.did, appealId, outcome } }
+    return { ok: true, message: `Appeal ${appealId} ${outcome}. Case #${c0.id} is resolved.`, purge: null, notice: null, reportIds: [], resolved: true, reportOutcome: 'actioned', actionId: 0, appeal: { did: r.did, appealId, outcome } }
   }
 
   const action = input.action
@@ -267,7 +267,7 @@ export async function performCaseAction(pool: pg.Pool, reviewer: AdminSession, i
   })
   if ('error' in done) return { ok: false, error: String(done.error) }
 
-  const message = `${ACTION_LABELS[input.action]} recorded.`
+  const message = `${ACTION_LABELS[input.action]} recorded.${done.resolves ? ` Case #${input.caseId} is resolved.` : ''}`
   if (noticeAction) {
     const built = statementOfReasonsNotice({
       did: done.did, action: noticeAction, publicUrl: ctx.publicUrl,

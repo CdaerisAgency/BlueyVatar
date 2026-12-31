@@ -252,7 +252,7 @@ describe.skipIf(!testDbUrl)('review portal', () => {
     await syncCases(pool)
     const id2 = (await pool.query('SELECT case_id FROM case_signals WHERE report_id = $1', [rid])).rows[0].case_id as number
     await claimCase(pool, id2, A, T0)
-    expect(await act(id2, 'acknowledge', { policy: 'no-violation' })).toMatchObject({ ok: true, notice: null, reportOutcome: 'dismissed', reportIds: [rid] })
+    expect(await act(id2, 'acknowledge', { policy: 'no-violation' })).toMatchObject({ ok: true, notice: null, reportOutcome: 'dismissed', reportIds: [rid], message: `Close with no action recorded. Case #${id2} is resolved.` })
     expect((await pool.query('SELECT status FROM reports WHERE id = $1', [rid])).rows[0].status).toBe('dismissed')
   })
 
