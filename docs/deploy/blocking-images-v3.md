@@ -12,7 +12,7 @@ Admins are accounts in the database (migration 0053). Each one signs in at `/adm
 
 The admin session ends after 30 minutes and can be ended earlier from the page. Every action asks for a reason and is recorded in the `admin_actions` table, which the page shows under "Audit log". Run migration 0021 before the first deploy. `/admin` is disallowed in `robots.txt`, answers `X-Robots-Tag: noindex`, and is not listed in the sitemap.
 
-The page is a review portal with queues, cases, and a daily digest. How reviewers use it is in `docs/moderation-v3.md`. Run migration 0031 before deploying (it needs 0012, 0021, 0028, and 0030). It adds the case tables, reviewer wellness settings, rating overrides, new audit log columns, and an append-only trigger on `admin_actions`.
+The page is a review portal with queues, cases, and a daily digest. How reviewers use it is in `docs/moderation-v4.md`. Run migration 0031 before deploying (it needs 0012, 0021, 0028, and 0030). It adds the case tables, reviewer wellness settings, rating overrides, new audit log columns, and an append-only trigger on `admin_actions`.
 
 Review portal settings (all optional). The web app reads both. The indexer reads `MODERATION_SLA_HOURS` too, to count SLA breaches in the digest, so set the same value on both. Who can open the child-safety queue is a per-admin setting on the Admins page (owners always can).
 

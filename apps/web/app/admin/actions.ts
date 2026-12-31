@@ -114,7 +114,7 @@ export async function saveWellnessAction(form: FormData): Promise<void> {
   const { actor, pool } = await requireAdmin()
   await saveWellness(pool, actor, { blurPx: form.get('blur'), grayscale: form.get('grayscale') })
   const back = String(form.get('back') ?? '')
-  return to(/^\/admin(\/|$)/.test(back) ? back : '/admin', 'msg', 'Wellness settings saved.')
+  return to(/^\/admin(\/|$)/.test(back) ? back : '/admin', 'msg', 'Saved. Every image you review now starts with this blur and grayscale.')
 }
 
 /** Opens (or finds) the case for an account, from the account page. */

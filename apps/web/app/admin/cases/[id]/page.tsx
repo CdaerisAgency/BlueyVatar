@@ -42,11 +42,16 @@ export default async function CasePage({ params, searchParams }: { params: Promi
   const cids = c.subject_cid ? [c.subject_cid] : d.images.slice(0, 3).map((i) => i.cid)
   const facts = defaultFacts(d)
   const noticeFacts = { facts }
-  const forms: { action: CaseAction; title: string; notice?: { facts: string }; show?: boolean; body?: ReactNode }[] = [
-    { action: 'acknowledge', title: c.child_safety ? 'Close case after counsel guidance' : 'Acknowledge or dismiss' },
-    { action: 'divert', title: 'Divert (remove from serving)' },
+  const forms: { action: CaseAction; title: string; description: string; reasonLabel?: string; notice?: { facts: string }; show?: boolean; body?: ReactNode }[] = [
     {
-      action: 'remove_image', title: 'Remove image', notice: noticeFacts,
+      action: 'acknowledge', title: c.child_safety ? 'Close case after counsel guidance' : 'Close with no action',
+      description: c.child_safety
+        ? 'Closes the case. Use it only after following counsel’s written guidance.'
+        : 'Closes the case without changing anything. Its reports are marked dismissed, and reporters who left an email address are told.',
+    },
+    { action: 'divert', title: 'Divert (remove from serving)', description: 'Takes the image out of serving. The case stays open.' },
+    {
+      action: 'remove_image', title: 'Remove image', description: 'Stops serving the image, or all images of the account, and emails the owner. Closes the case.', notice: noticeFacts,
       body: (
         <fieldset><legend>Scope</legend>
           {c.subject_cid && <label><input type="radio" name="scope" value="image" defaultChecked /> This image only</label>}
@@ -55,7 +60,7 @@ export default async function CasePage({ params, searchParams }: { params: Promi
       ),
     },
     {
-      action: 'rating_change', title: 'Apply rating change', notice: noticeFacts,
+      action: 'rating_change', title: 'Apply rating change', description: 'Sets a new rating for one image and emails the owner. Closes the case.', notice: noticeFacts,
       body: (
         <>
           <label>Image <select name="cid" defaultValue={c.subject_cid ?? ''}>{d.images.map((i) => <option key={i.cid} value={i.cid}>{i.cid.slice(0, 16)} (now {i.rating.toUpperCase()})</option>)}</select></label>
@@ -63,14 +68,14 @@ export default async function CasePage({ params, searchParams }: { params: Promi
         </>
       ),
     },
-    { action: 'warn', title: 'Warn', notice: noticeFacts },
-    { action: 'suspend', title: 'Suspend account', notice: noticeFacts },
+    { action: 'warn', title: 'Warn', description: 'Emails the owner a warning. Nothing is restricted. Closes the case.', notice: noticeFacts },
+    { action: 'suspend', title: 'Suspend account', description: 'Stops serving all images of the account until lifted, and emails the owner. Closes the case.', notice: noticeFacts },
     {
-      action: 'escalate', title: 'Escalate',
+      action: 'escalate', title: 'Escalate', description: 'Moves the case to the Escalated queue for another reviewer. The case stays open.',
       body: <label className="min-h-11 items-center"><input type="checkbox" name="childSafety" /> Send to the restricted child-safety queue. The image is taken out of serving at once and no one else sees it in this portal.</label>,
     },
     {
-      action: 'reverse', title: 'Reverse an action', notice: { facts: '' }, show: !!d.suspension || d.blocked.length > 0 || d.overrides.length > 0,
+      action: 'reverse', title: 'Reverse an action', description: 'Undoes a removal, suspension, or rating change, and emails the owner.', notice: { facts: '' }, show: !!d.suspension || d.blocked.length > 0 || d.overrides.length > 0,
       body: (
         <label>What to reverse
           <select name="what" required defaultValue="">
@@ -82,10 +87,13 @@ export default async function CasePage({ params, searchParams }: { params: Promi
         </label>
       ),
     },
-    { action: 'uphold', title: 'Uphold decision' },
-    { action: 'overturn', title: 'Overturn decision' },
-    { action: 'tag', title: 'Tag', body: <label>Tag <input name="tag" required maxLength={31} pattern="[a-z0-9][a-z0-9\-]*" /></label> },
-    { action: 'comment', title: 'Comment' },
+    { action: 'uphold', title: 'Uphold decision', description: 'Keeps the original action and tells the appellant. Closes the case.' },
+    { action: 'overturn', title: 'Overturn decision', description: 'Reverses the original action and tells the appellant. Closes the case.' },
+    {
+      action: 'tag', title: 'Tag', description: 'Adds a short label to the case, shown in the summary, such as repeat-offender. Nothing else changes.', reasonLabel: 'Why this tag',
+      body: <label>Tag (lowercase letters, digits, and hyphens) <input name="tag" required maxLength={31} pattern="[a-z0-9][a-z0-9\-]*" placeholder="repeat-offender" /></label>,
+    },
+    { action: 'comment', title: 'Comment', description: 'Adds a note to the case log. Nothing else changes.', reasonLabel: 'Comment' },
   ]
   const byKind = (k: string) => d.signals.filter((x) => x.kind === k)
   const reportCats = Object.entries(byKind('report').reduce<Record<string, number>>((m, x) => ({ ...m, [x.category]: (m[x.category] ?? 0) + 1 }), {}))
@@ -98,8 +106,9 @@ export default async function CasePage({ params, searchParams }: { params: Promi
         </p>
         <p>Account <a href={`/admin/account?did=${encodeURIComponent(c.subject_did)}`}><code>{c.subject_did}</code></a>{c.subject_cid && <>, image <code>{c.subject_cid}</code></>}.
           {c.tags.length > 0 && <> Tags: {c.tags.join(', ')}.</>}</p>
+        {c.status === 'resolved' && <p role="status"><strong>This case is resolved.</strong> {c.resolved_by} closed it on {fmt(c.resolved_at)}.{mine && ' You can still comment, tag, or reverse an action.'}</p>}
         {mine
-          ? <p>You hold this case. The lock lasts {fmt(c.locked_until)} and renews when you reopen the page.</p>
+          ? c.status !== 'resolved' && <p>You hold this case. The lock lasts {fmt(c.locked_until)} and renews when you reopen the page.</p>
           : <p role="alert">{c.locked_by} is working on this case until {fmt(c.locked_until)}. You can read it but not act on it.</p>}
         {mine && c.status !== 'resolved' && (
           <div className="flex flex-wrap gap-3">
@@ -156,7 +165,7 @@ export default async function CasePage({ params, searchParams }: { params: Promi
         </section>
       )}
       {forms.filter((f) => has(f.action) && (f.show ?? true)).map((f) => (
-        <CaseForm key={f.action} id={c.id} action={f.action} title={f.title} notice={f.notice}>{f.body}</CaseForm>
+        <CaseForm key={f.action} id={c.id} action={f.action} title={f.title} description={f.description} reasonLabel={f.reasonLabel} notice={f.notice}>{f.body}</CaseForm>
       ))}
 
       <section aria-label="Case log">
